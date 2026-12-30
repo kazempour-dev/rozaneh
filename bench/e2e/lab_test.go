@@ -274,8 +274,14 @@ func rule(t *testing.T, rules ...string) {
 		strings.Join(rules, "\n")+"\n}\n}\nN")
 }
 
-// line changes the quality of the way in both directions.
+// line changes what crosses the border, in both directions. Servers abroad keep
+// good connections to one another: everything that the host sends to Iran comes
+// from abroad, but some of what it sends abroad comes from there too.
 func line(t *testing.T, netem string) {
 	t.Helper()
-	host(t, "for d in br-iran br-abroad; do tc qdisc replace dev $d root netem "+netem+"; done")
+	host(t, "tc qdisc replace dev br-iran root netem "+netem+`
+tc qdisc del dev br-abroad root 2>/dev/null || true
+tc qdisc add dev br-abroad root handle 1: prio bands 4
+tc qdisc add dev br-abroad parent 1:4 netem `+netem+`
+tc filter add dev br-abroad parent 1: protocol ip u32 match ip src 11.2.0.0/24 flowid 1:4`)
 }
