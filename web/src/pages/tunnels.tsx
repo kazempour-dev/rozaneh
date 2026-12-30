@@ -1,0 +1,200 @@
+import { useCallback, useId, useState } from "react";
+
+import { api, ask, type Edge, list, type Path } from "../api/client";
+import { useQuery } from "../api/query";
+import { type Key, useSpeech } from "../i18n";
+import { to } from "../route";
+import { Form } from "../ui/form";
+import { Ask, Card, Page, Waiting } from "../ui/parts";
+import { useNotices } from "../ui/notices";
+import { Words } from "../ui/terms";
+import { CheckField } from "./settings-editor";
+
+export function TunnelsPage() {
+  const { t } = useSpeech();
+  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/edges")), []), 5000);
+  return (
+    <Page
+      title={t("menu.tunnels")}
+      intro={t("tunnels.text")}
+      guide="iran-server"
+      actions={
+        <a className="button main" href={to("join")}>
+          {t("join")}
+        </a>
+      }
+    >
+      {!data && <Waiting error={error} retry={reload} />}
+      {data && list(data).length === 0 && (
+        <Card>
+          <div className="empty">
+            <h2>{t("tunnels.empty")}</h2>
+            <p className="soft">{t("tunnels.empty.text")}</p>
+            <a className="button main" href={to("join")}>
+              {t("join")}
+            </a>
+          </div>
+        </Card>
+      )}
+      {list(data).map((e) => (
+        <EdgeCard key={e.id} edge={e} reload={reload} />
+      ))}
+      <Card title={t("tunnels.kinds")}>
+        <dl className="stack">
+          {(["gost", "gost-ws", "rathole", "hysteria2", "dns"] as const).map((kind) => (
+            <div key={kind}>
+              <dt>
+                <strong dir="auto">{t(`path.${kind}`)}</strong>
+              </dt>
+              <dd className="soft">
+                <Words k={`path.${kind}.text`} />
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </Card>
+    </Page>
+  );
+}
+
+function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> }) {
+  const { t, date } = useSpeech();
+  const { say } = useNotices();
+  const id = useId();
+  const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
+  const [name, setName] = useState(edge.name);
+  const [reverse, setReverse] = useState(edge.reverse);
+  const params = { path: { id: edge.id } };
+  return (
+    <Card>
+      <div className="row spread">
+        <h2>{edge.name}</h2>
+        <strong className={edge.online ? "good" : "bad"}>{t(edge.online ? "edge.online" : "edge.away")}</strong>
+      </div>
+      <p className="soft small">
+        <code className="ltr">{edge.address}</code>
+        {" · "}
+        {t("edge.version", { version: edge.version || "-" })}
+        {!edge.online && ` · ${t("edge.seen", { when: date(edge.lastSeen, true) })}`}
+      </p>
+      {!edge.online && <p>{t("edge.away.text")}</p>}
+      <Paths paths={list(edge.paths)} />
+      {edge.problem && (
+        <details>
+          <summary>{t("problems")}</summary>
+          <code className="ltr">{edge.problem}</code>
+        </details>
+      )}
+      {editing ? (
+        <Form
+          submit={async () => {
+            await ask(api.PUT("/edges/{id}", { params, body: { name, reverse } }));
+            say("saved");
+            setEditing(false);
+            await reload();
+          }}
+        >
+          {(busy) => (
+            <>
+              <div className="field">
+                <label htmlFor={id}>{t("edge.name")}</label>
+                <input id={id} className="input" dir="auto" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+                <p className="help">{t("edge.name.help")}</p>
+              </div>
+              <CheckField label="edge.reverse" help="edge.reverse.help" checked={reverse} set={setReverse} />
+              <div className="row">
+                <button type="submit" className="button main" disabled={busy}>
+                  {t("save")}
+                </button>
+                <button type="button" className="button quiet" onClick={() => setEditing(false)}>
+                  {t("cancel")}
+                </button>
+              </div>
+            </>
+          )}
+        </Form>
+      ) : (
+        <div className="row">
+          <button type="button" className="button" onClick={() => setEditing(true)}>
+            {t("edit")}
+          </button>
+          <button type="button" className="button danger" onClick={() => setRemoving(true)}>
+            {t("edge.remove")}
+          </button>
+        </div>
+      )}
+      {removing && (
+        <Ask
+          title={t("edge.remove.ask", { name: edge.name })}
+          yes="edge.remove"
+          danger
+          close={() => setRemoving(false)}
+          run={async () => {
+            await ask(api.DELETE("/edges/{id}", { params }));
+            await reload();
+          }}
+        >
+          <p>{t("edge.remove.text")}</p>
+        </Ask>
+      )}
+    </Card>
+  );
+}
+
+function Paths({ paths }: { paths: Path[] }) {
+  const { t, number } = useSpeech();
+  if (paths.length === 0) return <p>{t("paths.testing")}</p>;
+  return (
+    <>
+      <table className="fold">
+        <thead>
+          <tr>
+            <th>{t("path")}</th>
+            <th>{t("user.state")}</th>
+            <th>
+              <Words k="delay" />
+            </th>
+            <th>
+              <Words k="loss" />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {paths.map((p) => (
+            <tr key={p.id}>
+              <td>
+                <strong dir="auto">{t(`path.${p.id}` as Key)}</strong>
+              </td>
+              <td data-name={t("user.state")}>
+                <strong className={p.state === "lit" || p.state === "ready" ? "good" : p.state === "weak" || p.state === "closed" ? "bad" : "soft"}>{t(`path.state.${p.state}`)}</strong>
+              </td>
+              <td data-name={t("delay.word")}>{p.state === "closed" || p.state === "unknown" ? t("none") : t("path.ms", { ms: number(p.rtt) })}</td>
+              <td data-name={t("loss.word")}>{p.state === "unknown" ? t("none") : t("percent", { n: p.loss })}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Causes paths={paths} />
+    </>
+  );
+}
+
+/** Estimates of what is wrong, each with one thing to do. */
+export function Causes({ paths }: { paths: { id: string; cause?: string }[] }) {
+  const { t } = useSpeech();
+  const failing = paths.filter((p) => p.cause);
+  if (failing.length === 0) return null;
+  return (
+    <div className="note">
+      <strong>{t("cause.estimate")}</strong>
+      <ul className="text">
+        {failing.map((p) => (
+          <li key={p.id}>
+            <bdi>{t(`path.${p.id}` as Key)}</bdi>: <Words k={`cause.${p.cause}.text` as Key} /> {t(`cause.${p.cause}.do` as Key)}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

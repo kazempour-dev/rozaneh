@@ -40,6 +40,8 @@ type Agent interface {
 type Config struct {
 	// Listen is the port of the panel.
 	Listen uint16 `json:"listen"`
+	// Bind limits the panel to one address. Empty means all.
+	Bind string `json:"bind,omitempty"`
 	// Path hides the panel. It starts and ends with a slash.
 	Path string `json:"path"`
 	// Address is the public address of the server.
@@ -121,7 +123,7 @@ func (c *Core) State() State {
 }
 
 func (s State) clone() State {
-	s.Settings = s.Settings.clone()
+	s.Settings, s.Recommended = s.Settings.clone(), s.Recommended.clone()
 	s.Paths = maps.Clone(s.Paths)
 	s.DNSDomains = append([]DNSDomain(nil), s.DNSDomains...)
 	if s.Hidden != nil {
@@ -173,17 +175,24 @@ func (c *Core) Sync(ctx context.Context) error {
 	c.watch.Lock()
 	c.watch.report, c.watch.failure = report, ""
 	if err != nil {
-		c.watch.failure = err.Error()
+		// The next poll sees that nothing was applied and tries again.
+		c.watch.failure, c.watch.applied = err.Error(), "-"
 	} else {
 		c.watch.applied = live
 	}
 	c.watch.Unlock()
 	c.Changed()
-	if err != nil {
-		return err
+	if err == nil {
+		err = problems(report)
 	}
-	return problems(report)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrServices, err)
+	}
+	return nil
 }
+
+// ErrServices is returned when a change is stored but a service does not follow.
+var ErrServices = errors.New("the change is stored, but the services did not follow")
 
 func problems(r agent.Report) error {
 	var errs []error

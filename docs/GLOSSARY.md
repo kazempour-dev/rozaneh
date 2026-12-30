@@ -1,0 +1,44 @@
+# Glossary
+
+One word for each concept, in the panel, the personal page, the installer and the guides.
+
+| English | فارسی | Meaning |
+|---|---|---|
+| server (abroad), exit | سرور خارج | The server with the panel. Traffic leaves to the internet from here. |
+| server in Iran, edge | سرور ایران | An optional server inside Iran that passes traffic on. |
+| panel | پنل | The web pages of the administrator. |
+| user | کاربر | A person who connects. |
+| nickname | اسم مستعار | The name of a user, never a real one. |
+| service | سرویس | One way to connect that users see, such as VLESS REALITY. |
+| tunnel | تونل | A connection between two servers. |
+| path, way | مسیر، راه | A route for traffic. «راه» in plain sentences, «مسیر» where paths are compared. |
+| window | پنجره | The picture of a path. Lit: traffic flows through it. |
+| bundle | بسته | A named set of services for one purpose. |
+| personal link | لینک شخصی | The address of a user's own page. |
+| shutdown mode | حالت قطعی | Keeps messages moving when most ways are closed. |
+| shutdown kit | بستهٔ روز قطعی | A file that a user saves before a shutdown. |
+| DNS path | راه DNS | Data inside DNS queries. |
+| port | پورت | |
+| address | آدرس | |
+| domain | دامنه | |
+| certificate | گواهی | |
+| fingerprint | اثر انگشت | |
+| password | رمز عبور | |
+| username | نام کاربری | |
+| passkey | Passkey | |
+| one-time code | کد یک‌بارمصرف | |
+| recovery code | کد بازیابی | |
+| reply code | کد پاسخ | What an offline server in Iran prints for the panel. |
+| offline bundle | بستهٔ آفلاین | Files for a server without internet. |
+| token | توکن | |
+| backup | پشتیبان | |
+| data limit | حجم | |
+| usage | مصرف | |
+| device | دستگاه | |
+| delay | تأخیر | |
+| recommended | پیشنهادی | |
+| file | فایل | |
+| app | برنامه | |
+| command | دستور | |
+| character (in a password) | حرف | |
+| settings | تنظیمات (صفحه)، تنظیم‌ها (در متن) | |

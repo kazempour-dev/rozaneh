@@ -107,6 +107,8 @@ type State struct {
 	Ready    bool
 	Audience Audience
 	Settings Settings
+	// Recommended are the values that this server started with. The panel can return to them.
+	Recommended Settings
 
 	Address  netip.Addr
 	Address6 netip.Addr
@@ -192,6 +194,7 @@ func newState() (State, error) {
 	for _, name := range []PortName{PortXHTTP, PortXHTTPHidden, PortTrojanHidden} {
 		s.Paths[name] = "/" + secret.Word(5) + "/" + secret.Word(8)
 	}
+	s.Recommended = s.Settings.clone()
 	s.AWGKey, _ = awg.NewKeys()
 	s.Networks = newNetworks()
 

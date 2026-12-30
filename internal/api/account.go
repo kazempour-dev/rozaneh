@@ -77,11 +77,12 @@ type (
 			Response json.RawMessage `json:"response"`
 		}
 	}
-	byID struct {
+	// ByID is exported, because fields of embedded private types are not read.
+	ByID struct {
 		ID string `path:"id" maxLength:"100"`
 	}
 	rename struct {
-		byID
+		ByID
 		Body struct {
 			Name string `json:"name" minLength:"1" maxLength:"60"`
 		}
@@ -184,7 +185,7 @@ func (a *API) securityOperations(h huma.API) {
 	register(h, person, http.MethodPut, "/security/passkeys/{id}", "renamePasskey", func(ctx context.Context, in *rename) (*none, error) {
 		return a.done(ctx, "passkeyRename", in.Body.Name, a.Auth.RenamePasskey(ctx, in.ID, in.Body.Name))
 	})
-	register(h, person, http.MethodDelete, "/security/passkeys/{id}", "removePasskey", func(ctx context.Context, in *byID) (*none, error) {
+	register(h, person, http.MethodDelete, "/security/passkeys/{id}", "removePasskey", func(ctx context.Context, in *ByID) (*none, error) {
 		return a.done(ctx, "passkeyRemove", "", a.Auth.RemovePasskey(ctx, in.ID))
 	})
 }
@@ -202,7 +203,7 @@ func (a *API) tokenOperations(h huma.API) {
 		a.audit(ctx, "tokenAdd", t.Name)
 		return reply(createdToken{t, text}, nil)
 	})
-	register(h, person, http.MethodDelete, "/tokens/{id}", "removeToken", func(ctx context.Context, in *byID) (*none, error) {
+	register(h, person, http.MethodDelete, "/tokens/{id}", "removeToken", func(ctx context.Context, in *ByID) (*none, error) {
 		return a.done(ctx, "tokenRemove", "", a.Core.Store.DeleteToken(ctx, in.ID))
 	})
 }

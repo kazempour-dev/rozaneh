@@ -107,7 +107,7 @@ func (a *API) edges(ctx context.Context) ([]Edge, error) {
 
 type (
 	editEdge struct {
-		byID
+		ByID
 		Body struct {
 			Name    string `json:"name" minLength:"1" maxLength:"40"`
 			Reverse bool   `json:"reverse"`
@@ -131,7 +131,7 @@ func (a *API) edgeOperations(h huma.API) {
 			return nil
 		}))
 	})
-	register(h, admin, http.MethodDelete, "/edges/{id}", "removeEdge", func(ctx context.Context, in *byID) (*none, error) {
+	register(h, admin, http.MethodDelete, "/edges/{id}", "removeEdge", func(ctx context.Context, in *ByID) (*none, error) {
 		return a.done(ctx, "edgeRemove", "", a.Core.RemoveEdge(ctx, in.ID))
 	})
 	register(h, admin, http.MethodPost, "/edges/invitations", "inviteEdge", func(ctx context.Context, _ *none) (*body[Invitation], error) {
@@ -142,7 +142,7 @@ func (a *API) edgeOperations(h huma.API) {
 		a.audit(ctx, "edgeInvite", "")
 		return reply(Invitation{ID: offer.ID, Code: offer.Code, Command: a.joinCommand(offer.ID, offer.Code), ExpiresAt: offer.ExpiresAt}, nil)
 	})
-	register(h, admin, http.MethodGet, "/edges/invitations/{id}", "followInvitation", func(ctx context.Context, in *byID) (*body[JoinProgress], error) {
+	register(h, admin, http.MethodGet, "/edges/invitations/{id}", "followInvitation", func(ctx context.Context, in *ByID) (*body[JoinProgress], error) {
 		return reply(a.follow(ctx, in.ID))
 	})
 	register(h, admin, http.MethodPost, "/edges/replies", "acceptReply", func(ctx context.Context, in *replyCode) (*body[Edge], error) {

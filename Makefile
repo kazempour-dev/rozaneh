@@ -16,7 +16,7 @@ build: web ## the panel, then the rozaneh binary
 	$(ENV) CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/kazempour-dev/rozaneh/internal/release.Version=$(VERSION)" -o dist/rozaneh ./cmd/rozaneh
 
 generate: ## API description and TypeScript client
-	$(ENV) go run ./tools/schema web/src/api/openapi.json && cd web && npm run generate
+	$(ENV) go run ./tools/schema web/src/api/openapi.json web/src/api/codes.json && cd web && npm run generate
 
 check: ## formatters, linters, translations, generated files and unit tests
 	$(ENV) golangci-lint run ./...

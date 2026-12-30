@@ -222,7 +222,7 @@ func (a *API) files(mux *http.ServeMux) {
 func send(w http.ResponseWriter, r *http.Request, path, name string) error {
 	file, err := os.Open(path)
 	if err != nil {
-		return err
+		return errMissing
 	}
 	defer file.Close()
 	info, err := file.Stat()

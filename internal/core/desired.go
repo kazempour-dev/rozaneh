@@ -356,3 +356,12 @@ func encode(v any) json.RawMessage {
 	}
 	return raw
 }
+
+// Units names the units of all services.
+func Units() []string {
+	units := []string{}
+	for _, s := range model.Catalogue {
+		units = append(units, unitsOf(s.ID)...)
+	}
+	return units
+}

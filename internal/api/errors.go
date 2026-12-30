@@ -3,7 +3,6 @@ package api
 import (
 	"errors"
 	"net/http"
-	"os"
 
 	"github.com/kazempour-dev/rozaneh/internal/auth"
 	"github.com/kazempour-dev/rozaneh/internal/backup"
@@ -24,6 +23,7 @@ var known = []struct {
 	status int
 	code   string
 }{
+	{core.ErrServices, http.StatusBadGateway, "services"},
 	{auth.ErrWrong, http.StatusUnauthorized, "wrongLogin"},
 	{auth.ErrTooMany, http.StatusTooManyRequests, "tooMany"},
 	{auth.ErrSignedOut, http.StatusUnauthorized, "signedOut"},
@@ -34,7 +34,6 @@ var known = []struct {
 	{errMissing, http.StatusNotFound, "missing"},
 	{errRunning, http.StatusConflict, "running"},
 	{store.ErrNotFound, http.StatusNotFound, "missing"},
-	{os.ErrNotExist, http.StatusNotFound, "missing"},
 	{model.ErrNickname, http.StatusUnprocessableEntity, "nickname"},
 	{model.ErrQuota, http.StatusUnprocessableEntity, "quota"},
 	{model.ErrDevices, http.StatusUnprocessableEntity, "devices"},

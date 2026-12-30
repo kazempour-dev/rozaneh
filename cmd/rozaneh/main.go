@@ -141,7 +141,7 @@ func runPanel(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	return panel.Run(ctx, system.DataDir, config)
+	return panel.Run(ctx, system.DataDir, config, agent.NewClient())
 }
 
 func runAgent(ctx context.Context, _ []string) error {

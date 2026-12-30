@@ -45,6 +45,7 @@ func (c *Core) SetUp(ctx context.Context, audience Audience) error {
 	}
 	err = c.change(ctx, func(s *State) error {
 		s.Audience, s.Settings.RealityTarget, s.Ready = audience, target, true
+		s.Recommended.RealityTarget = target
 		return nil
 	})
 	if err != nil {

@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/kazempour-dev/rozaneh/internal/agent"
 	"github.com/kazempour-dev/rozaneh/internal/api"
 	"github.com/kazempour-dev/rozaneh/internal/auth"
 	"github.com/kazempour-dev/rozaneh/internal/backup"
@@ -44,8 +43,8 @@ type Server struct {
 	cache map[string]*tls.Certificate
 }
 
-// Run serves until the context ends.
-func Run(ctx context.Context, dir string, config core.Config) error {
+// Run serves until the context ends. The helper does what needs root.
+func Run(ctx context.Context, dir string, config core.Config, helper core.Agent) error {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	database, key, err := backup.OpenStore(ctx, dir, config.Database)
@@ -53,7 +52,7 @@ func Run(ctx context.Context, dir string, config core.Config) error {
 		return err
 	}
 	defer database.Close()
-	c, err := core.New(ctx, database, config, agent.NewClient())
+	c, err := core.New(ctx, database, config, helper)
 	if err != nil {
 		return err
 	}
@@ -147,7 +146,7 @@ func serve(ctx context.Context, server *http.Server, address string) error {
 
 func (s *Server) serveMain(ctx context.Context) error {
 	pair := func() (certs.Pair, error) { return s.core.State().PanelPair, nil }
-	return serve(ctx, newServer(http.HandlerFunc(s.main), pair, s), ":"+strconv.Itoa(int(s.core.Config.Listen)))
+	return serve(ctx, newServer(http.HandlerFunc(s.main), pair, s), net.JoinHostPort(s.core.Config.Bind, strconv.Itoa(int(s.core.Config.Listen))))
 }
 
 // serveFallback shows the ordinary website to people whom Xray does not know.
@@ -194,7 +193,7 @@ func (s *Server) servePages(ctx context.Context) {
 
 func (s *Server) keepPages(ctx context.Context, port uint16, pair func() (certs.Pair, error)) {
 	for ctx.Err() == nil {
-		_ = serve(ctx, newServer(http.HandlerFunc(s.behindCDN), pair, s), ":"+strconv.Itoa(int(port)))
+		_ = serve(ctx, newServer(http.HandlerFunc(s.behindCDN), pair, s), net.JoinHostPort(s.core.Config.Bind, strconv.Itoa(int(port))))
 		select {
 		case <-ctx.Done():
 		case <-time.After(time.Second):

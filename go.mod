@@ -49,3 +49,9 @@ require (
 	modernc.org/memory v1.12.1 // indirect
 	software.sslmate.com/src/go-pkcs12 v0.7.4 // indirect
 )
+
+ignore (
+	./.bench
+	./.tools
+	./web/node_modules
+)

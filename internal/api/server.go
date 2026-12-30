@@ -36,6 +36,8 @@ type Overview struct {
 type ServerSettings struct {
 	core.Settings
 	CanUndo bool `json:"canUndo"`
+	// Recommended are the values that the panel offers to return to.
+	Recommended core.Settings `json:"recommended"`
 	// Address is the public address of the server.
 	Address  string   `json:"address"`
 	CDNPorts []uint16 `json:"cdnPorts"`
@@ -137,7 +139,7 @@ func (a *API) serverOperations(h huma.API) {
 	register(h, read, http.MethodGet, "/settings", "getSettings", func(ctx context.Context, _ *none) (*body[ServerSettings], error) {
 		s := a.Core.State()
 		return reply(ServerSettings{
-			Settings: s.Settings, CanUndo: a.Core.CanUndo(ctx), Address: s.Address.String(), CDNPorts: core.CDNPorts, Order: core.PortNames,
+			Settings: s.Settings, CanUndo: a.Core.CanUndo(ctx), Recommended: s.Recommended, Address: s.Address.String(), CDNPorts: core.CDNPorts, Order: core.PortNames,
 		}, nil)
 	})
 	register(h, admin, http.MethodPost, "/settings/preview", "previewSettings", func(ctx context.Context, in *inputSettings) (*body[preview], error) {

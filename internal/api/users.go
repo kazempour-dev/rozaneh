@@ -80,7 +80,7 @@ func (a *API) show(u model.User) User {
 type (
 	inputUser struct{ Body userInput }
 	editUser  struct {
-		byID
+		ByID
 		Body userInput
 	}
 	actOnUsers struct {
@@ -103,7 +103,7 @@ func (a *API) userOperations(h huma.API) {
 		}
 		return reply(shown, err)
 	})
-	register(h, read, http.MethodGet, "/users/{id}", "getUser", func(ctx context.Context, in *byID) (*body[User], error) {
+	register(h, read, http.MethodGet, "/users/{id}", "getUser", func(ctx context.Context, in *ByID) (*body[User], error) {
 		u, err := a.Core.Store.User(ctx, in.ID)
 		return reply(a.show(u), err)
 	})
@@ -129,7 +129,7 @@ func (a *API) userOperations(h huma.API) {
 		}
 		return &none{}, nil
 	})
-	register(h, users, http.MethodGet, "/users/{id}/links", "getUserLinks", func(ctx context.Context, in *byID) (*body[UserLinks], error) {
+	register(h, users, http.MethodGet, "/users/{id}/links", "getUserLinks", func(ctx context.Context, in *ByID) (*body[UserLinks], error) {
 		u, err := a.Core.Store.User(ctx, in.ID)
 		if err != nil {
 			return nil, err
@@ -148,7 +148,7 @@ func (a *API) userOperations(h huma.API) {
 		}
 		return reply(b, err)
 	})
-	register(h, admin, http.MethodDelete, "/bundles/{id}", "removeBundle", func(ctx context.Context, in *byID) (*none, error) {
+	register(h, admin, http.MethodDelete, "/bundles/{id}", "removeBundle", func(ctx context.Context, in *ByID) (*none, error) {
 		return a.done(ctx, "bundleRemove", "", a.Core.DeleteBundle(ctx, in.ID))
 	})
 	register(h, read, http.MethodGet, "/apps", "listApps", func(context.Context, *none) (*body[[]connect.App], error) {

@@ -232,7 +232,7 @@ func (e *Exit) Run(ctx context.Context) error {
 		server.Close()
 	}()
 	for ctx.Err() == nil {
-		listener, err := net.Listen("tcp", ":"+strconv.Itoa(int(e.core.State().Settings.Ports[core.PortControl])))
+		listener, err := net.Listen("tcp", net.JoinHostPort(e.core.Config.Bind, strconv.Itoa(int(e.core.State().Settings.Ports[core.PortControl]))))
 		if err != nil {
 			return err
 		}
