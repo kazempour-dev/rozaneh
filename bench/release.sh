@@ -36,6 +36,7 @@ real=/usr/bin/curl url=${*: -1} out=""
 case $url in
 https://github.com/kazempour-dev/rozaneh/releases/download/v*) file=/assets/${url##*/} ;;
 https://raw.githubusercontent.com/kazempour-dev/rozaneh/main/*) file=/repository/${url##*/} ;;
+*/cosign-linux-*) [[ -f /tmp/cosign ]] || exec $real "$@"; file=/tmp/cosign ;;
 *) exec $real "$@" ;;
 esac
 while [[ $# -gt 0 ]]; do [[ $1 != -o ]] || out=$2; shift; done
@@ -88,6 +89,10 @@ for system; do
   inside "mkdir /tmp/bad; cp /assets/SHA256SUMS* /tmp/bad/; echo x >>/tmp/bad/SHA256SUMS; sed -i 's#/assets/#/tmp/bad/#' /usr/local/bin/curl
     ! bash <(/usr/bin/cat /repository/install.sh) --version $version --address 10.77.0.2 >/tmp/refused 2>&1; grep -q 'The signature is not valid' /tmp/refused; ! command -v rozaneh"
   result "a release with a wrong signature was refused"
+  # A false cosign that accepts everything must not get the chance to run.
+  inside "printf '#!/bin/sh\ntouch /tmp/ran\n' >/tmp/cosign
+    ! bash <(/usr/bin/cat /repository/install.sh) --version $version --address 10.77.0.2 >/tmp/refused 2>&1; grep -q 'The signature is not valid' /tmp/refused; [[ ! -e /tmp/ran ]]; ! command -v rozaneh"
+  result "a changed cosign was refused"
 
   start "$system" offline
   inside '! /usr/bin/curl -fsS --max-time 4 https://github.com >/dev/null 2>&1'

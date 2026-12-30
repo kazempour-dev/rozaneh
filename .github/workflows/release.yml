@@ -110,10 +110,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { pattern: install-*, merge-multiple: true }
+      # Anybody can build the archives again and compare them with these checksums.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.build.result == 'success'
+        with: { name: release }
       - run: |
           {
             echo "packages ${{ needs.packages.result }}, build ${{ needs.build.result }}, install ${{ needs.install.result }}, publish ${{ needs.publish.result }}"
             cat install-*.txt 2>/dev/null || true
+            cat SHA256SUMS SHA256SUMS.sigstore.json 2>/dev/null || true
             gh release view "$VERSION" --json tagName,isPrerelease,url,assets --jq '.tagName, "prerelease: \(.isPrerelease)", .url, (.assets[] | "\(.name) \(.size)")' 2>&1 || true
           } >details.txt
           .github/status.sh release "${{ needs.publish.result }}" details.txt

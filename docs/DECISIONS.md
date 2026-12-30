@@ -2,7 +2,7 @@
 
 Short records of choices that the brief left open, newest last.
 
-1. **Test bench in virtual machines.** `bench/vm.sh` boots a cloud image with KVM as an ordinary user. Inside it, systemd containers play client, edge, exit, resolver and CDN. The computer's own network, firewall and services stay untouched, and the kernel features needed by netem, nftables and VPN interfaces are really there. GitHub runners are such machines already, so the same tests run there directly.
+1. **Test bench in virtual machines.** `bench/vm.sh` boots a cloud image with KVM as an ordinary user. Inside it, systemd containers play client, edge, exit, resolver and CDN. The computer's own network, firewall and services stay untouched, and the kernel features needed by netem, nftables and VPN interfaces are really there. They run on the computer of the developer, not on GitHub: one run takes about an hour.
 2. **A root agent and an unprivileged panel.** The panel runs as the user `rozaneh`. A small root agent listens on a Unix socket and accepts typed operations only. The same agent serves the edge.
 3. **systemd credentials for secrets.** Core configurations belong to root and reach a core through `LoadCredential`, so no other service can read them.
 4. **Go types are the API schema.** Handlers are typed with huma, which writes OpenAPI 3.1; the TypeScript client is generated from it. One source, checked in CI.
@@ -26,3 +26,6 @@ Short records of choices that the brief left open, newest last.
 22. **One VayDNS process for each domain.** The released server takes one domain. Each process has a loopback address of its own.
 23. **The agent keeps write access to the system**, because it installs packages and units. It still loses the capabilities that it does not need, and it accepts typed operations only.
 24. **Core services cannot reach the system log.** ocserv writes client addresses to syslog even at log level 0; the privacy test found it. The units of all cores hide the sockets of the journal, so no setting or later version of a core can bring addresses into the log. The price: problems of a core show only as "does not run" in the panel.
+25. **The licence list is generated.** `make generate` writes `THIRD_PARTY.md` with the texts of everything inside the program, and CI refuses an old one.
+26. **Pictures come from the demo.** `make pictures` runs the real panel with invented users, so pictures never show a real server and can be renewed at any time.
+27. **A release is installed before it is published.** The release workflow installs its own files on clean systems of every kind, for both processors, and publishes only when that works.

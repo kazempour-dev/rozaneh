@@ -16,6 +16,8 @@
 | Pairing | Stolen or guessed code | Single use, 15 minutes, limited tries, bound to both keys | Whoever reads the command first within its lifetime can join in place of the owner; the panel shows the joined server |
 | Phone of a user | Search at a checkpoint | Neutral file name, no names inside, optional password | The app and the file are evidence by themselves |
 
+Before each release, the project reviews itself against this table: see [REVIEW.md](REVIEW.md).
+
 ## Trust boundaries
 
 1. Internet to panel: everything is hostile. Input is typed, limited in size, and rate limited.

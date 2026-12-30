@@ -27,12 +27,15 @@ need_root() {
 		"This needs root. Run sudo -i first."
 }
 
+# In the two checks, every step ends the check itself: bash ignores "set -e" inside a
+# function whose result is tested.
+
 # check_signature FOLDER VERSION ARCH: SHA256SUMS must come from the release workflow of the project.
 check_signature() {
-	fetch "$base/SHA256SUMS.sigstore.json" "$1/bundle.json"
-	fetch "$cosign_url$3" "$1/cosign"
-	echo "${cosign_sum[$3]}  $1/cosign" | sha256sum --check --quiet
-	chmod 700 "$1/cosign"
+	fetch "$base/SHA256SUMS.sigstore.json" "$1/bundle.json" || return 1
+	fetch "$cosign_url$3" "$1/cosign" || return 1
+	echo "${cosign_sum[$3]}  $1/cosign" | sha256sum --check --quiet || return 1
+	chmod 700 "$1/cosign" || return 1
 	HOME=$1 "$1/cosign" verify-blob --bundle "$1/bundle.json" \
 		--certificate-identity "https://github.com/$repository/.github/workflows/release.yml@refs/tags/v$2" \
 		--certificate-oidc-issuer https://token.actions.githubusercontent.com \
@@ -41,8 +44,8 @@ check_signature() {
 
 # check_mirror FOLDER KEY: an own mirror signs with its own key.
 check_mirror() {
-	fetch "$base/SHA256SUMS.sig" "$1/sums.sig"
-	base64 -d "$1/sums.sig" >"$1/sums.der"
+	fetch "$base/SHA256SUMS.sig" "$1/sums.sig" || return 1
+	base64 -d "$1/sums.sig" >"$1/sums.der" || return 1
 	openssl dgst -sha256 -verify "$2" -signature "$1/sums.der" "$1/SHA256SUMS" >/dev/null
 }
 
