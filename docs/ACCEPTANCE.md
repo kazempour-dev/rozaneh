@@ -14,7 +14,8 @@ computer went to sleep during it. It passed when it was repeated alone.
   - Open: the same on the released commit
 - [ ] Release files install on a clean system for every target OS
   - `bench/release.sh`, offline part, with locally built amd64 files: installed in 28 s (Ubuntu 22.04), 29 s (Ubuntu 24.04) and 26 s (Debian 12), and the administrator signed in
-  - Open: the signed files, and arm64
+  - `bench/release.sh` with the signature from GitHub, on amd64: installed online and offline on all three systems, a wrong signature and a changed cosign refused
+  - Open: in the release workflow, the installation without internet fails on Ubuntu 22.04. See [PROGRESS.md](PROGRESS.md)
 - [x] From a clean server to a first connected test client: one command, three
       answers, one link
   - `bench/run.sh TestServices`: PASS (278.75s). It runs the install command, sends the three answers of the first page, and the first user's link connects with Xray
