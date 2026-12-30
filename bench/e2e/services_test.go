@@ -106,8 +106,11 @@ func addDNSDomain(t *testing.T, p *panel, world machine, domain string) {
 
 func smallPage(client machine) error {
 	out, err := client.tryFor(40*time.Second, "curl -fsS --max-time 30 "+socks+"https://secret-site.bench/")
-	if err != nil || !strings.Contains(out, "hello from outside") {
-		return fmt.Errorf("%v: %s", err, out)
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, out)
+	}
+	if !strings.Contains(out, "hello from outside") {
+		return fmt.Errorf("another page: %s", out)
 	}
 	return nil
 }

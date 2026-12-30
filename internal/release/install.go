@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"time"
 
@@ -106,7 +107,7 @@ func Activate(version string) error {
 			return err
 		}
 	}
-	return errors.Join(point(current, versions+version), point(Command, current+"/rozaneh"), removeOthers(version, old))
+	return errors.Join(point(current, versions+version), point(Command, current+"/rozaneh"))
 }
 
 // point replaces a link in one step.
@@ -118,14 +119,16 @@ func point(link, to string) error {
 	return os.Rename(link+".new", link)
 }
 
-func removeOthers(keep ...string) error {
+// clean removes the versions that neither run nor wait for a rollback.
+func clean() error {
+	keep := []string{Current(), Previous()}
 	entries, err := os.ReadDir(versions)
 	if err != nil {
 		return err
 	}
 	var errs []error
 	for _, e := range entries {
-		if e.Name() != keep[0] && e.Name() != keep[1] {
+		if !slices.Contains(keep, e.Name()) {
 			errs = append(errs, os.RemoveAll(versions+e.Name()))
 		}
 	}
@@ -244,7 +247,7 @@ func fetchAndPlace(ctx context.Context, s Source, version string) error {
 }
 
 func switchTo(ctx context.Context, version string, host Host) error {
-	old := Current()
+	old, earlier := Current(), Previous()
 	note(Switching, version, nil)
 	err := host.Snapshot(ctx)
 	if err == nil {
@@ -255,14 +258,24 @@ func switchTo(ctx context.Context, version string, host Host) error {
 	}
 	if err == nil {
 		note(Done, version, nil)
-		return nil
+		return clean()
 	}
-	if back := errors.Join(Activate(old), host.Recover(ctx), host.Restart(ctx)); back != nil {
+	if back := errors.Join(giveBack(old, earlier), host.Recover(ctx), host.Restart(ctx)); back != nil {
 		note(Failed, version, errors.Join(err, back))
 		return errors.Join(err, back)
 	}
 	note(Returned, version, err)
 	return fmt.Errorf("version %s did not become healthy, so %s runs again: %w", version, old, err)
+}
+
+// giveBack restores both links after a failed switch, so that a rollback still
+// leads to the version that worked before.
+func giveBack(old, earlier string) error {
+	err := Activate(old)
+	if earlier == "" {
+		return errors.Join(err, os.Remove(previous), clean())
+	}
+	return errors.Join(err, point(previous, versions+earlier), clean())
 }
 
 // Rollback returns to the version before the last update.

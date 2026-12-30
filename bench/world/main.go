@@ -42,19 +42,25 @@ func main() {
 
 	run(func() error { return d.serveDNS("udp") })
 	run(func() error { return d.serveDNS("tcp") })
-	run(func() error { return http.ListenAndServe(*self+":80", site()) })
-	secure := &http.Server{Addr: *self + ":443", Handler: route(d.api(), site()), TLSConfig: &tls.Config{GetCertificate: ca.forName, NextProtos: []string{"h2", "http/1.1"}}}
+	run(func() error { return web(*self+":80", site()).ListenAndServe() })
+	secure := web(*self+":443", route(d.api(), site()))
+	secure.TLSConfig = &tls.Config{GetCertificate: ca.forName, NextProtos: []string{"h2", "http/1.1"}}
 	run(func() error { return secure.ListenAndServeTLS("", "") })
 	for _, address := range []string{"1.1.1.1", "8.8.8.8", "9.9.9.9"} {
 		// Well-known hosts that prove an open route abroad.
-		run(func() error { return http.ListenAndServe(address+":443", http.NotFoundHandler()) })
+		run(func() error { return web(address+":443", http.NotFoundHandler()).ListenAndServe() })
 	}
 	run(func() error { return echo(*self + ":7") })
 	for _, port := range []int{443, 2053, 2083, 2087, 2096, 8443} {
-		server := &http.Server{Addr: net.JoinHostPort(*front, strconv.Itoa(port)), Handler: d.cdn(ca, port, *front), TLSConfig: &tls.Config{GetCertificate: ca.forName, NextProtos: []string{"h2", "http/1.1"}}}
+		server := web(net.JoinHostPort(*front, strconv.Itoa(port)), d.cdn(ca, port, *front))
+		server.TLSConfig = &tls.Config{GetCertificate: ca.forName, NextProtos: []string{"h2", "http/1.1"}}
 		run(func() error { return server.ListenAndServeTLS("", "") })
 	}
 	log.Fatal(<-failed)
+}
+
+func web(address string, handler http.Handler) *http.Server {
+	return &http.Server{Addr: address, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 }
 
 // site is what test clients visit.

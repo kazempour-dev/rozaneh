@@ -1,0 +1,152 @@
+//go:build e2e
+
+package e2e
+
+import (
+	"fmt"
+	"os"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/kazempour-dev/rozaneh/internal/api"
+	"github.com/kazempour-dev/rozaneh/internal/model"
+	"github.com/kazempour-dev/rozaneh/internal/release"
+)
+
+const backupWords = "correct horse battery"
+
+func (p *panel) versions() (api.Versions, error) {
+	var v api.Versions
+	return v, p.try("GET", "/versions", nil, &v)
+}
+
+func (p *panel) waitForVersion(want string, state release.State) {
+	p.t.Helper()
+	eventually(p.t, 3*time.Minute, "version "+want, func() error {
+		v, err := p.versions()
+		if err != nil {
+			return err
+		}
+		if v.Current != want || v.Status.State != state {
+			return fmt.Errorf("version %s, %+v", v.Current, v.Status)
+		}
+		return nil
+	})
+}
+
+// TestLifecycle runs through the life of a server on every supported system.
+func TestLifecycle(t *testing.T) {
+	outside(t)
+	for _, system := range []string{"jammy", "noble", "bookworm"} {
+		t.Run(system, func(t *testing.T) { lifecycle(t, system) })
+	}
+}
+
+func lifecycle(t *testing.T, system string) {
+	exit := boot(t, "exit", system, "abroad", exitAddr)
+	client := boot(t, "client", "tools", "iran", clientAddr)
+	before := exit.sh(traces)
+	p := installServer(t, exit, fromMirror, "")
+	p.setUp()
+	p.switchOn(model.OpenConnect, model.OpenVPN)
+	p.healthy()
+	u := p.addUser("somebody", model.Reality)
+	works := func(what string) {
+		t.Helper()
+		xrayClient(t, client, p.profile(u.ID, model.Reality, "").Text)
+		must(t, client, what, socks, exitAddr)
+		client.disconnect()
+	}
+	works("after the installation")
+
+	again := exit.sh(fromMirror + "--address " + exitAddr)
+	if printed(again, "Address") != p.url || printed(again, "Password") != "" {
+		t.Errorf("repeating the command changed something:\n%s", again)
+	}
+	works("after repeating the command")
+
+	p.do("POST", "/versions/update", map[string]string{"version": "90.0.0"}, nil)
+	p.waitForVersion("90.0.0", release.Done)
+	works("after the update")
+	p.do("POST", "/versions/update", map[string]string{"version": "91.0.0"}, nil)
+	p.waitForVersion("90.0.0", release.Returned)
+	works("after a broken update returned by itself")
+	p.do("POST", "/versions/rollback", nil, nil)
+	p.waitForVersion("0.1.0", release.Done)
+	works("after returning to the earlier version")
+
+	exit.sh("echo " + quote(backupWords) + " | rozaneh backup --to /root/all.backup")
+	secretInBackup, _ := exit.try("grep -c somebody /root/all.backup")
+	if strings.TrimSpace(secretInBackup) != "0" {
+		t.Errorf("the backup is readable without its password")
+	}
+	copied, err := os.ReadFile(exit.path("/root/all.backup"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	p.do("POST", "/users/actions", map[string]any{"action": "delete", "ids": []string{u.ID}}, nil)
+	refused(t, exit, "a wrong backup password", "echo wrong-words-here | rozaneh restore --from /root/all.backup")
+	exit.sh("echo " + quote(backupWords) + " | rozaneh restore --from /root/all.backup")
+	eventually(t, 30*time.Second, "sign in", func() error {
+		return p.try("POST", "/session", map[string]string{"username": p.username, "password": p.password}, nil)
+	})
+	works("after restoring the backup")
+
+	exit.sh("rozaneh uninstall --yes")
+	if after := exit.sh(traces); after != before {
+		t.Errorf("uninstalling left something.\nbefore:\n%s\nafter:\n%s", before, after)
+	}
+
+	moved := boot(t, "exit2", system, "abroad", exit2Addr)
+	defer moved.stop()
+	moved.write("/root/all.backup", copied)
+	writeSettings(t, moved)
+	out := moved.sh("echo " + quote(backupWords) + " | " + fromMirror + "--config /root/settings.json --address " + exit2Addr + " --restore /root/all.backup")
+	next := &panel{t: t, machine: moved, url: printed(out, "Address"), username: p.username, password: p.password, fingerprint: printed(out, "Certificate fingerprint")}
+	if want := strings.Replace(p.url, exitAddr, exit2Addr, 1); next.url != want {
+		t.Errorf("the panel moved to %s, not %s", next.url, want)
+	}
+	next.connect()
+	next.signIn()
+	next.healthy()
+	var overview api.Overview
+	next.do("GET", "/overview", nil, &overview)
+	if overview.Moved == nil {
+		t.Error("the panel does not tell that the address has changed")
+	}
+	xrayClient(t, client, next.profile(u.ID, model.Reality, "").Text)
+	must(t, client, "on the new server", socks, exit2Addr)
+	client.disconnect()
+}
+
+// traces lists what an installation could leave behind.
+const traces = `find /etc/systemd /usr/local/bin /opt /var/lib /etc /run -maxdepth 2 -name '*rozaneh*' 2>/dev/null | sort
+grep -c rozaneh /etc/passwd /etc/group || true
+{ nft list tables 2>/dev/null || true; } | grep rozaneh || true
+systemctl list-units --all --plain --no-legend 'rozaneh*' | awk '{print $1}'
+ls /proc/sys/net/ipv4/conf | grep rz || true
+sysctl -n net.ipv4.ip_forward
+`
+
+// TestOfflineInstallation installs every service from one file, on a server without any network.
+func TestOfflineInstallation(t *testing.T) {
+	outside(t)
+	for _, system := range []string{"jammy", "noble", "bookworm"} {
+		t.Run(system, func(t *testing.T) {
+			exit := boot(t, "exit", system, "abroad", exitAddr)
+			exit.sh("cp /share/mirror/v0.1.0/rozaneh-0.1.0-offline-linux-amd64.tar.gz all.tar.gz; mkdir all; tar -xzf all.tar.gz -C all --strip-components=1; ip route del default; echo nameserver 127.0.0.9 >/etc/resolv.conf")
+			p := installServer(t, exit, "bash all/install.sh ", "--self-signed")
+			if p.fingerprint == "" {
+				t.Error("the installer shows no fingerprint of its own certificate")
+			}
+			p.signIn()
+			t.Logf("installed without internet; the fingerprint matches")
+			// Without a route there is no site for REALITY, so the way opens before the setup.
+			exit.sh("ip route add default via 11.1.0.1; echo nameserver 1.1.1.1 >/etc/resolv.conf; mv /etc/apt /etc/apt.away")
+			p.setUp()
+			p.switchOn(model.OpenConnect, model.OpenVPN)
+			p.healthy()
+		})
+	}
+}

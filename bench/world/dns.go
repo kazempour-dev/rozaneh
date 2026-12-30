@@ -98,6 +98,11 @@ func (d *records) answer(w dns.ResponseWriter, q *dns.Msg) {
 	if parts := strings.Split(name, "."); len(parts) > 2 {
 		zone = strings.Join(parts[len(parts)-2:], ".")
 	}
+	if kind == dns.TypeNS && name == zone && len(m.Answer) == 0 {
+		if ns, err := dns.NewRR(dns.Fqdn(zone) + " 5 IN NS ns.bench."); err == nil {
+			m.Answer = append(m.Answer, ns)
+		}
+	}
 	soa, err := dns.NewRR(dns.Fqdn(zone) + " 5 IN SOA ns.bench. root.bench. 1 5 5 5 5")
 	if err == nil && len(m.Answer) == 0 {
 		if kind == dns.TypeSOA && name == zone {

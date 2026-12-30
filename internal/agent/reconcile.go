@@ -179,26 +179,39 @@ func OwnPackages() []string {
 	return strings.Fields(string(data))
 }
 
+// known are all packages that Rozaneh can ask for. A bundle installs them together.
+var known = []string{"nftables", "openvpn", "ocserv"}
+
 // InstallPackages gets missing packages from the offline bundle or from the distribution.
 func InstallPackages(ctx context.Context, names []string) error {
+	missing := slices.DeleteFunc(slices.Clone(known), func(name string) bool { return installed(ctx, name) })
 	for _, name := range names {
-		if state, err := run(ctx, "", "dpkg-query", "-W", "-f", "${db:Status-Status}", name); err == nil && state == "installed" {
+		if installed(ctx, name) {
 			continue
 		}
 		if err := installPackage(ctx, name); err != nil {
 			return fmt.Errorf("install %s: %w", name, err)
 		}
+	}
+	own := OwnPackages()
+	for _, name := range missing {
+		if !installed(ctx, name) {
+			continue
+		}
 		if err := disableStock(ctx, name); err != nil {
 			return err
 		}
-		if err := os.MkdirAll(StateDir, 0o700); err != nil {
-			return err
-		}
-		if err := os.WriteFile(ownPackages, []byte(strings.Join(append(OwnPackages(), name), "\n")+"\n"), 0o600); err != nil {
-			return err
-		}
+		own = append(own, name)
 	}
-	return nil
+	if len(own) == 0 {
+		return nil
+	}
+	return errors.Join(os.MkdirAll(StateDir, 0o700), os.WriteFile(ownPackages, []byte(strings.Join(own, "\n")+"\n"), 0o600))
+}
+
+func installed(ctx context.Context, name string) bool {
+	state, err := run(ctx, "", "dpkg-query", "-W", "-f", "${db:Status-Status}", name)
+	return err == nil && state == "installed"
 }
 
 func installPackage(ctx context.Context, name string) error {
@@ -207,7 +220,7 @@ func installPackage(ctx context.Context, name string) error {
 		return err
 	}
 	if files, _ := filepath.Glob(packagesDir + codename + "/*.deb"); len(files) > 0 {
-		args := append([]string{"install", "-y", "--no-install-recommends", "--no-download"}, files...)
+		args := append([]string{"install", "-y", "--no-install-recommends"}, files...)
 		if _, err := run(ctx, "", "apt-get", args...); err == nil {
 			return nil
 		}

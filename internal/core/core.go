@@ -332,6 +332,8 @@ type ServiceStatus struct {
 	NeedsDomain bool `json:"needsDomain"`
 	Hidden      bool `json:"hidden"`
 	Exposed     bool `json:"exposed"`
+	// Closed is true when the service would show the address of a hidden server, and so rests.
+	Closed bool `json:"closed"`
 }
 
 // Status sums up the running services.
@@ -352,6 +354,7 @@ func (c *Core) Status(ctx context.Context) Status {
 		status.Hidden = s.Hideable && state.Hidden != nil && status.On
 		status.Exposed = state.open(s.ID)
 		status.NeedsDomain = s.NeedsDomain && len(state.DNSDomains) == 0
+		status.Closed = status.On && !status.Hidden && !status.Exposed
 		status.Running = status.On && (status.Hidden || status.Exposed) && !status.NeedsDomain && allRunning(running, unitsOf(s.ID))
 		status.Busy = status.Running && c.now().Sub(c.watch.lit[s.ID]) < litTime
 		result.Services = append(result.Services, status)

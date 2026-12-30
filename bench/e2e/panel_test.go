@@ -186,7 +186,7 @@ func (p *panel) healthy() {
 			return fmt.Errorf("problems: %v", o.Problems)
 		}
 		for _, s := range o.Services {
-			if s.On && !s.Running {
+			if s.On && !s.Closed && !s.Running {
 				return fmt.Errorf("%s does not run", s.ID)
 			}
 		}
