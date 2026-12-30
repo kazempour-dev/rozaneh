@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="fa">
+<head>
+<meta charset="utf-8">
+<title>ورود به پنل روزنه</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0B6E69}a:hover{color:#084F4B}
+</style>
+</helmet>
+<div dir="rtl" style="min-height: 100vh; display: flex; flex-wrap: wrap; font-family: Vazirmatn, sans-serif; color: #10292E; background: #F2F6F5">
+<main style="flex: 1 1 480px; min-width: 0; box-sizing: border-box; padding: 40px 32px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 32px">
+<div style="width: 100%; max-width: 400px; display: flex; justify-content: space-between; align-items: center">
+<div style="display: flex; align-items: center; gap: 10px">
+<svg width="30" height="34" viewBox="0 0 30 34" aria-hidden="true"><path d="M2 32V15a13 13 0 0 1 26 0v17z" fill="#10292E"></path><path d="M10 32V17a5 5 0 0 1 10 0v15z" fill="#E9A23B"></path></svg>
+<span style="font-size: 20px; font-weight: 800">روزنه</span>
+</div>
+<button type="button" lang="en" style="min-height: 44px; padding: 0 16px; border: 1px solid #BFCFCC; border-radius: 10px; background: #FFFFFF; color: #10292E; font: 500 14px Vazirmatn, sans-serif; cursor: pointer">English</button>
+</div>
+<form style="width: 100%; max-width: 400px; display: flex; flex-direction: column; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 32px; font-weight: 800; line-height: 1.4">ورود به پنل</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.8; color: #4C6367">نام کاربری و رمزی را وارد کنید که هنگام نصب نشان داده شد.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="user" style="font-size: 14px; font-weight: 600">نام کاربری</label>
+<input id="user" type="text" dir="ltr" autocomplete="username" style="height: 50px; box-sizing: border-box; padding: 0 14px; border: 1px solid #8FA5A3; border-radius: 10px; background: #FFFFFF; color: #10292E; font: 500 16px Vazirmatn, sans-serif">
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="pass" style="font-size: 14px; font-weight: 600">رمز عبور</label>
+<div style="display: flex; border: 1px solid #8FA5A3; border-radius: 10px; background: #FFFFFF; overflow: hidden">
+<input id="pass" type="{{ passType }}" dir="ltr" autocomplete="current-password" style="flex: 1; min-width: 0; height: 48px; box-sizing: border-box; padding: 0 14px; border: 0; background: transparent; color: #10292E; font: 500 16px Vazirmatn, sans-serif">
+<button type="button" onClick="{{ toggle }}" style="min-width: 72px; border: 0; background: transparent; color: #0B6E69; font: 600 14px Vazirmatn, sans-serif; cursor: pointer">{{ passLabel }}</button>
+</div>
+</div>
+<a href="Overview.dc.html" style="min-height: 52px; display: flex; align-items: center; justify-content: center; border-radius: 10px; background: #0B6E69; color: #FFFFFF; font-size: 16px; font-weight: 700; text-decoration: none">ورود</a>
+<div style="display: flex; align-items: center; gap: 14px; color: #4C6367; font-size: 14px"><span style="flex: 1; height: 1px; background: #CBD8D6"></span>یا<span style="flex: 1; height: 1px; background: #CBD8D6"></span></div>
+<button type="button" style="min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1.5px solid #10292E; border-radius: 10px; background: transparent; color: #10292E; font: 700 16px Vazirmatn, sans-serif; cursor: pointer">
+<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10292E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4.5"></circle><path d="M11.5 12L20 20.5M17 17.5l2-2M14.5 15l1.6-1.6"></path></svg>
+ورود با Passkey</button>
+<p style="margin: 0; font-size: 14px; line-height: 1.8; color: #4C6367">اثر انگشت، چهره یا قفل گوشی، بدون نوشتن رمز</p>
+</form>
+<p style="margin: 0; max-width: 400px; width: 100%; font-size: 14px; line-height: 1.8; color: #4C6367">رمز را گم کرده‌اید؟ روی سرور دستور <span dir="ltr" style="font-family: ui-monospace, monospace; color: #10292E">rozaneh reset-admin</span> را اجرا کنید.</p>
+</main>
+<aside style="flex: 1 1 560px; min-width: 0; min-height: 320px; box-sizing: border-box; position: relative; overflow: hidden; background: #10292E; display: flex; flex-direction: column; justify-content: flex-end; padding: 56px">
+<svg viewBox="0 0 640 800" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%">
+<g stroke="#1C3D43" stroke-width="2"><path d="M0 100H640M0 200H640M0 300H640M0 400H640M0 500H640M0 600H640M0 700H640"></path><path d="M80 0V100M240 0V100M400 0V100M560 0V100M0 100V200M160 100V200M320 100V200M480 100V200M80 200V300M240 200V300M400 200V300M560 200V300M160 300V400M480 300V400M80 400V500M240 400V500M400 400V500M560 400V500M160 500V600M320 500V600M480 500V600M80 600V700M240 600V700M400 600V700M560 600V700M160 700V800M320 700V800M480 700V800"></path></g>
+<path d="M272 372L0 640V800H470L368 372z" fill="#E9A23B" opacity="0.16"></path>
+<path d="M256 380V236a64 64 0 0 1 128 0v144z" fill="#0B6E69"></path>
+<path d="M272 372V238a48 48 0 0 1 96 0v134z" fill="#E9A23B"></path>
+<path d="M320 190V372M272 262H368M272 316H368" stroke="#10292E" stroke-width="5"></path>
+</svg>
+<p style="position: relative; margin: 0; max-width: 420px; font-size: 30px; font-weight: 700; line-height: 1.6; color: #FFFFFF">راهی به اینترنت آزاد، روی سرور خودتان</p>
+</aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+constructor(p) { super(p); this.state = { show: false }; }
+renderVals() {
+const s = this.state.show;
+return { passType: s ? 'text' : 'password', passLabel: s ? 'پنهان' : 'نمایش', toggle: () => this.setState({ show: !s }) };
+}
+}
+</script>
+</body>
+</html>

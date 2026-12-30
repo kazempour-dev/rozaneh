@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fa">
+<head>
+<meta charset="utf-8">
+<title>وصل کردن سرور ایران</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0B6E69}a:hover{color:#084F4B}
+
+</style>
+</helmet>
+<div dir="rtl" style="min-height: 100vh; font-family: Vazirmatn, sans-serif; color: #10292E; background: #F2F6F5"><header style="box-sizing: border-box; width: 100%; max-width: 1120px; margin: 0 auto; padding: 24px 24px 0; display: flex; justify-content: space-between; align-items: center; gap: 16px"><div style="display: flex; align-items: center; gap: 10px"><svg width="28" height="32" viewBox="0 0 30 34" aria-hidden="true"><path d="M2 32V15a13 13 0 0 1 26 0v17z" fill="#10292E"></path><path d="M10 32V17a5 5 0 0 1 10 0v15z" fill="#E9A23B"></path></svg><span style="font-size: 20px; font-weight: 800">روزنه</span></div><a href="Overview.dc.html" style="min-height: 44px; display: flex; align-items: center; font-size: 15px; font-weight: 600">بازگشت به نمای کلی</a></header><main style="box-sizing: border-box; width: 100%; max-width: 1120px; margin: 0 auto; padding: 32px 24px 48px; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px"><div style="flex: 3 1 520px; min-width: 0; display: flex; flex-direction: column; gap: 28px"><div style="display: flex; flex-direction: column; gap: 6px"><h1 style="margin: 0; font-size: 30px; font-weight: 800; line-height: 1.5">وصل کردن سرور ایران</h1><p style="margin: 0; font-size: 16px; line-height: 1.9; color: #4C6367">یک دستور را در سرور ایران اجرا کنید. لازم نیست رمز آن سرور را اینجا بنویسید.</p></div><section style="display: flex; flex-direction: column; gap: 12px"><h2 style="margin: 0; font-size: 19px; font-weight: 700">۱. این دستور را در سرور ایران اجرا کنید</h2>
+<div style="border-radius: 14px; background: #10292E; padding: 18px; display: flex; flex-wrap: wrap; align-items: center; gap: 14px"><code dir="ltr" style="flex: 1 1 300px; min-width: 0; overflow-wrap: anywhere; font: 500 15px/1.8 ui-monospace, monospace; color: #FFFFFF; text-align: left">curl -fsSL https://go.example.com/edge | sudo bash -s -- RZ-7K4M-92QX</code><button type="button" style="min-height: 46px; padding: 0 22px; border: 0; border-radius: 10px; background: #E9A23B; color: #10292E; font: 700 15px Vazirmatn, sans-serif">کپی</button></div>
+<p style="margin: 0; font-size: 15px; color: #4C6367">کد یک بار مصرف است و ۱۴ دقیقه دیگر اعتبار دارد.</p></section>
+<section style="display: flex; flex-direction: column; gap: 6px"><h2 style="margin: 0 0 6px; font-size: 19px; font-weight: 700">۲. بقیه خودکار انجام می‌شود</h2>
+<sc-for list="{{ steps }}" as="s" hint-placeholder-count="4"><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 48px; border-top: 1px solid #D5E0DE"><span style="font-size: 16px; font-weight: 600">{{ s.name }}</span><span style="font-size: 15px; font-weight: 700; color: {{ s.color }}">{{ s.state }}</span></div></sc-for></section></div>
+<div style="flex: 2 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 20px"><div style="border-radius: 20px; overflow: hidden; background: #10292E"><svg viewBox="0 0 420 230" role="img" aria-label="سرور ایران و سرور خارج در حال وصل شدن" style="display: block; width: 100%"><path d="M0 60H420M0 120H420M0 180H420M70 0V60M210 0V60M350 0V60M140 60V120M280 60V120M70 120V180M210 120V180M350 120V180M140 180V230M280 180V230" stroke="#1B3A40" stroke-width="2"></path><path d="M112 96H308V136H112z" fill="#E9A23B" opacity="0.28"></path><g transform="translate(290 48) scale(0.75)"><path d="M0 144V64a64 64 0 0 1 128 0v80z" fill="#0B6E69"></path><path d="M16 136V66a48 48 0 0 1 96 0v70z" fill="#4FA8A0"></path><path d="M64 18V136M16 76H112" stroke="#10292E" stroke-width="5"></path></g><g transform="translate(34 48) scale(0.75)"><path d="M0 144V64a64 64 0 0 1 128 0v80z" fill="#0B6E69"></path><path d="M16 136V66a48 48 0 0 1 96 0v70z" fill="#E9A23B"></path><path d="M64 18V136M16 76H112" stroke="#10292E" stroke-width="5"></path></g><g fill="#FFFFFF" font-family="Vazirmatn, sans-serif" font-size="17" font-weight="700" text-anchor="middle"><text x="338" y="194">سرور ایران</text><text x="82" y="194">سرور خارج</text></g></svg></div>
+<section style="border-radius: 16px; background: #FFFFFF; border: 1px solid #D5E0DE; padding: 22px; display: flex; flex-direction: column; gap: 14px"><h2 style="margin: 0; font-size: 17px; font-weight: 700">سرور ایران به بیرون دسترسی ندارد؟</h2><p style="margin: 0; font-size: 15px; line-height: 1.9; color: #3E5558">بستهٔ آفلاین را روی آن سرور بگذارید و اجرا کنید. اگر کد برگشتی داد، آن را اینجا وارد کنید.</p><button type="button" style="min-height: 46px; border: 1.5px solid #10292E; border-radius: 10px; background: transparent; color: #10292E; font: 700 15px Vazirmatn, sans-serif">دانلود بستهٔ آفلاین</button><label for="reply" style="font-size: 14px; font-weight: 600">کد برگشتی</label><input id="reply" dir="ltr" type="text" style="height: 48px; box-sizing: border-box; width: 100%; padding: 0 14px; border: 1px solid #8FA5A3; border-radius: 10px; background: #FFFFFF; font: 500 16px Vazirmatn, sans-serif"></section></div></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":800}}'>
+class Component extends DCLogic {
+renderVals() { const d = '#0B6E69', w = '#8A5A0B', n = '#5A6E70'; return { steps: [ { name: 'پیدا کردن سرور ایران', state: 'انجام شد', color: d }, { name: 'ساخت کلیدهای امن', state: 'انجام شد', color: d }, { name: 'آزمایش چهار راه با دادهٔ واقعی', state: 'راه ۲ از ۴', color: w }, { name: 'انتخاب بهترین راه', state: 'در انتظار', color: n } ] }; }
+}
+</script>
+</body>
+</html>

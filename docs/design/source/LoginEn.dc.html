@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sign in to Rozaneh</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0B6E69}a:hover{color:#084F4B}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; font-family: Vazirmatn, sans-serif; color: #10292E; background: #F2F6F5">
+<div style="height: 150px; position: relative; overflow: hidden; background: #10292E">
+<svg width="390" height="150" viewBox="0 0 390 150" aria-hidden="true"><path d="M0 50H390M0 100H390M60 0V50M160 0V50M330 0V50M110 50V100M280 50V100M60 100V150M330 100V150" stroke="#1C3D43" stroke-width="2"></path><path d="M172 112L90 150H290L218 112z" fill="#E9A23B" opacity="0.2"></path><path d="M164 114V62a31 31 0 0 1 62 0v52z" fill="#0B6E69"></path><path d="M172 112V63a23 23 0 0 1 46 0v49z" fill="#E9A23B"></path><path d="M195 40V112M172 74H218" stroke="#10292E" stroke-width="3"></path></svg>
+</div>
+<form style="flex: 1; padding: 28px 24px 24px; display: flex; flex-direction: column; gap: 18px">
+<div style="display: flex; justify-content: space-between; align-items: center"><h1 style="margin: 0; font-size: 28px; font-weight: 800">Sign in</h1><button type="button" lang="fa" style="min-height: 44px; padding: 0 16px; border: 1px solid #BFCFCC; border-radius: 10px; background: #FFFFFF; color: #10292E; font: 500 15px Vazirmatn, sans-serif">فارسی</button></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="u" style="font-size: 14px; font-weight: 600">Username</label><input id="u" type="text" autocomplete="username" style="height: 50px; box-sizing: border-box; padding: 0 14px; border: 1px solid #8FA5A3; border-radius: 10px; background: #FFFFFF; font: 500 16px Vazirmatn, sans-serif"></div>
+<div style="display: flex; flex-direction: column; gap: 8px"><label for="p" style="font-size: 14px; font-weight: 600">Password</label><input id="p" type="password" autocomplete="current-password" style="height: 50px; box-sizing: border-box; padding: 0 14px; border: 1px solid #8FA5A3; border-radius: 10px; background: #FFFFFF; font: 500 16px Vazirmatn, sans-serif"></div>
+<button type="button" style="min-height: 52px; border: 0; border-radius: 10px; background: #0B6E69; color: #FFFFFF; font: 700 16px Vazirmatn, sans-serif">Sign in</button>
+<div style="display: flex; align-items: center; gap: 14px; color: #4C6367; font-size: 14px"><span style="flex: 1; height: 1px; background: #CBD8D6"></span>or<span style="flex: 1; height: 1px; background: #CBD8D6"></span></div>
+<button type="button" style="min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px; border: 1.5px solid #10292E; border-radius: 10px; background: transparent; color: #10292E; font: 700 16px Vazirmatn, sans-serif"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#10292E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="9" r="4.5"></circle><path d="M11.5 12L20 20.5M17 17.5l2-2M14.5 15l1.6-1.6"></path></svg>Use a passkey</button>
+<p style="margin: auto 0 0; font-size: 14px; line-height: 1.7; color: #4C6367">Lost your password? Run <span style="font-family: ui-monospace, monospace; color: #10292E">rozaneh reset-admin</span> on the server.</p>
+</form>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

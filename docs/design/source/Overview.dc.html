@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="fa">
+<head>
+<meta charset="utf-8">
+<title>نمای کلی پنل روزنه</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700;800&display=swap">
+<style>
+body{margin:0}
+a{color:#0B6E69}a:hover{color:#084F4B}
+</style>
+</helmet>
+<div dir="rtl" style="min-height: 100vh; display: flex; flex-wrap: wrap; font-family: Vazirmatn, sans-serif; color: #10292E; background: #F2F6F5">
+<nav aria-label="منوی اصلی" style="flex: 1 0 220px; box-sizing: border-box; padding: 28px 16px; background: #10292E; display: flex; flex-direction: column; gap: 4px">
+<div style="display: flex; align-items: center; gap: 10px; padding: 0 12px 24px">
+<svg width="28" height="32" viewBox="0 0 30 34" aria-hidden="true"><path d="M2 32V15a13 13 0 0 1 26 0v17z" fill="#0B6E69"></path><path d="M10 32V17a5 5 0 0 1 10 0v15z" fill="#E9A23B"></path></svg>
+<span style="font-size: 20px; font-weight: 800; color: #FFFFFF">روزنه</span>
+</div>
+<a href="#overview" aria-current="page" style="min-height: 46px; display: flex; align-items: center; padding: 0 14px; border-radius: 10px; background: #0B6E69; color: #FFFFFF; font-weight: 700; text-decoration: none">نمای کلی</a>
+<sc-for list="{{ nav }}" as="item" hint-placeholder-count="6"><a href="#overview" style="min-height: 46px; display: flex; align-items: center; padding: 0 14px; border-radius: 10px; color: #D3E1DF; font-weight: 500; text-decoration: none">{{ item.label }}</a></sc-for>
+</nav>
+<main id="overview" style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 28px 32px 40px; display: flex; flex-direction: column; gap: 24px">
+<header style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 26px; font-weight: 800; line-height: 1.5">اتصال برقرار است</h1>
+<p style="margin: 0; font-size: 15px; line-height: 1.8; color: #4C6367">یک راه ضعیف شده و ترافیک خودکار از مسیر سالم می‌رود.</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 10px">
+<button type="button" lang="en" style="min-height: 46px; padding: 0 16px; border: 1px solid #BFCFCC; border-radius: 10px; background: #FFFFFF; color: #10292E; font: 500 15px Vazirmatn, sans-serif">English</button>
+<a href="NewUser.dc.html" style="min-height: 46px; display: flex; align-items: center; padding: 0 20px; border-radius: 10px; background: #0B6E69; color: #FFFFFF; font-size: 15px; font-weight: 700; text-decoration: none">افزودن کاربر</a>
+</div>
+</header>
+<section aria-label="راه‌های خروج" style="position: relative; overflow: hidden; border-radius: 20px; background: #10292E; color: #FFFFFF; padding: 28px 28px 24px; display: flex; flex-direction: column; gap: 22px">
+<svg viewBox="0 0 1000 380" preserveAspectRatio="xMidYMid slice" aria-hidden="true" style="position: absolute; inset: 0; width: 100%; height: 100%"><path d="M0 60H1000M0 120H1000M0 180H1000M0 240H1000M0 300H1000M0 360H1000M60 0V60M220 0V60M380 0V60M540 0V60M700 0V60M860 0V60M140 60V120M300 60V120M460 60V120M620 60V120M780 60V120M940 60V120M60 120V180M220 120V180M380 120V180M540 120V180M700 120V180M860 120V180M140 180V240M300 180V240M460 180V240M620 180V240M780 180V240M940 180V240M60 240V300M220 240V300M380 240V300M540 240V300M700 240V300M860 240V300M140 300V360M300 300V360M460 300V360M620 300V360M780 300V360M940 300V360" stroke="#1B3A40" stroke-width="2" fill="none"></path></svg>
+<div style="position: relative; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px"><h2 style="margin: 0; font-size: 19px; font-weight: 700">راه‌های خروج</h2><a href="Tunnel.dc.html" style="min-height: 44px; display: flex; align-items: center; padding: 0 16px; border-radius: 10px; border: 1.5px solid #6FD3C9; color: #6FD3C9; font-size: 15px; font-weight: 700; text-decoration: none">باز کردن پنجرهٔ تازه</a></div>
+<div style="position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 20px">
+<sc-for list="{{ tunnels }}" as="t" hint-placeholder-count="4">
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center">
+<div aria-hidden="true" style="width: 92px; height: 124px; box-sizing: border-box; border: 8px solid {{ t.frame }}; border-radius: 46px 46px 0 0; background: {{ t.light }}; margin-bottom: 10px; position: relative; overflow: hidden"><div style="position: absolute; top: 0; bottom: 0; right: calc(50% - 2px); width: 4px; background: #10292E"></div><div style="position: absolute; right: 0; left: 0; top: 50%; height: 4px; background: #10292E"></div></div>
+<strong dir="auto" style="font-size: 17px">{{ t.name }}</strong>
+<span style="font-size: 15px; font-weight: 700; color: {{ t.tone }}">{{ t.state }}</span>
+<span style="font-size: 14px; color: #C3D5D2">{{ t.detail }}</span>
+</div>
+</sc-for>
+</div>
+</section>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; gap: 24px">
+<section style="flex: 3 1 420px; min-width: 0; box-sizing: border-box; background: #FFFFFF; border: 1px solid #D5E0DE; border-radius: 16px; padding: 24px 24px 10px">
+<h2 style="margin: 0 0 8px; font-size: 18px; font-weight: 700">سرویس‌ها</h2>
+<sc-for list="{{ services }}" as="s" hint-placeholder-count="6">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; padding: 13px 0; border-top: 1px solid #E3EBE9">
+<strong dir="ltr" style="flex: 1 1 130px; text-align: right; font-size: 16px; font-weight: 600">{{ s.name }}</strong>
+<span style="flex: 0 1 170px; font-size: 14px; color: #3E5558">مقاومت: {{ s.level }}</span>
+<span style="flex: 0 0 64px; font-size: 14px; font-weight: 700; color: {{ s.color }}">{{ s.state }}</span>
+</div>
+</sc-for>
+</section>
+<div style="flex: 2 1 280px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<section style="background: #F9E6C6; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">حالت قطعی</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.9">وقتی راه‌های دیگر بسته شوند، راه DNS باز می‌شود. کند است، ولی پیام متنی می‌رود.</p>
+<button type="button" style="min-height: 46px; border: 0; border-radius: 10px; background: #10292E; color: #FFFFFF; font: 700 15px Vazirmatn, sans-serif">روشن کردن</button>
+</section>
+<section style="background: #FFFFFF; border: 1px solid #D5E0DE; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">امنیت ورود</h2>
+<p style="margin: 0; font-size: 15px; line-height: 1.9; color: #3E5558">هنوز Passkey اضافه نکرده‌اید. با آن بدون نوشتن رمز وارد می‌شوید.</p>
+<button type="button" style="min-height: 46px; border: 1.5px solid #10292E; border-radius: 10px; background: transparent; color: #10292E; font: 700 15px Vazirmatn, sans-serif">افزودن Passkey</button>
+</section>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+const on = { state: 'روشن', color: '#0B6E69' }, off = { state: 'خاموش', color: '#5A6E70' };
+return {
+nav: ['کاربران', 'سرویس‌ها', 'تونل‌ها', 'سلامت و تاریخچه', 'پشتیبان‌گیری', 'تنظیمات', 'راهنما'].map((label) => ({ label })),
+tunnels: [
+{ name: 'GOST', state: 'ترافیک از اینجاست', detail: 'تأخیر ۹۲ms', frame: '#0B6E69', light: '#E9A23B', tone: '#F2BC68' },
+{ name: 'rathole', state: 'آمادهٔ جایگزینی', detail: 'تأخیر ۱۱۸ms', frame: '#0B6E69', light: '#4FA8A0', tone: '#6FD3C9' },
+{ name: 'Hysteria 2', state: 'ضعیف', detail: 'UDP احتمالاً محدود است', frame: '#7E4B47', light: '#37474A', tone: '#F0A8A1' },
+{ name: 'راه DNS', state: 'برای روز قطعی', detail: 'کند، ولی مقاوم', frame: '#3A575C', light: '#1B3A40', tone: '#C3D5D2' }
+],
+services: [
+{ name: 'VLESS REALITY', level: 'بالا', ...on },
+{ name: 'Trojan', level: 'بالا', ...on },
+{ name: 'AmneziaWG', level: 'متوسط', ...on },
+{ name: 'Hysteria 2', level: 'متوسط', ...on },
+{ name: 'OpenConnect', level: 'متوسط', ...off },
+{ name: 'OpenVPN', level: 'کم', ...off }
+]
+};
+}
+}
+</script>
+</body>
+</html>
