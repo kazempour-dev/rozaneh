@@ -33,6 +33,11 @@ const marked = new Marked({
       const text = this.parser.parseInline(tokens);
       return other?.[1] ? `<a href="${to("help", other[1])}">${text}</a>` : `<a href="${href}" target="_blank" rel="noreferrer noopener">${text}</a>`;
     },
+    // A long command scrolls sideways, also with the keyboard.
+    code({ text, lang }) {
+      const safe = text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+      return `<pre class="${lang === "text" ? "output" : ""}" tabindex="0"><code>${safe}</code></pre>`;
+    },
     image({ href, text }) {
       return `<img src="${pictures[`../../../docs/images/${href.split("/").pop()}`] ?? ""}" alt="${text}" loading="lazy">`;
     },

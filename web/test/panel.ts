@@ -4,7 +4,9 @@ import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
-import { test as base, expect, type Page } from "@playwright/test";
+import { test as base, expect, type Locator, type Page } from "@playwright/test";
+import jsQR from "jsqr";
+import { PNG } from "pngjs";
 
 import en from "../src/i18n/en.json" with { type: "json" };
 import fa from "../src/i18n/fa.json" with { type: "json" };
@@ -136,3 +138,11 @@ export async function inspect(page: Page) {
 
 /** The name of a small button in a list, such as "Delete: Lark". */
 export const named = (action: string, what: string) => new RegExp(`^${action}\\s*: ${what}$`);
+
+/** Reads a QR code from the screen, as the camera of a phone does. */
+export async function scan(code: Locator) {
+  // The bar at the bottom of a phone must not cover the code.
+  await code.evaluate((element) => element.scrollIntoView({ block: "center" }));
+  const { data, width, height } = PNG.sync.read(await code.screenshot());
+  return jsQR(new Uint8ClampedArray(data), width, height)?.data;
+}

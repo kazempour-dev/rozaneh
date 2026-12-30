@@ -409,6 +409,6 @@ func qr(text string) template.HTML {
 	}
 	n := len(bitmap)
 	return template.HTML(fmt.Sprintf( //nolint:gosec // Only numbers are filled in.
-		`<svg class="qr" viewBox="0 0 %d %d" role="img" aria-label="QR" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h%dv%dH0z"/><path fill="#000" d="%s"/></svg>`,
+		`<svg xmlns="http://www.w3.org/2000/svg" class="qr" viewBox="0 0 %d %d" role="img" aria-label="QR" shape-rendering="crispEdges"><path fill="#fff" d="M0 0h%dv%dH0z"/><path fill="#000" d="%s"/></svg>`,
 		n, n, n, n, path.String()))
 }

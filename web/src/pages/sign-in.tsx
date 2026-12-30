@@ -33,9 +33,9 @@ export function SignInPage({ session }: { session: Session }) {
           {step === "password" && <Password passkeys={session.passkeys && passkeysHere()} />}
           {step === "code" && <Code />}
           {step === "recovery" && <Recovery />}
-          {step === "code" && (
+          {step !== "recovery" && (
             <button type="button" className="link" onClick={() => setWay("recovery")}>
-              {t("signIn.noCode")}
+              {t(step === "code" ? "signIn.noCode" : "signIn.recovery")}
             </button>
           )}
           {step === "recovery" && (

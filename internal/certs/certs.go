@@ -16,6 +16,7 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"errors"
+	"log/slog"
 	"math/big"
 	"net"
 	"net/http"
@@ -28,6 +29,7 @@ import (
 	"github.com/go-acme/lego/v5/challenge"
 	"github.com/go-acme/lego/v5/challenge/http01"
 	"github.com/go-acme/lego/v5/lego"
+	acmelog "github.com/go-acme/lego/v5/log"
 	"github.com/go-acme/lego/v5/registration"
 )
 
@@ -249,6 +251,8 @@ func (a ACME) Obtain(ctx context.Context, host string, old Pair, dns challenge.P
 	if err != nil {
 		return Pair{}, err
 	}
+	// The errors say what matters, and the library would write into the terminal of the installer.
+	acmelog.SetDefault(slog.New(slog.DiscardHandler))
 	who := &acmeUser{key: accountKey}
 	config := lego.NewConfig(who)
 	config.CADirURL = letsEncrypt

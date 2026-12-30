@@ -204,6 +204,8 @@ dialog::backdrop { background: rgb(12 29 33 / .6); }
 .text h1 { margin-bottom: 14px; } .text h2 { margin: 28px 0 8px; } .text h3 { margin: 18px 0 6px; } .text p, .text ul, .text ol, .text pre, .text table, .text blockquote { margin: 0 0 14px; }
 .text ul, ul.text { list-style: disc; padding-inline-start: 22px; } .text ol, ol.text { list-style: decimal; padding-inline-start: 22px; }
 .text pre { direction: ltr; text-align: left; background: #10292E; color: #FFFFFF; padding: 14px 16px; border-radius: 12px; overflow-x: auto; line-height: 1.7; }
+.text pre.output code { unicode-bidi: plaintext; }
+.text pre.output { white-space: pre-wrap; unicode-bidi: plaintext; text-align: start; }
 .text code { direction: ltr; unicode-bidi: isolate; overflow-wrap: anywhere; } .text img { max-width: 100%; border: 1px solid var(--line); border-radius: 12px; }
 .text blockquote { border-inline-start: 4px solid var(--lit); background: var(--lit-soft); border-radius: 6px; padding: 10px 16px; } .text blockquote p { margin: 0; }
 

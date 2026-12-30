@@ -3,6 +3,8 @@ package auth
 import (
 	"errors"
 	"path/filepath"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -153,5 +155,27 @@ func TestPasskeysNeedADomain(t *testing.T) {
 	s.SetOrigin("panel.example.com", "https://panel.example.com:8443")
 	if _, options, err := s.BeginPasskeyLogin(); err != nil || options == nil {
 		t.Errorf("got %v, %v", options, err)
+	}
+}
+
+func TestManyGuessesAtOnceAreLimited(t *testing.T) {
+	l := newLimiter(time.Hour, 8, 200)
+	now := time.Now()
+	var passed atomic.Int32
+	var group sync.WaitGroup
+	for range 100 {
+		group.Go(func() {
+			if l.begin(address, now) {
+				passed.Add(1)
+			}
+		})
+	}
+	group.Wait()
+	if passed.Load() != 8 {
+		t.Errorf("%d guesses passed at once", passed.Load())
+	}
+	l.forgive(address, now)
+	if !l.begin(address, now) || l.begin(address, now) {
+		t.Error("a correct attempt must free exactly one place")
 	}
 }

@@ -1,0 +1,66 @@
+# Problems and fixes
+
+## First look
+
+1. Open the home page of the panel. It says in one sentence what is wrong and what to do.
+2. If the panel does not open, connect to the server and run:
+
+```bash
+rozaneh status
+```
+
+Every line should say `running`. The last line shows the address of the panel.
+
+## Installing
+
+| You see | What to do |
+|---|---|
+| *This needs root* | Run `sudo -i`, then the command again. |
+| *The signature is not valid* | Nothing was installed. Try again. If it stays, do not use this download, and tell the project. |
+| *The package servers of the system could not be reached* | The internet of the server is slow or closed. Wait and run the command again, or use the [offline bundle](02-install.md). |
+| *Rozaneh needs Ubuntu 22.04, Ubuntu 24.04 or Debian 12* | Install one of these systems in the panel of the company. This deletes the server. |
+| *The public address of this server could not be found* | Add `--address` and the address. |
+
+## The panel does not open
+
+- Did you copy the whole address, with the last part and the last `/`? Without it you see an ordinary site on purpose.
+- Does the company have a firewall? Open the port that is in the address.
+- The browser warns about the certificate: compare the [fingerprint](02-install.md).
+- A passkey does not appear: passkeys work only at the domain where you added them. Sign in with the password.
+
+## One user cannot connect
+
+1. Open the page of the user. Is the state *Active*? Is data left?
+2. Ask the person to open the personal link again and connect again. Settings may have changed.
+3. Ask them to try the next way on the page, and another network: mobile data instead of Wi-Fi.
+4. Is the clock of the device right? A wrong clock breaks several services.
+
+## Nobody can connect
+
+| In the panel | It means | What to do |
+|---|---|---|
+| All services work, but nobody connects | The address of the server is probably blocked. | [Move to a new server](09-care.md), or [hide it](06-hiding.md). |
+| *The server in Iran does not answer* | It is off, or cut off. | Direct links still work. Look at that server. |
+| *No path to the server in Iran is open* | The connection between the servers is cut. | Wait. If it lasts, turn on [shutdown mode](07-shutdown.md). |
+| A service *does not run* | It could not start. | Turn it off and on. Look at *Technical details* at the end of the home page. |
+
+*Health and history* shows when it began. Causes such as *UDP is probably blocked* are estimates. Without a server in Iran, the panel cannot see how things look from inside Iran.
+
+## It is slow
+
+- Try another way: AmneziaWG and Hysteria 2 are often faster. Some networks slow UDP down on purpose; then VLESS is better.
+- Is *Shutdown mode* still on? It slows heavy traffic down.
+- Is the server overloaded? Run `top` and look at the processor.
+- The DNS path is always slow.
+
+## The DNS path does not work
+
+Compare the records letter by letter with the table in the panel. There must be no proxy or orange cloud. New records need up to several hours.
+
+## Ports
+
+In *Settings*, *Advanced settings*, *Ports*, you can change the port of a service that got blocked. The links of your users change with it, so they must open their page again. The panel shows a preview before it changes anything, and you can undo it once.
+
+## Ask for help
+
+Write an [issue](https://github.com/kazempour-dev/rozaneh/issues) with the output of `rozaneh version`, the system of the server and what you see. **Remove addresses, links, names and passwords first.** For a security problem, use the private way in [SECURITY.md](https://github.com/kazempour-dev/rozaneh/blob/main/SECURITY.md).

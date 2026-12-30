@@ -93,18 +93,16 @@ func (s *Service) account(ctx context.Context) (account, error) {
 
 // attempt runs a check under the rate limit.
 func (s *Service) attempt(address string, check func() (bool, error)) error {
-	if !s.limit.allowed(address, s.now()) {
+	began := s.now()
+	if !s.limit.begin(address, began) {
 		return ErrTooMany
 	}
 	ok, err := check()
-	if err != nil {
-		return err
-	}
-	if !ok {
-		s.limit.failed(address, s.now())
+	if err == nil && !ok {
 		return ErrWrong
 	}
-	return nil
+	s.limit.forgive(address, began)
+	return err
 }
 
 // SignIn checks name and password.

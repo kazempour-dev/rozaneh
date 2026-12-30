@@ -1,0 +1,73 @@
+# Join a server in Iran
+
+This is optional. A server in Iran passes encrypted traffic on to your server abroad. It helps when connections from homes to foreign addresses are blocked or slow, while data centres in Iran still reach abroad.
+
+**Read this first:** the server in Iran is rented in somebody's name, with a real identity. If the authorities find out what it does, that person can be in danger. Rozaneh keeps no names, user lists or links on it, but it cannot hide who rents it. See [Safety](11-safety.md).
+
+## What you need
+
+- your server abroad with Rozaneh
+- a second server in Iran, clean, with Ubuntu 22.04, Ubuntu 24.04 or Debian 12, that does nothing else
+
+## Join it
+
+1. In the panel, open *Tunnels* and press *Join a server in Iran*, then *Make the command*.
+
+![The page for joining](../images/en-join.png)
+
+2. Copy the whole command.
+3. [Connect to the server in Iran](01-server.md) with SSH, paste the command and press Enter. The code in it works once and for 15 minutes.
+
+You see this:
+
+```text
+Downloading the program from the server abroad...
+Installing version 0.1.0...
+This server has joined. Return to the panel; the paths appear there within a minute.
+```
+
+The server in Iran takes everything from your server abroad. It does not need GitHub.
+
+4. Go back to the panel. The four steps there turn to *Done* by themselves. In our tests this took about half a minute.
+
+The personal links of your users now contain the ways through Iran as well. You need not send them again, but people should open their page once more and connect again.
+
+## When the server in Iran cannot reach abroad
+
+1. On the same page, open *The server in Iran cannot reach abroad?* and download the offline bundle.
+2. Copy it to the server in Iran, for example with [WinSCP](https://winscp.net) on Windows, or with `scp` as in [Install](02-install.md).
+3. Run the command that the panel shows. At the end, the server prints a **reply code**:
+
+```text
+Almost done. Copy this reply code into the panel:
+...
+The server abroad calls this server on TCP port 23456. If your provider has a firewall, open this port there.
+```
+
+4. Paste the reply code into the panel and press *Connect*. Your server abroad now calls the one in Iran every few seconds until it answers.
+
+The bundle contains the system packages that Rozaneh needs only if your server abroad was installed from an offline bundle too. Otherwise the server in Iran takes the package `nftables` from its own mirrors. Many images have it already; `nft --version` tells you.
+
+## Which path is used?
+
+![The tunnels and their paths](../images/en-tunnels.png)
+
+Several tunnels are open at the same time. Rozaneh tests each with real data, chooses the best and switches when it becomes weak or dies. In our tests, pages opened again within 30 seconds after every kind of failure that left one path open.
+
+| Tunnel | Direction | Good to know |
+|---|---|---|
+| GOST | from Iran to abroad, or back | encrypted, ordinary TLS |
+| GOST over WebSocket | the same | looks like a web page that stays open |
+| rathole | from abroad to Iran | works when Iran cannot call abroad |
+| Hysteria 2 | from Iran to abroad | needs UDP; good when data gets lost |
+| DNS path | from Iran to abroad | very slow; for a shutdown |
+
+The causes that the panel shows, such as *UDP is probably blocked*, are estimates.
+
+## Remove it
+
+In *Tunnels*, press *Disconnect*. Then clean the server in Iran:
+
+```bash
+rozaneh uninstall
+```

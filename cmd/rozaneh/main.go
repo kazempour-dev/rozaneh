@@ -79,7 +79,7 @@ func report(err error) {
 		edge.ErrCode: "codeUsed", edge.ErrNoReply: "noReply",
 		release.ErrSignature: "signature", release.ErrChecksum: "damaged", release.ErrOlder: "older", release.ErrNoPrevious: "noPrevious",
 		backup.ErrPassword: "backupWrong", backup.ErrShort: "backupShort", backup.ErrDamaged: "backupDamaged",
-		distro.ErrUnsupported: "unsupported",
+		distro.ErrUnsupported: "unsupported", agent.ErrPackages: "packages",
 	} {
 		if errors.Is(err, known) {
 			console.Say(key)

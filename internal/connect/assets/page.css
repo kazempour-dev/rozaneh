@@ -52,7 +52,7 @@ dd { margin: 0 0 10px; display: flex; align-items: center; gap: 10px; direction:
 code { flex: 1; font-size: 14px; overflow-wrap: anywhere; }
 .wrap { display: block; direction: ltr; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; font-size: 15px; }
-.qr { display: block; width: min(100%, 320px); margin: 8px auto; border-radius: 8px; }
+.qr { display: block; width: min(100%, 480px); margin: 8px auto; border-radius: 8px; }
 .problem { color: var(--bad); font-weight: 600; }
 .language { justify-self: center; min-height: 44px; display: flex; align-items: center; }
 :focus-visible { outline: 3px solid #E9A23B; outline-offset: 2px; }

@@ -18,6 +18,27 @@ test("every page is readable, in reach and complete", async ({ inside: page, lan
   }
 });
 
+test("the guides open inside the panel with their pictures", async ({ inside: page, t }) => {
+  test.slow();
+  await open(page, "help");
+  const guides = await page.locator('#content a[href^="#/help/"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")?.slice(2) ?? ""));
+  expect(guides).toHaveLength(11);
+  for (const guide of guides) {
+    await test.step(guide, async () => {
+      await open(page, guide);
+      const pictures = page.locator("#content img");
+      for (const picture of await pictures.all()) {
+        await picture.scrollIntoViewIfNeeded();
+        await expect(picture).not.toHaveJSProperty("naturalWidth", 0);
+      }
+      await inspect(page);
+    });
+  }
+  await open(page, "users");
+  await page.getByRole("link", { name: t("guide.open") }).click();
+  await expect(page.locator("#content h1")).toContainText(t("menu.users"));
+});
+
 test("the sign-in page", async ({ page, panel, t }, info) => {
   await page.goto(panel.address);
   await expect(page.getByRole("heading", { name: t("signIn") })).toBeVisible();

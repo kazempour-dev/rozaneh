@@ -2,7 +2,7 @@ import type { BrowserContext, Page } from "@playwright/test";
 
 import enTexts from "../../internal/connect/text/en.json" with { type: "json" };
 import faTexts from "../../internal/connect/text/fa.json" with { type: "json" };
-import { expect, inspect, open, test } from "./panel";
+import { expect, inspect, open, scan, test } from "./panel";
 
 type Text = keyof typeof faTexts;
 const texts = (language: string) => (key: Text) => (language === "fa" ? faTexts : enTexts)[key];
@@ -103,8 +103,9 @@ for (const password of ["", "a word for the drawer"]) {
     const items = page.locator("section details");
     expect(await items.count()).toBeGreaterThan(3);
     for (const item of await items.all()) await item.locator("summary").click();
-    await expect(page.locator("section .qr").first()).toBeVisible();
-    await expect(page.locator("textarea").first()).toHaveValue(/\S{20,}/);
+    const first = items.first();
+    await expect(first.locator("textarea")).toHaveValue(/\S{20,}/);
+    expect(await scan(first.locator(".qr"))).toBe(await first.locator("textarea").inputValue());
     // The file must not tell whose it is.
     expect(await page.content()).not.toContain("سپیدار");
     await inspect(page);

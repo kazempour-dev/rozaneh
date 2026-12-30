@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { expect, inspect, named, open, signIn, test } from "./panel";
+import { expect, inspect, named, open, scan, signIn, test } from "./panel";
 
 test("three questions lead to the link of the first user", async ({ page, fresh, t }, info) => {
   await signIn(page, fresh, t);
@@ -11,7 +11,8 @@ test("three questions lead to the link of the first user", async ({ page, fresh,
   await page.getByRole("button", { name: t("setup.build") }).click();
   await expect(page.getByText(t("user.ready"))).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".copy code").first()).toHaveText(/^https:\/\/.{30,}/);
-  await expect(page.locator(".qr img")).toHaveJSProperty("complete", true);
+  const link = await page.locator(".copy code").first().textContent();
+  await expect(async () => expect(await scan(page.locator(".qr"))).toBe(link)).toPass();
   await inspect(page);
   await page.getByRole("link", { name: t("next.edge") }).click();
   await expect(page.getByRole("heading", { name: t("join"), exact: true })).toBeVisible();

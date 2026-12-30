@@ -46,6 +46,7 @@
   "backupWrong": "The password is wrong, or this is not a backup of Rozaneh.",
   "backupShort": "The password of a backup needs at least 12 characters.",
   "backupDamaged": "The backup is damaged. Use another one.",
+  "packages": "The package servers of the system could not be reached. Check the internet of this server, wait a minute and run the command again. Without internet, use the offline bundle.",
   "unsupported": "Rozaneh needs Ubuntu 22.04, Ubuntu 24.04 or Debian 12 with systemd.",
   "failed": "Something went wrong: {error}"
 }

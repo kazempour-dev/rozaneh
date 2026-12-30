@@ -1,0 +1,93 @@
+# Backup, moving, updating and uninstalling
+
+## Backup
+
+A backup holds all users, links and settings in one encrypted file. When your server gets blocked, it brings you to a new one within minutes.
+
+![The page for backups](../images/en-backup.png)
+
+1. Open *Backup*, type a password with at least 12 characters and press *Make a backup*.
+2. **Download the file and keep it outside the server**, together with the password. Nobody can open it without the password, not even we.
+3. Turn on *Make a backup every day*. These files stay on the server, so download one from time to time.
+
+In the terminal:
+
+```bash
+rozaneh backup
+```
+
+```text
+Password of the backup (at least 12 characters):
+The backup is in this file: /root/rozaneh-2026-12-30-1610.backup
+```
+
+## Move to a new server
+
+1. Get a new, clean server and [connect to it](01-server.md).
+2. Copy the backup there, from your own computer:
+
+   ```bash
+   scp rozaneh-2026-12-30-1610.backup root@203.0.113.20:/root/rozaneh.backup
+   ```
+
+3. On the new server:
+
+   ```bash
+   bash <(curl -fsSL https://raw.githubusercontent.com/kazempour-dev/rozaneh/main/install.sh) --restore /root/rozaneh.backup
+   ```
+
+   It asks for the password of the backup. Without internet, use the [offline bundle](02-install.md) and add the same option to its `install.sh`.
+
+4. Open the address that it shows. Username and password are the old ones. The home page lists what remains to do:
+   - change the A records of your domains to the new address
+   - [join the server in Iran](05-iran-server.md) again
+   - send each user the new personal link, unless they use only a domain whose record you have changed
+5. When everything works, uninstall the old server.
+
+## Go back on the same server
+
+In *Backup*, *Restore on this server*, or in the terminal:
+
+```bash
+rozaneh restore --from /root/rozaneh-2026-12-30-1610.backup
+```
+
+Everything that you changed after that backup is lost.
+
+## Update
+
+The panel tells you when there is a new version. Press *Update* in *Settings*, or run:
+
+```bash
+rozaneh update
+```
+
+```text
+Version 0.1.1 runs now.
+```
+
+The signature is checked first. The services stop for a few seconds. If the new version does not run well, the old one comes back by itself. To go back by hand:
+
+```bash
+rozaneh rollback
+```
+
+Without internet, copy the new archive `rozaneh-<version>-linux-amd64.tar.gz` to the server, compare its checksum as in [Install](02-install.md), and run `rozaneh update --file` with its path.
+
+A server in Iran gets the new version from your server abroad: make a new command in *Tunnels* and run it there.
+
+Rozaneh looks at GitHub for a new version every 12 hours. It sends nothing about you, and you can turn it off in *Settings*. Install the updates of the system too: `apt-get update && apt-get -y upgrade`.
+
+## Uninstall
+
+```bash
+rozaneh uninstall
+```
+
+```text
+This deletes Rozaneh, all users and all settings. Type yes to go on:
+Rozaneh and all its data are gone from this server.
+These packages were installed for Rozaneh and stay on the server. To remove them: apt-get remove nftables openvpn ocserv
+```
+
+Backups that you made in other folders stay. A deleted file can sometimes be recovered from a disk; if that matters to you, delete the server at the company as well.

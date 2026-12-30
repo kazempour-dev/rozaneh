@@ -179,6 +179,9 @@ func OwnPackages() []string {
 	return strings.Fields(string(data))
 }
 
+// ErrPackages means that the distribution did not give a package.
+var ErrPackages = errors.New("the package servers of the distribution gave no answer")
+
 // known are all packages that Rozaneh can ask for. A bundle installs them together.
 var known = []string{"nftables", "openvpn", "ocserv"}
 
@@ -220,13 +223,29 @@ func installPackage(ctx context.Context, name string) error {
 		return err
 	}
 	if files, _ := filepath.Glob(packagesDir + codename + "/*.deb"); len(files) > 0 {
-		args := append([]string{"install", "-y", "--no-install-recommends"}, files...)
-		if _, err := run(ctx, "", "apt-get", args...); err == nil {
+		if err := aptInstall(ctx, files...); err == nil {
 			return nil
 		}
 	}
-	_, _ = run(ctx, "", "apt-get", "update")
-	_, err = run(ctx, "", "apt-get", "install", "-y", "--no-install-recommends", name)
+	// "apt-get update" reports success even when it reached no server, so only the installation tells.
+	for _, pause := range []time.Duration{0, 5 * time.Second, 15 * time.Second, 30 * time.Second} {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(pause):
+		}
+		_, _ = run(ctx, "", "apt-get", "-o", "Acquire::Retries=3", "update")
+		if err = aptInstall(ctx, name); err == nil {
+			return nil
+		}
+	}
+	return errors.Join(ErrPackages, err)
+}
+
+// aptInstall waits for other programs that install something, such as the automatic updates of a new server.
+func aptInstall(ctx context.Context, names ...string) error {
+	args := append([]string{"-o", "DPkg::Lock::Timeout=300", "-o", "Acquire::Retries=3", "install", "-y", "--no-install-recommends"}, names...)
+	_, err := run(ctx, "", "apt-get", args...)
 	return err
 }
 

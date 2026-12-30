@@ -118,6 +118,7 @@ function HideForm({ done }: { done: () => Promise<void> }) {
                   <li>{t("hide.token.4")}</li>
                 </ol>
               </details>
+              <p className="note">{t("hide.mode")}</p>
             </>
           )}
           <button type="submit" className="button main big" disabled={busy}>

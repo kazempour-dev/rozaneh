@@ -3,6 +3,7 @@ package auth
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"slices"
 	"sync"
 	"time"
 )
@@ -27,8 +28,9 @@ func newLimiter(window time.Duration, each, all int) *limiter {
 
 func (l *limiter) key(address string) [32]byte { return sha256.Sum256(append(l.salt[:], address...)) }
 
-// allowed reports whether the address may try again now.
-func (l *limiter) allowed(address string, now time.Time) bool {
+// begin counts an attempt before it is checked, so that many attempts at the
+// same moment cannot pass together. It returns false when there were too many.
+func (l *limiter) begin(address string, now time.Time) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	for k, list := range l.fails {
@@ -39,15 +41,29 @@ func (l *limiter) allowed(address string, now time.Time) bool {
 		}
 	}
 	l.total = recent(l.total, now.Add(-l.window))
-	return len(l.fails[l.key(address)]) < l.each && len(l.total) < l.all
+	k := l.key(address)
+	if len(l.fails[k]) >= l.each || len(l.total) >= l.all {
+		return false
+	}
+	l.fails[k] = append(l.fails[k], now)
+	l.total = append(l.total, now)
+	return true
 }
 
-func (l *limiter) failed(address string, now time.Time) {
+// forgive takes back an attempt that was not a wrong guess.
+func (l *limiter) forgive(address string, began time.Time) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	k := l.key(address)
-	l.fails[k] = append(l.fails[k], now)
-	l.total = append(l.total, now)
+	l.fails[k] = without(l.fails[k], began)
+	l.total = without(l.total, began)
+}
+
+func without(list []time.Time, moment time.Time) []time.Time {
+	if i := slices.IndexFunc(list, moment.Equal); i >= 0 {
+		return slices.Delete(slices.Clone(list), i, i+1)
+	}
+	return list
 }
 
 func recent(list []time.Time, since time.Time) []time.Time {

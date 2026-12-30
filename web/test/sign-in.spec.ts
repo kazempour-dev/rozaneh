@@ -24,6 +24,10 @@ test("one-time codes and recovery codes", async ({ inside: page, panel, t }) => 
   expect(recovery.length).toBeGreaterThan(8);
 
   await page.getByRole("button", { name: t("signOut") }).click();
+  // Somebody without the password finds the way to the recovery codes too.
+  await page.getByRole("button", { name: t("signIn.recovery") }).click();
+  await expect(page.getByLabel(t("signIn.recovery.label"))).toBeVisible();
+  await page.getByRole("button", { name: t("back") }).click();
   await page.getByLabel(t("username")).fill("admin");
   await page.getByLabel(t("password"), { exact: true }).fill("correct horse battery");
   await page.getByRole("button", { name: t("signIn"), exact: true }).click();
