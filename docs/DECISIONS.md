@@ -29,3 +29,4 @@ Short records of choices that the brief left open, newest last.
 25. **The licence list is generated.** `make generate` writes `THIRD_PARTY.md` with the texts of everything inside the program, and CI refuses an old one.
 26. **Pictures come from the demo.** `make pictures` runs the real panel with invented users, so pictures never show a real server and can be renewed at any time.
 27. **A release is installed before it is published.** The release workflow installs its own files on clean systems of every kind, for both processors, and publishes only when that works.
+28. **The offline bundle is a package source with every dependency.** At first it held only the packages that the system of the build lacked, and the first run of the release workflow failed: a server with older libraries needs more. Now apt takes from the bundle what the server lacks. It costs about 15 MB for each distribution.

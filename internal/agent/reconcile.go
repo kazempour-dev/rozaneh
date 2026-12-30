@@ -182,7 +182,7 @@ func OwnPackages() []string {
 // ErrPackages means that the distribution did not give a package.
 var ErrPackages = errors.New("the package servers of the distribution gave no answer")
 
-// known are all packages that Rozaneh can ask for. A bundle installs them together.
+// known are all packages that Rozaneh can ask for.
 var known = []string{"nftables", "openvpn", "ocserv"}
 
 // InstallPackages gets missing packages from the offline bundle or from the distribution.
@@ -222,10 +222,9 @@ func installPackage(ctx context.Context, name string) error {
 	if err != nil {
 		return err
 	}
-	if files, _ := filepath.Glob(packagesDir + codename + "/*.deb"); len(files) > 0 {
-		if err := aptInstall(ctx, files...); err == nil {
-			return nil
-		}
+	bundled := installBundled(ctx, packagesDir+codename, name)
+	if bundled == nil {
+		return nil
 	}
 	// "apt-get update" reports success even when it reached no server, so only the installation tells.
 	for _, pause := range []time.Duration{0, 5 * time.Second, 15 * time.Second, 30 * time.Second} {
@@ -235,16 +234,50 @@ func installPackage(ctx context.Context, name string) error {
 		case <-time.After(pause):
 		}
 		_, _ = run(ctx, "", "apt-get", "-o", "Acquire::Retries=3", "update")
-		if err = aptInstall(ctx, name); err == nil {
+		if err = aptInstall(ctx, nil, name); err == nil {
 			return nil
 		}
 	}
-	return errors.Join(ErrPackages, err)
+	return errors.Join(ErrPackages, bundled, err)
+}
+
+// installBundled uses the folder of the offline bundle as the only package source, so that apt
+// takes from it what this server lacks and leaves everything else as it is.
+func installBundled(ctx context.Context, folder, name string) error {
+	if _, err := os.Stat(folder + "/Packages"); err != nil {
+		return err
+	}
+	work, err := os.MkdirTemp("", "rozaneh-packages-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(work)
+	lists, cache := filepath.Join(work, "lists"), filepath.Join(work, "cache")
+	for _, folder := range []string{lists + "/partial", cache + "/archives/partial"} {
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			return err
+		}
+	}
+	source := filepath.Join(work, "sources.list")
+	if err := os.WriteFile(source, []byte("deb [trusted=yes] file:"+folder+" ./\n"), 0o600); err != nil {
+		return err
+	}
+	options := []string{
+		"-o", "Dir::Etc::sourcelist=" + source,
+		"-o", "Dir::Etc::sourceparts=/dev/null",
+		"-o", "Dir::State::lists=" + lists,
+		"-o", "Dir::Cache=" + cache,
+		"-o", "APT::Sandbox::User=root",
+	}
+	if _, err := run(ctx, "", "apt-get", append(slices.Clone(options), "update")...); err != nil {
+		return err
+	}
+	return aptInstall(ctx, options, name)
 }
 
 // aptInstall waits for other programs that install something, such as the automatic updates of a new server.
-func aptInstall(ctx context.Context, names ...string) error {
-	args := append([]string{"-o", "DPkg::Lock::Timeout=300", "-o", "Acquire::Retries=3", "install", "-y", "--no-install-recommends"}, names...)
+func aptInstall(ctx context.Context, options []string, name string) error {
+	args := slices.Concat(options, []string{"-o", "DPkg::Lock::Timeout=300", "-o", "Acquire::Retries=3", "install", "-y", "--no-install-recommends", name})
 	_, err := run(ctx, "", "apt-get", args...)
 	return err
 }
