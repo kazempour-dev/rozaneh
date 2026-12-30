@@ -182,13 +182,17 @@ func openVPNAuth(_ context.Context, args []string) error {
 	if len(args) != 2 {
 		return errArguments
 	}
-	// OpenVPN writes the name and the password on two lines.
-	data, err := os.ReadFile(args[1])
+	users, err := os.ReadFile(args[0])
 	if err != nil {
 		return err
 	}
-	name, password, _ := strings.Cut(strings.TrimSpace(string(data)), "\n")
-	if !openvpn.CheckLogin(args[0], name, strings.TrimSpace(password)) {
+	// OpenVPN writes the name and the password on two lines.
+	login, err := os.ReadFile(args[1])
+	if err != nil {
+		return err
+	}
+	name, password, _ := strings.Cut(strings.TrimSpace(string(login)), "\n")
+	if !openvpn.CheckLogin(string(users), name, strings.TrimSpace(password)) {
 		return errLogin
 	}
 	return nil

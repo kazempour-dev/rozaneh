@@ -3,6 +3,7 @@
 //
 //	go run ./tools/release build  -arch amd64 -out dist
 //	go run ./tools/release bundle -arch amd64 -out dist -packages dir
+//	go run ./tools/release pack   -arch amd64 -out dist (after the folder was edited)
 //	go run ./tools/release sums   -out dist [-key mirror.key]
 package main
 
@@ -32,7 +33,7 @@ import (
 func main() {
 	log.SetFlags(0)
 	if len(os.Args) < 2 {
-		log.Fatal("usage: release build|bundle|sums [options]")
+		log.Fatal("usage: release build|pack|bundle|sums [options]")
 	}
 	flags := flag.NewFlagSet(os.Args[1], flag.ExitOnError)
 	arch := flags.String("arch", "amd64", "architecture")
@@ -53,6 +54,8 @@ func main() {
 	switch os.Args[1] {
 	case "build":
 		err = b.build()
+	case "pack":
+		err = b.pack(release.ArchiveName(b.version, b.arch), nil)
 	case "bundle":
 		err = b.bundle(*packages)
 	case "sums":

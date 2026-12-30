@@ -42,6 +42,8 @@ type Unit struct {
 	Netlink bool
 	// Runtime is a folder below /run for the service.
 	Runtime string
+	// Passable lets other users enter the runtime folder, for services whose workers change their user.
+	Passable bool
 	// Writable folders outside of Runtime.
 	Writable []string
 	// Log keeps the output in the journal. Cores that see client addresses must not set it.
@@ -82,7 +84,11 @@ func (u Unit) Render(dir string) string {
 	}
 	if u.Runtime != "" {
 		line("RuntimeDirectory", u.Runtime)
-		line("RuntimeDirectoryMode", "0750")
+		if u.Passable {
+			line("RuntimeDirectoryMode", "0711")
+		} else {
+			line("RuntimeDirectoryMode", "0750")
+		}
 	}
 	for _, path := range u.Writable {
 		line("ReadWritePaths", path)

@@ -70,7 +70,7 @@ func (p Params) Render() (driver.Plan, error) {
 				"CAP_CHOWN", "CAP_FOWNER", "CAP_DAC_OVERRIDE", "CAP_KILL",
 			},
 			Tun:     true,
-			Runtime: UnitName,
+			Runtime: UnitName, Passable: true,
 		},
 		Files: []driver.File{
 			{Name: "ocserv.conf", Data: []byte(p.config())},

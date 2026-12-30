@@ -204,7 +204,7 @@ func (b *builder) reality(h Host, p Port) {
 		clash: map[string]any{
 			"type": "vless", "server": h.Address, "port": p.Port, "uuid": b.user.Credentials.UUID, "flow": "xtls-rprx-vision", "udp": true,
 			"network": "tcp", "tls": true, "servername": p.Reality.ServerName, "client-fingerprint": "chrome",
-			"reality-opts": map[string]any{"public-key": p.PublicKey, "short-id": p.ShortID},
+			"reality-opts": map[string]any{"public-key": p.PublicKey, "short-id": p.ShortID, "support-x25519mlkem768": true},
 		},
 	})
 }
@@ -220,7 +220,7 @@ func (b *builder) xhttp(h Host, p Port) {
 		clash: map[string]any{
 			"type": "vless", "server": h.Address, "port": p.Port, "uuid": b.user.Credentials.UUID, "udp": true, "network": "xhttp",
 			"tls": true, "alpn": []string{"h2"}, "servername": p.Reality.ServerName, "client-fingerprint": "chrome", "encryption": "",
-			"reality-opts": map[string]any{"public-key": p.PublicKey, "short-id": p.ShortID}, "xhttp-opts": map[string]any{"path": p.Path},
+			"reality-opts": map[string]any{"public-key": p.PublicKey, "short-id": p.ShortID, "support-x25519mlkem768": true}, "xhttp-opts": map[string]any{"path": p.Path},
 		},
 	})
 }
