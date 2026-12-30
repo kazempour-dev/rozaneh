@@ -65,6 +65,8 @@ func xrayClient(t *testing.T, client machine, link string) {
 		if q.Get("pcs") != "" {
 			tls["pinnedPeerCertSha256"] = q.Get("pcs")
 		}
+		// Xray brings its own list of public authorities, which cannot know the one of the bench.
+		tls["certificates"] = []any{map[string]string{"usage": "verify", "certificateFile": "/srv/world/ca.pem"}}
 		stream["tlsSettings"] = tls
 	}
 	switch q.Get("type") {

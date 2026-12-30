@@ -13,7 +13,7 @@ func TestRender(t *testing.T) {
 	for _, want := range []string{
 		`ExecStart=/opt/x -c ${CREDENTIALS_DIRECTORY}/x.json "a b$$c%%d"`,
 		"LoadCredential=x.json:/var/lib/agent/x/x.json",
-		"DynamicUser=yes", "CapabilityBoundingSet=\n", "StandardError=null", "PrivateDevices=yes",
+		"DynamicUser=yes", "CapabilityBoundingSet=\n", "StandardError=null", "InaccessiblePaths=-/run/systemd/journal/dev-log", "PrivateDevices=yes",
 		"Environment=A=1\nEnvironment=B=2",
 	} {
 		if !strings.Contains(got, want) {

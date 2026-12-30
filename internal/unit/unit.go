@@ -81,6 +81,9 @@ func (u Unit) Render(dir string) string {
 	if !u.Log {
 		line("StandardOutput", "null")
 		line("StandardError", "null")
+		// Some programs, such as ocserv, write client addresses to the system log
+		// whatever their log level is. They cannot reach the log.
+		line("InaccessiblePaths", "-/run/systemd/journal/dev-log -/run/systemd/journal/socket -/run/systemd/journal/stdout")
 	}
 	if u.Runtime != "" {
 		line("RuntimeDirectory", u.Runtime)

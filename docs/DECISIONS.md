@@ -25,3 +25,4 @@ Short records of choices that the brief left open, newest last.
 21. **Terminal messages have both languages**, one below the other, in `internal/console/text`. A terminal cannot be asked for its language reliably.
 22. **One VayDNS process for each domain.** The released server takes one domain. Each process has a loopback address of its own.
 23. **The agent keeps write access to the system**, because it installs packages and units. It still loses the capabilities that it does not need, and it accepts typed operations only.
+24. **Core services cannot reach the system log.** ocserv writes client addresses to syslog even at log level 0; the privacy test found it. The units of all cores hide the sockets of the journal, so no setting or later version of a core can bring addresses into the log. The price: problems of a core show only as "does not run" in the panel.

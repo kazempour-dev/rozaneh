@@ -241,7 +241,7 @@ func conditions(t *testing.T, p *panel, iran, client machine, u api.User) {
 		{name: "TLS reset by name", names: true, rules: []string{betweenServers + "meta l4proto udp drop"}, path: tunnel.Rathole, closed: []tunnel.Kind{tunnel.GOST, tunnel.GOSTWS, tunnel.Hysteria2}},
 		{name: "TCP connects but carries no data", rules: []string{betweenServers + "meta l4proto tcp meta length > 100 drop"}, path: tunnel.Hysteria2, closed: []tunnel.Kind{tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole}},
 		{name: "exit address blocked", rules: []string{betweenServers + "drop"}, path: tunnel.DNS, closed: []tunnel.Kind{tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.Hysteria2}},
-		{name: "only DNS resolvers", rules: []string{"ip saddr 11.2.0.0/24 ip saddr != " + resolverAddr + " ip daddr != 11.2.0.0/24 drop", "ip daddr 11.2.0.0/24 ip daddr != " + resolverAddr + " drop"}, path: tunnel.DNS},
+		{name: "only DNS resolvers", rules: onlyResolvers, path: tunnel.DNS},
 	}
 	for _, c := range list {
 		t.Run(c.name, func(t *testing.T) {
