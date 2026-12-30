@@ -1,0 +1,191 @@
+package api
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+
+	"github.com/kazempour-dev/rozaneh/internal/connect"
+	"github.com/kazempour-dev/rozaneh/internal/core"
+	"github.com/kazempour-dev/rozaneh/internal/links"
+	"github.com/kazempour-dev/rozaneh/internal/model"
+)
+
+// User is what the panel shows about a user. It holds no secret.
+type User struct {
+	ID       string            `json:"id"`
+	Nickname string            `json:"nickname"`
+	Bundle   string            `json:"bundle"`
+	Services []model.ServiceID `json:"services"`
+	Quota    int64             `json:"quota"`
+	Period   model.Period      `json:"period"`
+	Used     int64             `json:"used"`
+	Total    int64             `json:"total"`
+	Devices  int               `json:"devices"`
+	// Connected is how many devices are connected now.
+	Connected int `json:"connected"`
+	// Crowded is true while the user is held back for having too many devices.
+	Crowded   bool        `json:"crowded"`
+	ExpiresAt *time.Time  `json:"expiresAt,omitempty"`
+	CreatedAt time.Time   `json:"createdAt"`
+	State     model.State `json:"state" enum:"active,paused,expired,exhausted"`
+}
+
+// UserLinks are the ways of one user, for the administrator to pass on.
+type UserLinks struct {
+	// Page is the personal page, and QR its code.
+	Page     string          `json:"page"`
+	QR       string          `json:"qr"`
+	Profiles []links.Profile `json:"profiles"`
+}
+
+type userInput struct {
+	Nickname string            `json:"nickname" maxLength:"200"`
+	Bundle   string            `json:"bundle" maxLength:"40"`
+	Services []model.ServiceID `json:"services" maxItems:"20"`
+	Quota    int64             `json:"quota"`
+	Period   model.Period      `json:"period" enum:"once,daily,weekly,monthly"`
+	Devices  int               `json:"devices"`
+	// ExpiresAt is left out for a user without an end.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+}
+
+func (in userInput) core() core.UserInput {
+	u := core.UserInput{Nickname: in.Nickname, BundleID: in.Bundle, Services: in.Services, Quota: in.Quota, Period: in.Period, Devices: in.Devices}
+	if in.ExpiresAt != nil {
+		u.Expires = in.ExpiresAt.UTC()
+	}
+	return u
+}
+
+func (a *API) show(u model.User) User {
+	connected, blocked := a.Core.Devices()
+	shown := User{
+		ID: u.ID, Nickname: u.Nickname, Bundle: u.BundleID, Services: u.Services, Quota: u.QuotaBytes, Period: u.Period, Used: u.UsedBytes,
+		Total: u.TotalBytes, Devices: u.Devices, Connected: connected[u.Alias], Crowded: blocked[u.Alias], CreatedAt: u.CreatedAt, State: u.StateAt(time.Now()),
+	}
+	if shown.Services == nil {
+		shown.Services = []model.ServiceID{}
+	}
+	if !u.ExpiresAt.IsZero() {
+		shown.ExpiresAt = &u.ExpiresAt
+	}
+	return shown
+}
+
+type (
+	inputUser struct{ Body userInput }
+	editUser  struct {
+		byID
+		Body userInput
+	}
+	actOnUsers struct {
+		Body struct {
+			Action core.Action `json:"action" enum:"pause,resume,renew,reset,revoke,delete,move"`
+			IDs    []string    `json:"ids" minItems:"1" maxItems:"5000"`
+			Days   int         `json:"days,omitempty"`
+			Bundle string      `json:"bundle,omitempty"`
+		}
+	}
+	inputBundle struct{ Body model.Bundle }
+)
+
+func (a *API) userOperations(h huma.API) {
+	register(h, read, http.MethodGet, "/users", "listUsers", func(ctx context.Context, _ *none) (*body[[]User], error) {
+		list, err := a.Core.Store.Users(ctx)
+		shown := make([]User, len(list))
+		for i, u := range list {
+			shown[i] = a.show(u)
+		}
+		return reply(shown, err)
+	})
+	register(h, read, http.MethodGet, "/users/{id}", "getUser", func(ctx context.Context, in *byID) (*body[User], error) {
+		u, err := a.Core.Store.User(ctx, in.ID)
+		return reply(a.show(u), err)
+	})
+	register(h, users, http.MethodPost, "/users", "addUser", func(ctx context.Context, in *inputUser) (*body[User], error) {
+		u, err := a.Core.AddUser(ctx, in.Body.core())
+		if u.CreatedAt.IsZero() || (err != nil && a.missing(ctx, u.ID)) {
+			return nil, err
+		}
+		// The user exists even when a service has a problem; the overview shows it.
+		a.audit(ctx, "userAdd", u.ID)
+		return reply(a.show(u), nil)
+	})
+	register(h, users, http.MethodPut, "/users/{id}", "editUser", func(ctx context.Context, in *editUser) (*none, error) {
+		return a.done(ctx, "userEdit", in.ID, a.Core.EditUser(ctx, in.ID, in.Body.core()))
+	})
+	register(h, users, http.MethodPost, "/users/actions", "actOnUsers", func(ctx context.Context, in *actOnUsers) (*none, error) {
+		b := in.Body
+		if err := a.Core.Act(ctx, b.Action, b.IDs, b.Days, b.Bundle); err != nil {
+			return nil, err
+		}
+		for _, id := range b.IDs {
+			a.audit(ctx, "user."+string(b.Action), id)
+		}
+		return &none{}, nil
+	})
+	register(h, users, http.MethodGet, "/users/{id}/links", "getUserLinks", func(ctx context.Context, in *byID) (*body[UserLinks], error) {
+		u, err := a.Core.Store.User(ctx, in.ID)
+		if err != nil {
+			return nil, err
+		}
+		profiles, err := a.Core.Profiles(ctx, u)
+		page := a.Core.PageAddress(u)
+		return reply(UserLinks{Page: page, QR: qr(page), Profiles: profiles}, err)
+	})
+	register(h, read, http.MethodGet, "/bundles", "listBundles", func(ctx context.Context, _ *none) (*body[[]model.Bundle], error) {
+		return reply(a.Core.Store.Bundles(ctx))
+	})
+	register(h, admin, http.MethodPut, "/bundles", "saveBundle", func(ctx context.Context, in *inputBundle) (*body[model.Bundle], error) {
+		b, err := a.Core.SaveBundle(ctx, in.Body)
+		if err == nil {
+			a.audit(ctx, "bundleSave", b.Name)
+		}
+		return reply(b, err)
+	})
+	register(h, admin, http.MethodDelete, "/bundles/{id}", "removeBundle", func(ctx context.Context, in *byID) (*none, error) {
+		return a.done(ctx, "bundleRemove", "", a.Core.DeleteBundle(ctx, in.ID))
+	})
+	register(h, read, http.MethodGet, "/apps", "listApps", func(context.Context, *none) (*body[[]connect.App], error) {
+		return reply(connect.Apps(), nil)
+	})
+}
+
+func (a *API) missing(ctx context.Context, id string) bool {
+	_, err := a.Core.Store.User(ctx, id)
+	return err != nil
+}
+
+// setUpAnswers are the three questions of the first run.
+type setUpAnswers struct {
+	Body struct {
+		Audience core.Audience `json:"audience" enum:"family,group"`
+	}
+}
+
+const gigabyte = int64(1) << 30
+
+// firstUser gives a new server its first link.
+func (a *API) firstUser(ctx context.Context, audience core.Audience) (model.User, error) {
+	existing, err := a.Core.Store.Users(ctx)
+	if err != nil {
+		return model.User{}, err
+	}
+	if len(existing) > 0 {
+		return slices.MinFunc(existing, func(x, y model.User) int { return x.CreatedAt.Compare(y.CreatedAt) }), nil
+	}
+	in := core.UserInput{Nickname: "1", BundleID: "everyday", Period: model.Monthly, Devices: 3}
+	if audience == core.Group {
+		in.Quota, in.Expires, in.Devices = 50*gigabyte, time.Now().UTC().AddDate(0, 0, 30), 2
+	}
+	u, err := a.Core.AddUser(ctx, in)
+	if err != nil {
+		return u, fmt.Errorf("create the first user: %w", err)
+	}
+	return u, nil
+}

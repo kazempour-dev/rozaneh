@@ -1,0 +1,56 @@
+version: "2"
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - copyloopvar
+    - errorlint
+    - gosec
+    - misspell
+    - noctx
+    - revive
+    - unconvert
+    - unparam
+    - usestdlibvars
+    - whitespace
+  settings:
+    errcheck:
+      exclude-functions:
+        - (net.Conn).Close
+        - (*net/http.Server).Close
+        - (io.Closer).Close
+        - (*os.File).Close
+        - os.Remove
+        - os.RemoveAll
+        - fmt.Fprintf
+        - fmt.Fprintln
+        - fmt.Fprint
+    gosec:
+      excludes:
+        - G104 # errcheck covers this
+        - G115 # ports and small counters are converted between integer types
+        - G204 # programs are started with fixed names and validated arguments
+        - G301 # some folders must be readable by services
+        - G302 # some files must be readable by services
+        - G304 # paths come from our own configuration
+        - G306
+        - G102 # public services listen on all interfaces
+        - G117 # typed documents with secrets are encoded on purpose, and sealed or sent over TLS
+        - G122 # these folders belong to root or to the panel alone
+        - G202 # table names come from a fixed list
+        - G404 # the look of the fallback site is meant to follow from its seed
+        - G703 # the paths were checked by the functions that made them
+        - G705 # scripts and plain text, not HTML
+  exclusions:
+    presets:
+      - std-error-handling
+    rules:
+      - linters: [noctx]
+        text: (net|tls\.Conn|exec)\.
+      - path: _test\.go
+        linters: [gosec, noctx, errcheck, bodyclose, unparam]
+formatters:
+  enable: [gofmt, goimports]
+  settings:
+    goimports:
+      local-prefixes: [github.com/kazempour-dev/rozaneh]

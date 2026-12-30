@@ -1,0 +1,63 @@
+# Architecture
+
+One Go binary, `rozaneh`, plays every role. Third-party cores run as separate processes.
+
+```
+ user's phone                  server in Iran (edge)              server abroad (standalone or exit)
+┌────────────┐   service   ┌─────────────────────────┐  tunnels  ┌──────────────────────────────────┐
+│ client app │────────────▶│ relay ─▶ path selector ─┼──────────▶│ ingress ─▶ service port          │
+└────────────┘             │ (never decrypts)        │           │   Xray, AmneziaWG, ocserv, ...   │
+      │                    └─────────────────────────┘           │ panel ─▶ agent (root, typed ops) │
+      └───────────────────────── direct services ───────────────▶│ DNS router ─▶ VayDNS, DNSTT      │
+                                                                 └──────────────────────────────────┘
+```
+
+## Processes
+
+| Unit | User | Job |
+|---|---|---|
+| `rozaneh-panel` | `rozaneh` | Web panel, API, connect pages, control server for edges |
+| `rozaneh-agent` | root, reduced capabilities | Turns desired state into units, files and firewall rules |
+| `rozaneh-edge` | `rozaneh` | On an edge: relay, probes, connection to the exit |
+| `rozaneh-dns-router`, `rozaneh-dns-proxy` | dynamic | Port 53 by domain; proxy behind the DNS path |
+| `rozaneh-xray`, `rozaneh-awg`, ... | one for each core | The services |
+| `rozaneh-tunnel-*` | dynamic | One for each tunnel |
+
+## Desired state
+
+1. The panel keeps users, services and edges in the database and computes one `Desired` value.
+2. It sends this to the agent over a Unix socket. The agent validates it again: the panel is not trusted with root.
+3. Each driver renders typed configuration. The agent compares it with what runs, writes changed files atomically, restarts only what changed, and checks health.
+4. If a check fails, the agent restores the last good files and reports what happened. The last good state also survives a reboot and a missing panel.
+
+Changes of users go to the running cores without a restart where the core allows it.
+
+## Packages
+
+| Package | Job |
+|---|---|
+| `internal/model` | Users, bundles, services, quota and expiry. No I/O |
+| `internal/code` | Pairing and reply codes |
+| `internal/score` | Path scores, switching, cause estimates |
+| `internal/driver` | Typed configuration for each core and tunnel |
+| `internal/agent` | Reconciler, health checks, rollback, firewall |
+| `internal/store`, `internal/secret` | Database, encryption of stored secrets |
+| `internal/auth` | Passwords, sessions, TOTP, passkeys, recovery codes |
+| `internal/api` | Typed HTTP API |
+| `internal/connect` | Connect page and shutdown kit |
+| `internal/links`, `internal/slipnet` | Subscriptions and profiles |
+| `internal/relay` | Edge relay, exit ingress, probes |
+| `internal/edge` | Pairing and control between edge and exit |
+| `internal/dnspath` | DNS router and proxy |
+| `internal/cdn` | Hiding behind a domain |
+| `internal/backup`, `internal/importer`, `internal/release` | Backup and move, 3x-ui import, updates |
+
+## Tunnels
+
+A tunnel offers a TCP entry on the edge's loopback interface that ends at the exit's ingress. The relay sends a short header (version, edge token, service number), waits for one byte of confirmation, and then copies bytes. A path that accepts connections but moves no data therefore fails at once, and the next path is tried.
+
+## Pairing
+
+*Online:* the panel shows a command with a single-use code. The edge fetches the script and binaries from the exit itself, over TLS that is either publicly trusted or pinned by the certificate inside the command. Both sides prove knowledge of the code over each other's key, and pin those keys from then on.
+
+*Offline:* the bundle holds the exit's key and a one-time secret. The edge prints a reply code with its address and key. The exit dials in, and the same control protocol runs over that connection with the roles of the TCP connection reversed.

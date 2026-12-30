@@ -1,0 +1,324 @@
+package core
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net"
+	"net/netip"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/kazempour-dev/rozaneh/internal/agent"
+	"github.com/kazempour-dev/rozaneh/internal/certs"
+	"github.com/kazempour-dev/rozaneh/internal/driver"
+	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
+	"github.com/kazempour-dev/rozaneh/internal/relay"
+	"github.com/kazempour-dev/rozaneh/internal/secret"
+	"github.com/kazempour-dev/rozaneh/internal/store"
+)
+
+// EdgeSecrets are the sealed part of an edge.
+type EdgeSecrets struct {
+	Address netip.Addr
+	// Key is the Ed25519 public key that identifies the edge.
+	Key [32]byte
+	// Control is the port on which an offline edge waits for the exit.
+	Control uint16
+	Token   relay.Token
+	// Reverse is true when the exit opens the tunnels towards the edge.
+	Reverse bool
+	Tunnels map[tunnel.Kind]TunnelSecrets
+	// Moved lists public ports that are taken on the edge, with their replacements.
+	Moved map[uint16]uint16
+}
+
+// TunnelSecrets belong to one tunnel of one edge.
+type TunnelSecrets struct {
+	Port, Entry   uint16
+	Secret, Path  string
+	Exit, Edge    certs.Pair
+	ExitName      string
+	EdgeName      string
+	NoisePrivate  string
+	NoisePublic   string
+	DomainOrdinal int
+}
+
+// Edge is a server in Iran with its secrets.
+type Edge struct {
+	store.Edge
+	EdgeSecrets
+}
+
+// EdgeConfig is what an edge has to do. It holds no user names.
+type EdgeConfig struct {
+	Desired agent.Desired `json:"desired"`
+	Relay   relay.Config  `json:"relay"`
+	// Exits are the addresses under which the exit can be reached directly.
+	Exits []string `json:"exits"`
+}
+
+// EdgeReport is what an edge says about itself. It holds no address of any user.
+type EdgeReport struct {
+	Version string         `json:"version"`
+	Paths   []relay.Status `json:"paths"`
+	// Taken lists public ports that another program uses.
+	Taken   []relay.Port `json:"taken"`
+	Problem string       `json:"problem"`
+}
+
+// Edges returns all edges with their secrets.
+func (c *Core) Edges(ctx context.Context) ([]Edge, error) {
+	list, err := c.Store.Edges(ctx)
+	if err != nil {
+		return nil, err
+	}
+	edges := make([]Edge, len(list))
+	for i, e := range list {
+		edges[i].Edge = e
+		if err := json.Unmarshal(e.Secrets, &edges[i].EdgeSecrets); err != nil {
+			return nil, err
+		}
+	}
+	return edges, nil
+}
+
+// Edge returns one edge.
+func (c *Core) Edge(ctx context.Context, id string) (Edge, error) {
+	edges, err := c.Edges(ctx)
+	if err != nil {
+		return Edge{}, err
+	}
+	i := slices.IndexFunc(edges, func(e Edge) bool { return e.ID == id })
+	if i < 0 {
+		return Edge{}, store.ErrNotFound
+	}
+	return edges[i], nil
+}
+
+// AddEdge stores a server that has proved its pairing code.
+func (c *Core) AddEdge(ctx context.Context, name string, s EdgeSecrets) (Edge, error) {
+	s.Token, s.Moved = relay.NewToken(), map[uint16]uint16{}
+	s.Tunnels = map[tunnel.Kind]TunnelSecrets{}
+	state := c.State()
+	used := map[uint16]bool{}
+	for _, p := range state.Settings.Ports {
+		used[p] = true
+	}
+	for _, kind := range tunnel.Kinds {
+		t, err := newTunnel(used)
+		if err != nil {
+			return Edge{}, err
+		}
+		s.Tunnels[kind] = t
+	}
+	e := Edge{EdgeSecrets: s, Edge: store.Edge{ID: secret.Word(12), Name: name, Alias: secret.Word(10), CreatedAt: c.now(), LastSeen: c.now(), Report: json.RawMessage("{}")}}
+	if err := c.saveEdge(ctx, e); err != nil {
+		return Edge{}, err
+	}
+	return e, nil
+}
+
+func newTunnel(used map[uint16]bool) (TunnelSecrets, error) {
+	port := func() uint16 {
+		for {
+			if p := uint16(10000 + random(22000)); !used[p] {
+				used[p] = true
+				return p
+			}
+		}
+	}
+	t := TunnelSecrets{
+		Port: port(), Entry: port(), Secret: secret.Token(24), Path: "/" + secret.Word(10),
+		ExitName: secret.Word(7) + ".net", EdgeName: secret.Word(7) + ".net", DomainOrdinal: random(1000),
+	}
+	noise, err := newX25519()
+	if err != nil {
+		return t, err
+	}
+	t.NoisePrivate, t.NoisePublic = base64Key(noise.Private), base64Key(noise.Public)
+	if t.Exit, err = certs.SelfSigned(t.ExitName); err != nil {
+		return t, err
+	}
+	t.Edge, err = certs.SelfSigned(t.EdgeName)
+	return t, err
+}
+
+func (c *Core) saveEdge(ctx context.Context, e Edge) error {
+	e.Secrets = encode(e.EdgeSecrets)
+	return c.Store.SaveEdge(ctx, e.Edge)
+}
+
+// ChangeEdge edits an edge and brings both servers to the new state.
+func (c *Core) ChangeEdge(ctx context.Context, id string, edit func(*Edge) error) error {
+	c.syncing.Lock()
+	e, err := c.Edge(ctx, id)
+	if err == nil {
+		err = edit(&e)
+	}
+	if err == nil {
+		err = c.saveEdge(ctx, e)
+	}
+	c.syncing.Unlock()
+	c.SyncSoon()
+	return err
+}
+
+// RemoveEdge forgets an edge. Its keys are worthless from then on.
+func (c *Core) RemoveEdge(ctx context.Context, id string) error {
+	if err := c.Store.DeleteEdge(ctx, id); err != nil {
+		return err
+	}
+	return c.Sync(ctx)
+}
+
+// tunnels returns the parameters of all tunnels for one end.
+func (e Edge) tunnels(s State, onEdge bool) []tunnel.Params {
+	var list []tunnel.Params
+	for _, kind := range tunnel.Kinds {
+		secrets, ok := e.Tunnels[kind]
+		if !ok {
+			continue
+		}
+		p := tunnel.Params{
+			Kind: kind, Edge: e.Alias, OnEdge: onEdge, Reverse: e.Reverse && kind.Reversible(),
+			Port: secrets.Port, Entry: secrets.Entry, Ingress: s.Local.Ingress, Secret: secrets.Secret,
+		}
+		dialledByExit := p.Reverse || kind == tunnel.Rathole
+		if dialledByExit {
+			p.Remote, p.ServerName = e.Address.String(), secrets.EdgeName
+		} else {
+			p.Remote, p.ServerName = s.Address.String(), secrets.ExitName
+		}
+		if onEdge {
+			p.Self, p.Peer = identityFor(secrets.Edge), secrets.Exit.Chain
+		} else {
+			p.Self, p.Peer = identityFor(secrets.Exit), secrets.Edge.Chain
+		}
+		switch kind {
+		case tunnel.GOSTWS:
+			p.Path = secrets.Path
+		case tunnel.Rathole:
+			p.NoiseKey = secrets.NoisePublic
+			if onEdge {
+				p.NoiseKey = secrets.NoisePrivate
+			}
+		case tunnel.DNS:
+			if !onEdge || !s.dnsOn() {
+				continue
+			}
+			p.NoiseKey = s.VayDNS.Public
+			p.Domain = s.DNSDomains[secrets.DomainOrdinal%len(s.DNSDomains)].VayDNS
+			p.Resolvers = s.resolvers
+		}
+		list = append(list, p)
+	}
+	return list
+}
+
+// EdgeConfig computes what an edge has to do.
+func (c *Core) EdgeConfig(ctx context.Context, id string) (EdgeConfig, error) {
+	e, err := c.Edge(ctx, id)
+	if err != nil {
+		return EdgeConfig{}, err
+	}
+	s := c.State()
+	s.resolvers = c.resolvers()
+	config := EdgeConfig{
+		Desired: agent.Desired{Tunnels: e.tunnels(s, true)},
+		Relay:   relay.Config{Token: e.Token, Weights: s.Settings.Weights, Shutdown: s.Shutdown, BytesPerSecond: s.Settings.ShutdownRate},
+		Exits:   []string{net.JoinHostPort(s.Address.String(), strconv.Itoa(int(s.port(PortControl))))},
+	}
+	for _, t := range config.Desired.Tunnels {
+		config.Relay.Paths = append(config.Relay.Paths, relay.Path{
+			Name: string(t.Kind), Entry: t.EntryAddress(), LastResort: t.Kind == tunnel.DNS, UDP: t.Kind.UDP(),
+		})
+	}
+	for _, r := range relayedServices {
+		if s.open(r.service) {
+			port := s.port(r.port)
+			if moved, ok := e.Moved[port]; ok {
+				port = moved
+			}
+			config.Relay.Ports = append(config.Relay.Ports, relay.Port{Service: r.number, Network: r.network, Port: port})
+			config.Desired.OpenPorts = append(config.Desired.OpenPorts, endpoint(r.network, port))
+		}
+	}
+	if e.Control != 0 {
+		config.Desired.OpenPorts = append(config.Desired.OpenPorts, endpoint("tcp", e.Control))
+	}
+	return config, nil
+}
+
+// publicResolvers answer in most networks. An edge also asks the resolvers of its own network.
+var publicResolvers = []string{"1.1.1.1:53", "8.8.8.8:53", "9.9.9.9:53"}
+
+func (c *Core) resolvers() []string {
+	if len(c.Config.Resolvers) > 0 {
+		return c.Config.Resolvers
+	}
+	return publicResolvers
+}
+
+// SaveEdgeReport stores what an edge has measured, and moves ports that are taken there.
+func (c *Core) SaveEdgeReport(ctx context.Context, id string, report EdgeReport) error {
+	now := c.now()
+	if err := c.Store.SaveReport(ctx, id, now, encode(report)); err != nil {
+		return err
+	}
+	for _, p := range report.Paths {
+		if !p.Quality.Known {
+			continue
+		}
+		sample := store.Sample{
+			EdgeID: id, Path: p.Name, At: now, Alive: p.Quality.Alive, Active: p.Active,
+			RTT: p.Quality.RTT.Milliseconds(), Loss: int64(p.Quality.Loss + 0.5), Cause: string(p.Cause),
+		}
+		if err := c.Store.AddSample(ctx, sample); err != nil {
+			return err
+		}
+	}
+	if len(report.Taken) == 0 {
+		return nil
+	}
+	return c.ChangeEdge(ctx, id, func(e *Edge) error {
+		state := c.State()
+		if e.Moved == nil {
+			e.Moved = map[uint16]uint16{}
+		}
+		for _, taken := range report.Taken {
+			for _, r := range relayedServices {
+				usual := state.port(r.port)
+				current, moved := e.Moved[usual]
+				if !moved {
+					current = usual
+				}
+				if r.number == taken.Service && current == taken.Port {
+					e.Moved[usual] = uint16(10000 + random(22000))
+				}
+			}
+		}
+		return nil
+	})
+}
+
+// ParseReport reads the last report of an edge.
+func (e Edge) ParseReport() EdgeReport {
+	var r EdgeReport
+	_ = json.Unmarshal(e.Report, &r)
+	return r
+}
+
+// Online reports whether the edge has spoken lately.
+func (e Edge) Online(now time.Time) bool { return now.Sub(e.LastSeen) < 90*time.Second }
+
+// ErrEdgeName is returned for an empty or too long name.
+var ErrEdgeName = errors.New("a server name must have 1 to 40 characters")
+
+// OpenPort is the endpoint of the control server.
+func (c *Core) OpenPort() driver.Endpoint {
+	s := c.State()
+	return endpoint("tcp", s.port(PortControl))
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<style>
+body { margin: 0 auto; max-width: 42rem; padding: 2rem 1rem; font: 1.05rem/1.6 {{.Font}}; background: {{.Background}}; color: #222; }
+h1 a { color: {{.Colour}}; text-decoration: none; }
+h2 a { color: inherit; }
+time, footer { color: #666; font-size: .9rem; }
+article { margin: 2rem 0; }
+</style>
+</head>
+<body>
+<header><h1><a href="/">{{.Name}}</a></h1><p>{{.Line}}</p></header>
+<main>
+{{if .Missing}}<p>This page does not exist. <a href="/">Back to the first page</a></p>{{end}}
+{{range .Posts}}<article><h2><a href="{{.Path}}">{{.Title}}</a></h2><time>{{.Date}}</time><p>{{.Text}}</p></article>
+{{end}}</main>
+<footer>{{.Name}}, {{.Year}}</footer>
+</body>
+</html>

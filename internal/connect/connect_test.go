@@ -1,0 +1,162 @@
+package connect
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/kazempour-dev/rozaneh/internal/links"
+	"github.com/kazempour-dev/rozaneh/internal/model"
+)
+
+const token = "abcdefghijklmnopqrstuvwx"
+
+type source struct{ page Page }
+
+func (s source) ConnectPage(_ context.Context, t string) (Page, error) {
+	if t != token {
+		return Page{}, errors.New("nobody")
+	}
+	return s.page, nil
+}
+
+func sample() Page {
+	return Page{
+		User: model.User{Nickname: "Very Secret Name", QuotaBytes: 50 << 30, UsedBytes: 18 << 30, ExpiresAt: time.Now().Add(18*24*time.Hour - time.Minute), Devices: 2},
+		Profiles: []links.Profile{
+			{Service: model.Reality, Name: "VLESS REALITY", Kind: links.KindLink, Text: "vless://id@192.0.2.1:443?a=b%2Fc&d=e#VLESS%20REALITY"},
+			{Service: model.Trojan, Name: "Trojan", Kind: links.KindLink, Text: "trojan://secret@192.0.2.1:8443?a=b#Trojan"},
+			{Service: model.AmneziaWG, Name: "AmneziaWG", Kind: links.KindFile, FileName: "wg-0.conf", Text: "[Interface]\nPrivateKey = x\n"},
+			{Service: model.OpenConnect, Name: "OpenConnect", Kind: links.KindLogin, Address: "https://192.0.2.1:9443/?x", Username: "abc", Password: "pw"},
+			{Service: model.OpenVPN, Name: "OpenVPN UDP", Kind: links.KindFile, FileName: "vpn-udp-0.ovpn", Text: "client\n"},
+			{Service: model.DNS, Name: "DNS 1", Kind: links.KindLink, Text: "slipnet://YWJj"},
+		},
+		Fingerprint: strings.Repeat("ab", 32),
+	}
+}
+
+func get(t *testing.T, p Page, path, agent string) (*httptest.ResponseRecorder, bool) {
+	t.Helper()
+	r := httptest.NewRequest(http.MethodGet, "https://192.0.2.1:8000"+path, nil)
+	r.Header.Set("User-Agent", agent)
+	w := httptest.NewRecorder()
+	return w, New(source{p}).Serve(w, r)
+}
+
+func TestEveryPageInBothLanguagesOnEveryDevice(t *testing.T) {
+	for _, language := range []string{"fa", "en"} {
+		for _, device := range devices {
+			for way := range 8 {
+				w, ok := get(t, sample(), "/"+token+"/?lang="+language+"&device="+device+"&way="+string(rune('0'+way)), "")
+				body := w.Body.String()
+				if !ok || w.Code != http.StatusOK || strings.Contains(body, "ZgotmplZ") || strings.Contains(body, "{app}") {
+					t.Errorf("%s %s %d: %d", language, device, way, w.Code)
+				}
+				if strings.Contains(body, "Secret Name") || strings.Contains(strings.ToLower(body), "rozaneh") {
+					t.Errorf("%s %s: the page shows a name", language, device)
+				}
+			}
+		}
+	}
+}
+
+func TestWrongAddressesBelongToNobody(t *testing.T) {
+	for _, path := range []string{"/", "/admin", "/" + strings.Repeat("x", tokenSize), "/" + token + "/unknown", "/" + token + "/file/0/other"} {
+		if w, ok := get(t, sample(), path, ""); ok || w.Body.Len() > 0 {
+			t.Errorf("%s was answered", path)
+		}
+	}
+}
+
+func TestOneTapDecodesToTheLinks(t *testing.T) {
+	page := sample()
+	ways := waysFor("android", page.Profiles, Apps())
+	text := ways[0].text(page.Profiles, true)
+	tap, err := url.Parse(ways[0].tap(text))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// v2rayNG decodes once when it reads the parameter, and once more itself.
+	once := tap.Query().Get("url")
+	twice, err := url.QueryUnescape(once)
+	if err != nil || twice != page.Profiles[0].Text+"\n"+page.Profiles[1].Text {
+		t.Errorf("got %q, %v", twice, err)
+	}
+	if got := ways[len(ways)-1]; got.Service != model.DNS || got.tap(got.text(nil, false)) != "slipnet://YWJj" {
+		t.Errorf("DNS is not the last way: %v", got.Service)
+	}
+}
+
+func TestDeviceDetection(t *testing.T) {
+	for agent, want := range map[string]string{
+		"Mozilla/5.0 (Linux; Android 14; Pixel)":            "android",
+		"Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac)": "ios",
+		"Mozilla/5.0 (Windows NT 10.0; Win64)":              "windows",
+		"Mozilla/5.0 (Macintosh; Intel Mac OS X)":           "macos",
+		"Mozilla/5.0 (X11; Linux x86_64)":                   "linux",
+	} {
+		if got := deviceOf(agent); got != want {
+			t.Errorf("%s: got %s", agent, got)
+		}
+	}
+}
+
+func TestClosedWindowKeepsItsSecrets(t *testing.T) {
+	page := sample()
+	page.User.Paused = true
+	w, ok := get(t, page, "/"+token+"/", "")
+	if !ok || strings.Contains(w.Body.String(), "vless://") {
+		t.Error("a paused user sees links")
+	}
+	if _, ok := get(t, page, "/"+token+"/sub", ""); ok {
+		t.Error("a paused user gets a subscription")
+	}
+}
+
+func TestKit(t *testing.T) {
+	w, ok := get(t, sample(), "/"+token+"/kit/notes.html?device=android&lang=en", "")
+	body := w.Body.String()
+	if !ok || !strings.Contains(body, "slipnet://YWJj") || !strings.Contains(body, "5eccaabf112e") {
+		t.Error("the kit is incomplete")
+	}
+	for _, no := range []string{"Secret Name", "http-equiv=\"refresh", "src=\"http", "href=\"http", "OpenVPN", "ozaneh"} {
+		if strings.Contains(body, no) {
+			t.Errorf("the kit contains %q", no)
+		}
+	}
+}
+
+func TestTextsMatch(t *testing.T) {
+	for key := range texts["fa"] {
+		if texts["en"][key] == "" {
+			t.Errorf("no English text for %s", key)
+		}
+	}
+	for key := range texts["en"] {
+		if texts["fa"][key] == "" {
+			t.Errorf("no Persian text for %s", key)
+		}
+	}
+}
+
+func TestAppList(t *testing.T) {
+	for _, device := range devices {
+		for _, s := range model.Catalogue {
+			if !slices.ContainsFunc(Apps(), func(a App) bool { return slices.Contains(a.Platforms, device) && slices.Contains(a.Services, s.ID) }) &&
+				(s.ID != model.DNS || device != "ios") {
+				t.Errorf("no app for %s on %s", s.Name, device)
+			}
+		}
+	}
+	for _, a := range Apps() {
+		if !strings.HasPrefix(a.Source, "https://") || !strings.HasPrefix(a.Page, "https://") {
+			t.Errorf("%s has no official source", a.Name)
+		}
+	}
+}

@@ -1,0 +1,87 @@
+{
+  "checked": "2026-12-30",
+  "apps": [
+    {
+      "id": "v2rayng", "name": "v2rayNG", "platforms": ["android"], "licence": "GPL-3.0",
+      "source": "https://github.com/2dust/v2rayNG/releases/latest", "page": "https://github.com/2dust/v2rayNG",
+      "services": ["reality", "xhttp", "trojan", "hysteria2"], "import": "links", "open": "v2rayng://install-config?url=", "encode": 2
+    },
+    {
+      "id": "slipnet", "name": "SlipNet", "platforms": ["android"], "licence": "AGPL-3.0",
+      "source": "https://github.com/anonvector/SlipNet/releases/latest", "page": "https://github.com/anonvector/SlipNet",
+      "services": ["dns"], "import": "link", "open": "",
+      "version": "2.5.6", "file": "SlipNet-v2.5.6-full-release-universal.apk",
+      "sha256": "5eccaabf112eb9dce7d438bf9262e20afd35c02699dec8aa5ec7cb7bd06aa965"
+    },
+    {
+      "id": "amneziawg-android", "name": "AmneziaWG", "platforms": ["android"], "licence": "Apache-2.0",
+      "source": "https://play.google.com/store/apps/details?id=org.amnezia.awg", "page": "https://github.com/amnezia-vpn/amneziawg-android",
+      "services": ["amneziawg"], "import": "file"
+    },
+    {
+      "id": "openvpn-android", "name": "OpenVPN Connect", "platforms": ["android"], "licence": "",
+      "source": "https://play.google.com/store/apps/details?id=net.openvpn.openvpn", "page": "https://openvpn.net/connect-docs/",
+      "services": ["openvpn"], "import": "file"
+    },
+    {
+      "id": "cisco-android", "name": "Cisco Secure Client", "platforms": ["android"], "licence": "",
+      "source": "https://play.google.com/store/apps/details?id=com.cisco.anyconnect.vpn.android.avf", "page": "https://www.cisco.com/",
+      "services": ["openconnect"], "import": "login"
+    },
+    {
+      "id": "streisand", "name": "Streisand", "platforms": ["ios"], "licence": "",
+      "source": "https://apps.apple.com/us/app/streisand/id6450534064", "page": "https://apps.apple.com/us/app/streisand/id6450534064",
+      "services": ["reality", "xhttp", "trojan", "hysteria2"], "import": "links"
+    },
+    {
+      "id": "amneziawg-ios", "name": "AmneziaWG", "platforms": ["ios", "macos"], "licence": "MIT",
+      "source": "https://apps.apple.com/us/app/amneziawg/id6478942365", "page": "https://github.com/amnezia-vpn/amneziawg-apple",
+      "services": ["amneziawg"], "import": "file"
+    },
+    {
+      "id": "openvpn-ios", "name": "OpenVPN Connect", "platforms": ["ios"], "licence": "",
+      "source": "https://apps.apple.com/us/app/openvpn-connect-openvpn-app/id590379981", "page": "https://openvpn.net/connect-docs/",
+      "services": ["openvpn"], "import": "file"
+    },
+    {
+      "id": "cisco-ios", "name": "Cisco Secure Client", "platforms": ["ios"], "licence": "",
+      "source": "https://apps.apple.com/us/app/cisco-secure-client/id1135064690", "page": "https://www.cisco.com/",
+      "services": ["openconnect"], "import": "login"
+    },
+    {
+      "id": "v2rayn", "name": "v2rayN", "platforms": ["windows", "macos", "linux"], "licence": "GPL-3.0",
+      "source": "https://github.com/2dust/v2rayN/releases/latest", "page": "https://github.com/2dust/v2rayN",
+      "services": ["reality", "xhttp", "trojan", "hysteria2"], "import": "links"
+    },
+    {
+      "id": "amneziawg-windows", "name": "AmneziaWG", "platforms": ["windows"], "licence": "MIT",
+      "source": "https://github.com/amnezia-vpn/amneziawg-windows-client/releases/latest", "page": "https://github.com/amnezia-vpn/amneziawg-windows-client",
+      "services": ["amneziawg"], "import": "file"
+    },
+    {
+      "id": "amneziavpn", "name": "AmneziaVPN", "platforms": ["linux"], "licence": "GPL-3.0",
+      "source": "https://github.com/amnezia-vpn/amnezia-client/releases/latest", "page": "https://github.com/amnezia-vpn/amnezia-client",
+      "services": ["amneziawg"], "import": "file"
+    },
+    {
+      "id": "openvpn-desktop", "name": "OpenVPN Connect", "platforms": ["windows", "macos"], "licence": "",
+      "source": "https://openvpn.net/client/", "page": "https://openvpn.net/connect-docs/",
+      "services": ["openvpn"], "import": "file"
+    },
+    {
+      "id": "openvpn-linux", "name": "OpenVPN", "platforms": ["linux"], "licence": "GPL-2.0",
+      "source": "https://openvpn.net/community-docs/", "page": "https://github.com/OpenVPN/openvpn",
+      "services": ["openvpn"], "import": "file"
+    },
+    {
+      "id": "openconnect-desktop", "name": "OpenConnect", "platforms": ["windows", "macos", "linux"], "licence": "LGPL-2.1",
+      "source": "https://www.infradead.org/openconnect/packages.html", "page": "https://www.infradead.org/openconnect/",
+      "services": ["openconnect"], "import": "login"
+    },
+    {
+      "id": "slipnet-cli", "name": "SlipNet CLI", "platforms": ["windows", "macos", "linux"], "licence": "AGPL-3.0",
+      "source": "https://github.com/anonvector/SlipNet", "page": "https://github.com/anonvector/SlipNet",
+      "services": ["dns"], "import": "link"
+    }
+  ]
+}

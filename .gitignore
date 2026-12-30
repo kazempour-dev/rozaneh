@@ -1,0 +1,8 @@
+/.tools/
+/.bench/
+/dist/
+node_modules/
+/web/dist/*
+!/web/dist/.keep
+/test-results/
+*.test

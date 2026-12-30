@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="{{.Language}}" dir="{{.Direction}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>{{.T "kit.file.title"}}</title>
+{{template "offline-style"}}
+</head>
+<body>
+<main>
+<form id="unlock">
+<label for="password">{{.T "kit.file.unlock"}}</label>
+<input id="password" type="password" autocomplete="off" required aria-describedby="problem">
+<p id="problem" role="alert"></p>
+<button>{{.T "kit.file.open"}}</button>
+</form>
+</main>
+<template id="sealed"></template>
+<script>
+document.getElementById("unlock").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const problem = document.getElementById("problem");
+  if (!globalThis.crypto?.subtle) { problem.textContent = {{.T "kit.file.unavailable"}}; return; }
+  const bytes = (text) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+  const [rounds, salt, iv, data] = document.getElementById("sealed").innerHTML.trim().split(".");
+  const password = new TextEncoder().encode(document.getElementById("password").value);
+  try {
+    const material = await crypto.subtle.importKey("raw", password, "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt: bytes(salt), iterations: Number(rounds) },
+      material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+    const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: bytes(iv) }, key, bytes(data));
+    const page = new TextDecoder().decode(plain);
+    document.open();
+    document.write(page);
+    document.close();
+  } catch { problem.textContent = {{.T "kit.file.wrong"}}; }
+});
+</script>
+</body>
+</html>

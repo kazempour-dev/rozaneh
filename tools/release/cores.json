@@ -1,0 +1,53 @@
+[
+  {
+    "name": "xray", "version": "26.12.22", "licence": "MPL-2.0", "source": "https://github.com/XTLS/Xray-core",
+    "files": {
+      "amd64": {"url": "https://github.com/XTLS/Xray-core/releases/download/v26.12.22/Xray-linux-64.zip", "sha256": "70d9c5eaee8950b117c1a00ee118ae1e65d3bfd4217c7447a4b37b0cb9d7d34e", "member": "xray"},
+      "arm64": {"url": "https://github.com/XTLS/Xray-core/releases/download/v26.12.22/Xray-linux-arm64-v8a.zip", "sha256": "8285bb6947cd549abdee391ec022860bdf1230a410b4fc57bd2ecbedbe9c4bd6", "member": "xray"}
+    }
+  },
+  {
+    "name": "gost", "version": "3.3.3", "licence": "MIT", "source": "https://github.com/go-gost/gost",
+    "files": {
+      "amd64": {"url": "https://github.com/go-gost/gost/releases/download/v3.3.3/gost_3.3.3_linux_amd64.tar.gz", "sha256": "f4c1255dc892a7014c0ad6e5f1c3573108f7bea4403f04f21873406ab58aa666", "member": "gost"},
+      "arm64": {"url": "https://github.com/go-gost/gost/releases/download/v3.3.3/gost_3.3.3_linux_arm64.tar.gz", "sha256": "4c704c92df6eeea8a3b08d0de4fd3c44343095a20136b3b6cf334f98d2f174ab", "member": "gost"}
+    }
+  },
+  {
+    "name": "hysteria", "version": "2.14.1", "licence": "MIT", "source": "https://github.com/HyNetworks/hysteria",
+    "files": {
+      "amd64": {"url": "https://github.com/HyNetworks/hysteria/releases/download/app/v2.14.1/hysteria-linux-amd64", "sha256": "365d2ad2c8c3c5318930ed85f9ed2c204154af4159da327d44253f66fc200115"},
+      "arm64": {"url": "https://github.com/HyNetworks/hysteria/releases/download/app/v2.14.1/hysteria-linux-arm64", "sha256": "01dc94b66fbe0b59e8ccfcc9884bf86436f705aa85d5ad91b41e4392edc2ac18"}
+    }
+  },
+  {
+    "name": "rathole", "version": "0.5.0", "licence": "Apache-2.0", "source": "https://github.com/rathole-org/rathole",
+    "files": {
+      "amd64": {"url": "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-x86_64-unknown-linux-gnu.zip", "sha256": "3e7d0d0f365120cd3cd351d147d1a12ee960c8068b464d4dd533a3821873b80e", "member": "rathole"},
+      "arm64": {"url": "https://github.com/rathole-org/rathole/releases/download/v0.5.0/rathole-aarch64-unknown-linux-musl.zip", "sha256": "fa4a6fc63d86f8f1faa7c103a845e4715ce79a048455c0eec897b27237576564", "member": "rathole"}
+    }
+  },
+  {
+    "name": "vaydns-server", "version": "0.3.0", "licence": "CC0-1.0", "source": "https://github.com/net2share/vaydns",
+    "files": {
+      "amd64": {"url": "https://github.com/net2share/vaydns/releases/download/v0.3.0/vaydns-server-linux-amd64", "sha256": "d5ee3483d80d14a186f00e332d2b4cf805e84e862fed0fd31342a9a3478dbc38"},
+      "arm64": {"url": "https://github.com/net2share/vaydns/releases/download/v0.3.0/vaydns-server-linux-arm64", "sha256": "8ebb70258ed510a3cf9a38e2d0cb7f8ad48fb1814a790bb7c483945f3035ea35"}
+    }
+  },
+  {
+    "name": "vaydns-client", "version": "0.3.0", "licence": "CC0-1.0", "source": "https://github.com/net2share/vaydns",
+    "files": {
+      "amd64": {"url": "https://github.com/net2share/vaydns/releases/download/v0.3.0/vaydns-client-linux-amd64", "sha256": "da6587321dc1628f5b63c49532c3d5348b0264110edd904083aa7c80f410571a"},
+      "arm64": {"url": "https://github.com/net2share/vaydns/releases/download/v0.3.0/vaydns-client-linux-arm64", "sha256": "d04a161200682ff8f92a83338a76ec05e65b5fd1b49ce4f89e4791fb9b1a2d4d"}
+    }
+  },
+  {
+    "name": "dnstt-server", "version": "20260501", "licence": "CC0-1.0", "source": "https://www.bamsoftware.com/software/dnstt/",
+    "build": {"url": "https://www.bamsoftware.com/software/dnstt/dnstt-20260501.zip", "sha256": "a7b21d3d787570d9127643e360e150d2da7b33aa8039d0546a04dcfe8ee1864f", "package": "./dnstt-server"}
+  },
+  {
+    "name": "amneziawg-go", "version": "3.1.20261221", "licence": "MIT", "source": "https://github.com/amnezia-vpn/amneziawg-go",
+    "module": "github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20261221",
+    "sum": "h1:ygP3etAi7dkBKa12PG3Ih4YPxG+BQOoMBFWB5629u+4="
+  }
+]

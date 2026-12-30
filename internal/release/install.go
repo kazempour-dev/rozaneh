@@ -1,0 +1,263 @@
+package release
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"time"
+
+	"golang.org/x/mod/semver"
+)
+
+// Folders of an installation.
+const (
+	Root       = "/opt/rozaneh/"
+	versions   = Root + "versions/"
+	current    = Root + "current"
+	previous   = Root + "previous"
+	Command    = "/usr/local/bin/rozaneh"
+	cacheDir   = "/var/cache/rozaneh/"
+	statusFile = "/var/lib/rozaneh-agent/update.json"
+)
+
+// ErrNoPrevious is returned when there is no version to go back to.
+var ErrNoPrevious = errors.New("there is no earlier version to return to")
+
+// ErrOlder is returned for an update that would go back.
+var ErrOlder = errors.New("this version is not newer than the installed one")
+
+// Newer reports whether version a comes after b.
+func Newer(a, b string) bool { return semver.Compare("v"+a, "v"+b) > 0 }
+
+// Place copies an unpacked version to its folder after checking it. Placing a
+// version twice changes nothing.
+func Place(from string) (Manifest, error) {
+	m, err := Check(from)
+	if err != nil {
+		return m, err
+	}
+	if m.Arch != runtime.GOARCH {
+		return m, fmt.Errorf("this release is for %s, but this server is %s", m.Arch, runtime.GOARCH)
+	}
+	to := versions + m.Version
+	if from == to {
+		return m, nil
+	}
+	if _, err := Check(to); err == nil {
+		return m, nil
+	}
+	if err := errors.Join(os.RemoveAll(to+".new"), os.MkdirAll(versions, 0o755), os.CopyFS(to+".new", os.DirFS(from))); err != nil {
+		return m, err
+	}
+	return m, errors.Join(os.RemoveAll(to), os.Rename(to+".new", to))
+}
+
+// Current returns the installed version, or "" before the first installation.
+func Current() string { return target(current) }
+
+// Previous returns the version before the last update, or "".
+func Previous() string { return target(previous) }
+
+func target(link string) string {
+	path, err := os.Readlink(link)
+	if err != nil {
+		return ""
+	}
+	return filepath.Base(path)
+}
+
+// Activate makes a placed version the running one and remembers the old one.
+func Activate(version string) error {
+	old := Current()
+	if old == version {
+		return point(Command, current+"/rozaneh")
+	}
+	if old != "" {
+		if err := point(previous, versions+old); err != nil {
+			return err
+		}
+	}
+	return errors.Join(point(current, versions+version), point(Command, current+"/rozaneh"), removeOthers(version, old))
+}
+
+// point replaces a link in one step.
+func point(link, to string) error {
+	_ = os.Remove(link + ".new")
+	if err := os.Symlink(to, link+".new"); err != nil {
+		return err
+	}
+	return os.Rename(link+".new", link)
+}
+
+func removeOthers(keep ...string) error {
+	entries, err := os.ReadDir(versions)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, e := range entries {
+		if e.Name() != keep[0] && e.Name() != keep[1] {
+			errs = append(errs, os.RemoveAll(versions+e.Name()))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// Status tells how the last update went.
+type Status struct {
+	State   State     `json:"state"`
+	Version string    `json:"version"`
+	Error   string    `json:"error,omitempty"`
+	At      time.Time `json:"at"`
+}
+
+// State is a step of an update.
+type State string
+
+// The steps of an update.
+const (
+	Idle        State = "idle"
+	Downloading State = "downloading"
+	Switching   State = "switching"
+	Done        State = "done"
+	// Returned means that the new version did not become healthy and the old one runs again.
+	Returned State = "returned"
+	Failed   State = "failed"
+)
+
+// ReadStatus returns the state of the last update.
+func ReadStatus() Status {
+	s := Status{State: Idle}
+	if data, err := os.ReadFile(statusFile); err == nil {
+		_ = json.Unmarshal(data, &s)
+	}
+	return s
+}
+
+func note(state State, version string, err error) {
+	s := Status{State: state, Version: version, At: time.Now().UTC()}
+	if err != nil {
+		s.Error = err.Error()
+	}
+	if data, err := json.Marshal(s); err == nil {
+		_ = os.WriteFile(statusFile, data, 0o600)
+	}
+}
+
+// Host restarts and checks the services of Rozaneh itself.
+type Host interface {
+	Restart(ctx context.Context) error
+	Healthy(ctx context.Context) error
+	// Snapshot copies the database before a new version touches it.
+	Snapshot(ctx context.Context) error
+	// Recover puts that copy back, when the new version did not become healthy.
+	Recover(ctx context.Context) error
+}
+
+// Update fetches a version, switches to it and returns to the old one if it
+// does not become healthy.
+func Update(ctx context.Context, s Source, version string, host Host) error {
+	if err := CheckVersion(version); err != nil {
+		return err
+	}
+	if !Newer(version, Current()) {
+		return ErrOlder
+	}
+	note(Downloading, version, nil)
+	if err := fetchAndPlace(ctx, s, version); err != nil {
+		note(Failed, version, err)
+		return err
+	}
+	return switchTo(ctx, version, host)
+}
+
+// UpdateFrom switches to the version in an archive that the owner has brought and checked.
+func UpdateFrom(ctx context.Context, archive string, host Host) (string, error) {
+	folder := cacheDir + "unpacked"
+	if err := errors.Join(os.RemoveAll(cacheDir), os.MkdirAll(cacheDir, 0o700)); err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(cacheDir)
+	if err := Unpack(archive, folder); err != nil {
+		return "", err
+	}
+	m, err := ReadManifest(folder)
+	if err != nil {
+		return "", err
+	}
+	if !Newer(m.Version, Current()) {
+		return m.Version, ErrOlder
+	}
+	if _, err := Place(folder); err != nil {
+		return m.Version, err
+	}
+	return m.Version, switchTo(ctx, m.Version, host)
+}
+
+func fetchAndPlace(ctx context.Context, s Source, version string) error {
+	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
+		return err
+	}
+	defer os.RemoveAll(cacheDir)
+	archive, err := s.Fetch(ctx, version, runtime.GOARCH, cacheDir)
+	if err != nil {
+		return err
+	}
+	folder := cacheDir + "unpacked"
+	if err := Unpack(archive, folder); err != nil {
+		return err
+	}
+	m, err := Place(folder)
+	if err == nil && m.Version != version {
+		err = ErrChecksum
+	}
+	return err
+}
+
+func switchTo(ctx context.Context, version string, host Host) error {
+	old := Current()
+	note(Switching, version, nil)
+	err := host.Snapshot(ctx)
+	if err == nil {
+		err = Activate(version)
+	}
+	if err == nil {
+		err = errors.Join(host.Restart(ctx), host.Healthy(ctx))
+	}
+	if err == nil {
+		note(Done, version, nil)
+		return nil
+	}
+	if back := errors.Join(Activate(old), host.Recover(ctx), host.Restart(ctx)); back != nil {
+		note(Failed, version, errors.Join(err, back))
+		return errors.Join(err, back)
+	}
+	note(Returned, version, err)
+	return fmt.Errorf("version %s did not become healthy, so %s runs again: %w", version, old, err)
+}
+
+// Rollback returns to the version before the last update.
+func Rollback(ctx context.Context, host Host) error {
+	version := Previous()
+	if version == "" || version == Current() {
+		return ErrNoPrevious
+	}
+	return switchTo(ctx, version, host)
+}
+
+// Detach runs a command of Rozaneh outside of the calling service, because the
+// service itself restarts during an update.
+func Detach(ctx context.Context, args ...string) error {
+	command := append([]string{"--unit=rozaneh-update", "--collect", "--quiet", Command}, args...)
+	out, err := exec.CommandContext(ctx, "systemd-run", command...).CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("start the update: %s", strings.TrimSpace(string(out)))
+	}
+	return nil
+}

@@ -1,0 +1,393 @@
+package core
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"net/netip"
+	"sync"
+	"time"
+
+	"github.com/kazempour-dev/rozaneh/internal/agent"
+	"github.com/kazempour-dev/rozaneh/internal/certs"
+	"github.com/kazempour-dev/rozaneh/internal/driver"
+	"github.com/kazempour-dev/rozaneh/internal/model"
+	"github.com/kazempour-dev/rozaneh/internal/release"
+	"github.com/kazempour-dev/rozaneh/internal/store"
+)
+
+// Names of the sealed documents in the database.
+const (
+	stateDocument    = "server"
+	previousDocument = "settings.previous"
+)
+
+// ErrNoUndo is returned when there is no change to undo.
+var ErrNoUndo = errors.New("there is nothing to undo")
+
+// Agent does what needs root.
+type Agent interface {
+	Apply(ctx context.Context, d agent.Desired) (agent.Report, error)
+	Usage(ctx context.Context) (agent.Traffic, error)
+	Services(ctx context.Context) (map[string]bool, error)
+	Update(ctx context.Context, version string) error
+	Rollback(ctx context.Context) error
+	UpdateStatus(ctx context.Context) (release.Status, error)
+}
+
+// Config comes from the file that the installer writes.
+type Config struct {
+	// Listen is the port of the panel.
+	Listen uint16 `json:"listen"`
+	// Path hides the panel. It starts and ends with a slash.
+	Path string `json:"path"`
+	// Address is the public address of the server.
+	Address netip.Addr `json:"address"`
+	// Database is a PostgreSQL address, or empty for SQLite.
+	Database string `json:"database,omitempty"`
+	// ACME, Cloudflare, Resolvers, RealityTargets and Releases replace public services, for tests and closed networks.
+	ACME           certs.ACME `json:"acme,omitzero"`
+	Cloudflare     string     `json:"cloudflare,omitempty"`
+	Resolvers      []string   `json:"resolvers,omitempty"`
+	RealityTargets []string   `json:"realityTargets,omitempty"`
+	Releases       string     `json:"releases,omitempty"`
+}
+
+// Core is the heart of the panel.
+type Core struct {
+	Store  *store.Store
+	Config Config
+	agent  Agent
+	now    func() time.Time
+
+	mu    sync.Mutex
+	state State
+
+	syncing sync.Mutex
+	watch   watch
+	kick    chan struct{}
+	// Changed is called after every change that edges must learn about.
+	Changed func()
+	hashes  sync.Map
+}
+
+// watch is what the panel shows about the running services. It lives in memory only.
+type watch struct {
+	sync.Mutex
+	report  agent.Report
+	failure string
+	running map[string]bool
+	devices map[string]int
+	// strikes counts how often in a row a user had too many devices.
+	strikes map[string]int
+	blocked map[string]time.Time
+	lit     map[model.ServiceID]time.Time
+	applied string
+}
+
+// New loads the state, or makes one on the first start.
+func New(ctx context.Context, s *store.Store, config Config, a Agent) (*Core, error) {
+	c := &Core{Store: s, Config: config, agent: a, now: time.Now, kick: make(chan struct{}, 1), Changed: func() {}}
+	c.watch.devices, c.watch.strikes = map[string]int{}, map[string]int{}
+	c.watch.blocked, c.watch.lit = map[string]time.Time{}, map[model.ServiceID]time.Time{}
+	err := s.Get(ctx, stateDocument, &c.state)
+	if errors.Is(err, store.ErrNotFound) {
+		if c.state, err = newState(); err != nil {
+			return nil, err
+		}
+		c.state.Address = config.Address
+		err = s.Put(ctx, stateDocument, c.state)
+	}
+	if err != nil {
+		return nil, err
+	}
+	if config.Address.IsValid() && config.Address != c.state.Address {
+		if c.state.Ready {
+			c.state.Moved = &Relocation{From: c.state.Address, To: config.Address}
+		}
+		c.state.Address = config.Address
+	}
+	c.state.Listen, c.state.Path = config.Listen, config.Path
+	c.state.assignPorts()
+	return c, s.Put(ctx, stateDocument, c.state)
+}
+
+// State returns a copy of the state.
+func (c *Core) State() State {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.state.clone()
+}
+
+func (s State) clone() State {
+	s.Settings = s.Settings.clone()
+	s.Paths = maps.Clone(s.Paths)
+	s.DNSDomains = append([]DNSDomain(nil), s.DNSDomains...)
+	if s.Hidden != nil {
+		hidden := *s.Hidden
+		s.Hidden = &hidden
+	}
+	return s
+}
+
+func (s Settings) clone() Settings {
+	s.Services, s.Ports = maps.Clone(s.Services), maps.Clone(s.Ports)
+	return s
+}
+
+// change edits the state in one step and stores it.
+func (c *Core) change(ctx context.Context, edit func(*State) error) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	next := c.state.clone()
+	if err := edit(&next); err != nil {
+		return err
+	}
+	if err := c.Store.Put(ctx, stateDocument, next); err != nil {
+		return err
+	}
+	c.state = next
+	return nil
+}
+
+// Audit notes what an administrator has done.
+func (c *Core) Audit(ctx context.Context, actor, action, subject string) {
+	_ = c.Store.Audit(ctx, store.AuditEntry{At: c.now(), Actor: actor, Action: action, Subject: subject})
+}
+
+// Sync brings the server to the wanted state.
+func (c *Core) Sync(ctx context.Context) error {
+	c.syncing.Lock()
+	defer c.syncing.Unlock()
+	state := c.State()
+	desired := agent.Desired{OpenPorts: c.panelPorts()}
+	live := ""
+	if state.Ready {
+		var err error
+		if desired, live, err = c.desired(ctx, state); err != nil {
+			return err
+		}
+	}
+	report, err := c.agent.Apply(ctx, desired)
+	c.watch.Lock()
+	c.watch.report, c.watch.failure = report, ""
+	if err != nil {
+		c.watch.failure = err.Error()
+	} else {
+		c.watch.applied = live
+	}
+	c.watch.Unlock()
+	c.Changed()
+	if err != nil {
+		return err
+	}
+	return problems(report)
+}
+
+func problems(r agent.Report) error {
+	var errs []error
+	if r.Error != "" {
+		errs = append(errs, errors.New(r.Error))
+	}
+	for _, u := range r.Units {
+		if !u.OK {
+			errs = append(errs, fmt.Errorf("%s: %s", u.Unit, u.Error))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// SyncSoon asks for a Sync in the background.
+func (c *Core) SyncSoon() {
+	select {
+	case c.kick <- struct{}{}:
+	default:
+	}
+}
+
+const (
+	pollEvery = 20 * time.Second
+	// strikesToBlock is how many polls in a row must show too many devices.
+	strikesToBlock = 3
+	blockTime      = 5 * time.Minute
+	litTime        = 90 * time.Second
+)
+
+// Run follows traffic, quotas and expiry until the context ends.
+func (c *Core) Run(ctx context.Context) {
+	c.SyncSoon()
+	ticker := time.NewTicker(pollEvery)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-c.kick:
+			_ = c.Sync(ctx)
+		case <-ticker.C:
+			c.poll(ctx)
+		}
+	}
+}
+
+func (c *Core) poll(ctx context.Context) {
+	if !c.State().Ready {
+		return
+	}
+	traffic, err := c.agent.Usage(ctx)
+	if err != nil {
+		c.watch.Lock()
+		c.watch.failure = err.Error()
+		c.watch.Unlock()
+		return
+	}
+	running, _ := c.agent.Services(ctx)
+	for alias, u := range traffic.Users {
+		if u.Up+u.Down > 0 {
+			_ = c.Store.AddUsage(ctx, alias, u.Up+u.Down)
+		}
+	}
+	users, err := c.Store.Users(ctx)
+	if err != nil {
+		return
+	}
+	now := c.now()
+	for i := range users {
+		if users[i].RollPeriod(now) {
+			_ = c.Store.SavePeriod(ctx, users[i])
+		}
+	}
+	c.watch.Lock()
+	c.watch.failure = ""
+	c.watch.running = running
+	for service, bytes := range traffic.Services {
+		if bytes > 0 {
+			c.watch.lit[service] = now
+		}
+	}
+	c.countDevices(users, traffic.Users, now)
+	applied := c.watch.applied
+	c.watch.Unlock()
+	if signature(c.liveUsers(users)) != applied {
+		_ = c.Sync(ctx)
+	}
+}
+
+func (c *Core) countDevices(users []model.User, usage map[string]agent.Usage, now time.Time) {
+	clear(c.watch.devices)
+	for _, u := range users {
+		n := usage[u.Alias].Devices
+		c.watch.devices[u.Alias] = n
+		if n <= u.Devices {
+			delete(c.watch.strikes, u.Alias)
+			continue
+		}
+		c.watch.strikes[u.Alias]++
+		if c.watch.strikes[u.Alias] >= strikesToBlock {
+			c.watch.blocked[u.Alias] = now.Add(blockTime)
+			delete(c.watch.strikes, u.Alias)
+		}
+	}
+}
+
+// liveUsers returns the users who may connect now.
+func (c *Core) liveUsers(all []model.User) []model.User {
+	now := c.now()
+	c.watch.Lock()
+	defer c.watch.Unlock()
+	var live []model.User
+	for _, u := range all {
+		until, blocked := c.watch.blocked[u.Alias]
+		if blocked && now.After(until) {
+			delete(c.watch.blocked, u.Alias)
+			blocked = false
+		}
+		if u.StateAt(now) == model.Active && !blocked {
+			live = append(live, u)
+		}
+	}
+	return live
+}
+
+func signature(users []model.User) string {
+	text := ""
+	for _, u := range users {
+		text += u.Alias + " "
+	}
+	return text
+}
+
+// ServiceStatus is one line of the overview.
+type ServiceStatus struct {
+	ID         model.ServiceID  `json:"id"`
+	Name       string           `json:"name"`
+	Resistance model.Resistance `json:"resistance"`
+	On         bool             `json:"on"`
+	// Running is true when all units of the service are healthy.
+	Running bool `json:"running"`
+	// Busy is true when the service has moved data in the last moments.
+	Busy bool `json:"busy"`
+	// NeedsDomain is true when the service waits for a domain.
+	NeedsDomain bool `json:"needsDomain"`
+	Hidden      bool `json:"hidden"`
+	Exposed     bool `json:"exposed"`
+}
+
+// Status sums up the running services.
+type Status struct {
+	Services []ServiceStatus `json:"services"`
+	Problems []string        `json:"problems"`
+}
+
+// Status returns what the panel knows about the services now.
+func (c *Core) Status(ctx context.Context) Status {
+	state := c.State()
+	running, err := c.agent.Services(ctx)
+	c.watch.Lock()
+	defer c.watch.Unlock()
+	result := Status{Problems: []string{}}
+	for _, s := range model.Catalogue {
+		status := ServiceStatus{ID: s.ID, Name: s.Name, Resistance: s.Resistance, On: state.on(s.ID)}
+		status.Hidden = s.Hideable && state.Hidden != nil && status.On
+		status.Exposed = state.open(s.ID)
+		status.NeedsDomain = s.NeedsDomain && len(state.DNSDomains) == 0
+		status.Running = status.On && (status.Hidden || status.Exposed) && !status.NeedsDomain && allRunning(running, unitsOf(s.ID))
+		status.Busy = status.Running && c.now().Sub(c.watch.lit[s.ID]) < litTime
+		result.Services = append(result.Services, status)
+	}
+	if err != nil {
+		result.Problems = append(result.Problems, err.Error())
+	}
+	if c.watch.failure != "" {
+		result.Problems = append(result.Problems, c.watch.failure)
+	}
+	if err := problems(c.watch.report); err != nil {
+		result.Problems = append(result.Problems, err.Error())
+	}
+	return result
+}
+
+func allRunning(running map[string]bool, units []string) bool {
+	for _, u := range units {
+		if !running[u] {
+			return false
+		}
+	}
+	return true
+}
+
+// Devices returns how many devices of each user are connected, by alias, and who is held back for having too many.
+func (c *Core) Devices() (connected map[string]int, blocked map[string]bool) {
+	c.watch.Lock()
+	defer c.watch.Unlock()
+	blocked = map[string]bool{}
+	for alias, until := range c.watch.blocked {
+		blocked[alias] = c.now().Before(until)
+	}
+	return maps.Clone(c.watch.devices), blocked
+}
+
+func endpoint(network string, port uint16) driver.Endpoint {
+	return driver.Endpoint{Network: network, Address: netip.AddrPortFrom(netip.IPv4Unspecified(), port)}
+}

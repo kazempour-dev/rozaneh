@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="{{.Language}}" dir="{{.Direction}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>{{.T "kit.page"}}</title>
+<link rel="stylesheet" href="{{.Base}}page.css">
+<script src="{{.Base}}page.js" defer></script>
+</head>
+<body>
+<header>{{template "window" true}}<div><h1>{{.T "kit.page"}}</h1><p>{{.T "kit.what"}}</p></div></header>
+<main>
+<section class="warning"><h2>{{.T "kit.risk.title"}}</h2>
+<p>{{.T "kit.risk"}}</p><p>{{.T "kit.risk.password"}}</p></section>
+<p>{{.T "kit.limits"}}</p>
+<form id="kit" hidden data-file="{{.Download}}" data-lock="{{.Base}}kit/locked?lang={{.Language}}" data-short="{{.T "kit.password.short"}}" data-unavailable="{{.T "kit.password.unavailable"}}">
+<label for="password">{{.T "kit.password"}}</label>
+<input id="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="problem">
+<label class="check"><input type="checkbox" id="show">{{.T "kit.password.show"}}</label>
+<p id="problem" class="problem" role="alert"></p>
+<button class="button main">{{.T "kit.save"}}</button>
+</form>
+<a class="button outline" data-hide href="{{.Download}}" download>{{.T "kit.save.plain"}}</a>
+<a class="next" href="{{.Link}}">{{.T "kit.back"}}</a>
+</main>
+</body>
+</html>

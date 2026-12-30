@@ -1,0 +1,29 @@
+# Threat model
+
+## Who is protected, and from whom
+
+| Asset | Threat | What Rozaneh does | What remains |
+|---|---|---|---|
+| Users' identity | Server seized or broken into | No client addresses, destinations or DNS queries are stored or logged; nicknames only; device limits use a salted hash in memory | Nicknames, traffic totals and expiry dates exist. Someone who controls the running server can watch live connections |
+| Users' identity | Edge in Iran seized | The edge holds no names, user list or links, and relays ciphertext | Its memory shows current client addresses. The person who rented it can be traced |
+| Users' traffic | Censor watching the line | Mature encrypted protocols, no own cryptography | Timing and volume can reveal that a tunnel is used |
+| Server address | Active probing | REALITY, fallback site for unknown paths, hosts and passwords; random ports | A determined observer can still classify and block an address |
+| Origin address | Lookup behind a CDN | "Hidden only" mode, firewall for the CDN's ranges, leak check | An address used openly before may be known. The CDN sees users' addresses |
+| Panel | Password guessing, stolen session, cross-site requests | Argon2id, rate limits, TOTP, passkeys, strict cookies, CSRF check, strict CSP, secret path | An administrator's infected computer |
+| Server | Malicious VPN user | No access to localhost, private networks, metadata or other clients; no SMTP | The server's address is responsible for what users do |
+| Server | Bug in the panel | The panel has no root; the agent accepts typed operations and validates them again | A bug in the agent itself, or a kernel bug |
+| Installation | Changed downloads | Signed checksums, pinned SHA-256 for each core, TLS always verified | Compromise of GitHub or an upstream project before we pinned it |
+| Pairing | Stolen or guessed code | Single use, 15 minutes, limited tries, bound to both keys | Whoever reads the command first within its lifetime can join in place of the owner; the panel shows the joined server |
+| Phone of a user | Search at a checkpoint | Neutral file name, no names inside, optional password | The app and the file are evidence by themselves |
+
+## Trust boundaries
+
+1. Internet to panel: everything is hostile. Input is typed, limited in size, and rate limited.
+2. Panel to agent: typed and validated again. The agent never runs text from the panel.
+3. Edge to exit: mutual TLS with pinned keys. An edge can reach only the ingress. The exit treats reports from an edge as claims: they affect only what the panel shows about this edge.
+4. Imports and backups: hostile files. Only a few fields are read from an import; a backup is authenticated before it is parsed.
+5. CDN to origin: the CDN can read plain HTTP headers. VLESS Encryption keeps the content of the main CDN service closed to it. Trojan behind a CDN does not have this protection, and the panel says so.
+
+## Out of scope
+
+An attacker with root on the exit, a global observer who correlates traffic, and a total shutdown with no route at all, including DNS.

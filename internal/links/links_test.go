@@ -1,0 +1,118 @@
+package links
+
+import (
+	"encoding/base64"
+	"net/netip"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/kazempour-dev/rozaneh/internal/certs"
+	"github.com/kazempour-dev/rozaneh/internal/driver"
+	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
+	"github.com/kazempour-dev/rozaneh/internal/model"
+)
+
+func sample(t *testing.T) []Profile {
+	t.Helper()
+	cert, err := certs.SelfSigned("www.example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	tls := TLS{ServerName: "www.example.com", Pin: cert.Fingerprint(), Certificate: cert.Chain}
+	private, _ := awg.NewKeys()
+	userPrivate, userPublic := awg.NewKeys()
+	reality := Reality{ServerName: "www.example.org", PublicKey: "jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0", ShortID: "0123456789abcdef"}
+	s := Server{
+		Hosts:         []Host{{Label: "Iran 1", Address: "192.0.2.9"}, {Address: "2001:db8::1"}},
+		Reality:       Port{Port: 443, Reality: reality},
+		XHTTP:         Port{Port: 8001, Reality: reality, Path: "/abcd/ef"},
+		Trojan:        Port{Port: 8002, TLS: tls},
+		Hysteria2:     Port{Port: 8003, TLS: tls, Obfuscation: "obfuscation-secret"},
+		XHTTPHidden:   &Hidden{Domain: "cdn.example.com", Port: 8443, Path: "/hidden", Encryption: "mlkem768x25519plus.native.0rtt.LFg2wAPMiHtR8IeEGTWyajDZkAGVXKke_vfUAMIJphw"},
+		TrojanHidden:  &Hidden{Domain: "cdn.example.com", Port: 2053, Path: "/hidden2"},
+		AmneziaWG:     &awg.Params{Port: 8004, PrivateKey: private, Obfuscation: awg.NewObfuscation(), Network: driver.Network{}},
+		OpenConnect:   &Port{Port: 8005, Path: "camouflage"},
+		OpenVPN:       map[string]uint16{"udp": 8006, "tcp": 8007},
+		OpenVPNConfig: func(network, address string, _ uint16) string { return network + " " + address },
+		DNS:           &DNS{VayDNSDomain: "t.example.com", VayDNSKey: "ab", Resolvers: []netip.AddrPort{netip.MustParseAddrPort("1.1.1.1:53")}},
+	}
+	u := model.User{Alias: "abc", Nickname: "secret name", Credentials: model.Credentials{
+		UUID: "5783a3e7-e373-51cd-8642-c83782b807c5", Password: "pass-word-1234567890", AWGPrivateKey: userPrivate, AWGPublicKey: userPublic,
+	}}
+	peer := awg.Peer{Alias: "abc", PublicKey: userPublic, Address4: netip.MustParseAddr("10.7.0.2"), Address6: netip.MustParseAddr("fd00::2")}
+	return Build(s, u, peer, func(model.ServiceID) bool { return true })
+}
+
+func TestBuildCoversEveryServiceInOrder(t *testing.T) {
+	var order []model.ServiceID
+	for _, p := range sample(t) {
+		if len(order) == 0 || order[len(order)-1] != p.Service {
+			order = append(order, p.Service)
+		}
+		if strings.Contains(p.Text+p.Name+p.FileName, "secret name") {
+			t.Errorf("%s contains the nickname", p.Name)
+		}
+	}
+	if len(order) != len(model.Catalogue) {
+		t.Fatalf("got %v", order)
+	}
+	for i, s := range model.Catalogue {
+		if order[i] != s.ID {
+			t.Errorf("place %d: got %s, want %s", i, order[i], s.ID)
+		}
+	}
+}
+
+func TestBase64Subscription(t *testing.T) {
+	raw, err := base64.StdEncoding.DecodeString(Base64(sample(t)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lines := strings.Split(string(raw), "\n")
+	if len(lines) != 10 {
+		t.Errorf("got %d links", len(lines))
+	}
+	for _, want := range []string{
+		"vless://5783a3e7-e373-51cd-8642-c83782b807c5@192.0.2.9:443?", "@[2001:db8::1]:8002?", "pcs=", "pinSHA256=", "#VLESS%20REALITY%20(Iran%201)",
+	} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("%q is missing in\n%s", want, raw)
+		}
+	}
+	if strings.Contains(string(raw), "nsecure") {
+		t.Error("a link switches the certificate check off")
+	}
+}
+
+// TestRealApps lets the real cores check our configurations when they are installed.
+func TestRealApps(t *testing.T) {
+	profiles := sample(t)
+	for _, app := range []struct {
+		name  string
+		build func([]Profile) ([]byte, error)
+		args  func(file string) []string
+	}{
+		{"sing-box", SingBox, func(f string) []string { return []string{"check", "-c", f} }},
+		{"mihomo", Clash, func(f string) []string { return []string{"-t", "-d", filepath.Dir(f), "-f", f} }},
+	} {
+		config, err := app.build(profiles)
+		if err != nil {
+			t.Fatal(err)
+		}
+		path := filepath.Join(os.Getenv("ROZANEH_TEST_CORES"), app.name)
+		if _, err := os.Stat(path); err != nil {
+			t.Logf("%s is not here to check the file", app.name)
+			continue
+		}
+		file := filepath.Join(t.TempDir(), "config.json")
+		if err := os.WriteFile(file, config, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if out, err := exec.Command(path, app.args(file)...).CombinedOutput(); err != nil {
+			t.Errorf("%s: %v\n%s", app.name, err, out)
+		}
+	}
+}

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="{{.Language}}" dir="{{.Direction}}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="color-scheme" content="light dark">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="{{.Base}}page.css">
+<script src="{{.Base}}page.js" defer></script>
+</head>
+<body data-copied="{{.T "copied"}}">
+<header>
+{{template "window" .Open}}
+<div><h1>{{.Title}}</h1>{{if .Left}}<p>{{.Left}}</p>{{end}}</div>
+</header>
+<main>
+{{if not .Open}}
+<p>{{.T "closed.help"}}</p>
+{{else}}
+<form method="get" class="device">
+<label for="device">{{.T "device"}}</label>
+<input type="hidden" name="lang" value="{{.Language}}">
+<select id="device" name="device">{{range .Devices}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Name}}</option>{{end}}</select>
+<button class="quiet" data-hide>{{.T "device.show"}}</button>
+</form>
+{{with .Way}}
+<section>
+<h2>{{$.T "step.app"}}</h2>
+<a class="button outline" href="{{.App.Source}}" rel="noreferrer">{{$.T "app.get" "app" .App.Name}}</a>
+<p class="note">{{$.T "app.source"}}</p>
+</section>
+<section>
+<h2>{{$.T "step.connect"}}</h2>
+<p class="note"><span class="position">{{.Position}}</span> {{.Hint}}</p>
+{{if .Tap}}
+<a class="button main" href="{{.Tap}}">{{$.T "connect.tap"}}</a>
+<p class="note">{{$.T "connect.tap.after"}}</p>
+{{end}}
+{{range .Files}}<a class="button main" href="{{.URL}}" download>{{$.T "connect.file"}}<small dir="ltr">{{.Name}}</small></a>{{end}}
+{{if .Files}}<p class="note">{{$.T "connect.file.after" "app" .App.Name}}</p>{{end}}
+{{if .Logins}}<p>{{$.T "connect.login" "app" .App.Name}}</p>
+{{range .Logins}}<dl>
+<dt>{{$.T "field.address"}} <small dir="ltr">{{.Name}}</small></dt><dd><code>{{.Address}}</code><button type="button" class="copy" hidden>{{$.T "copy"}}</button></dd>
+<dt>{{$.T "field.username"}}</dt><dd><code>{{.Username}}</code><button type="button" class="copy" hidden>{{$.T "copy"}}</button></dd>
+<dt>{{$.T "field.password"}}</dt><dd><code>{{.Password}}</code><button type="button" class="copy" hidden>{{$.T "copy"}}</button></dd>
+</dl>{{end}}
+{{if .Trust}}<p class="note">{{$.T "connect.trust" "app" .App.Name}}<br><code class="wrap">{{.Trust}}</code></p>{{end}}
+{{end}}
+{{if .Text}}
+{{if .CommandLine}}<p>{{$.T "connect.cli"}}</p>{{else if not .Tap}}<p>{{$.T "connect.copy.first" "app" .App.Name}}</p>{{end}}
+<div class="copybox"><textarea id="config" readonly dir="ltr" rows="3" aria-label="{{$.T "connect.copy.first" "app" .App.Name}}">{{.Text}}</textarea>
+<button type="button" class="copy{{if .Tap}} quiet{{else}} button main{{end}}" hidden>{{$.T "copy"}}</button></div>
+{{end}}
+{{if .QR}}<details><summary>{{$.T "qr"}}</summary>{{.QR}}<p class="note">{{$.T "qr.help" "app" .App.Name}}</p></details>{{end}}
+{{if $.Next}}<a class="next" href="{{$.Next}}">{{$.T "next"}}</a>{{else}}<a class="next" href="{{$.Link}}">{{$.T "next.first"}}</a>{{end}}
+</section>
+{{else}}<p>{{.T "way.none"}}</p>{{end}}
+<section class="kit">
+<h2>{{.T "kit.title"}}</h2>
+<p>{{.T "kit.text"}}</p>
+<a class="button dark" href="{{.Kit}}">{{.T "kit.go"}}</a>
+</section>
+<details class="more"><summary>{{.T "sub"}}</summary>
+{{if not .Trusted}}<p class="note">{{.T "sub.untrusted"}}</p>{{end}}
+<dl>{{range .Subscriptions}}<dt>{{.Name}}</dt><dd><code>{{.ID}}</code><button type="button" class="copy" hidden>{{$.T "copy"}}</button></dd>{{end}}</dl>
+</details>
+{{end}}
+<a class="language" href="{{.Other}}">{{.T "language"}}</a>
+</main>
+</body>
+</html>
+{{define "window"}}<svg width="66" height="74" viewBox="0 0 128 144" aria-hidden="true"><path d="M0 144V64a64 64 0 0 1 128 0v80z" fill="{{if .}}#0B6E69{{else}}#41585C{{end}}"/><path d="M16 136V66a48 48 0 0 1 96 0v70z" fill="{{if .}}#E9A23B{{else}}#1D3A40{{end}}"/><path d="M64 18V136M16 76H112" stroke="#10292E" stroke-width="5"/></svg>{{end}}
