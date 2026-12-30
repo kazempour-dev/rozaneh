@@ -50,10 +50,14 @@ EOF
   ip addr replace 10.77.0.1/24 dev ve-release-test 2>/dev/null || ip addr replace 10.77.0.1/24 dev "$(ip -br link | grep -o '^ve-release[^@ ]*')"
   ip link set "$(ip -br link | grep -o '^ve-release[^@ ]*')" up
   inside 'ip link set host0 up; ip addr replace 10.77.0.2/24 dev host0; ip route replace default via 10.77.0.1'
+  while iptables -D FORWARD -s 10.77.0.0/24 -j DROP 2>/dev/null; do :; done
   iptables -t nat -D POSTROUTING -s 10.77.0.0/24 -j MASQUERADE 2>/dev/null || true
   iptables -D FORWARD -s 10.77.0.0/24 -j ACCEPT 2>/dev/null || true
   iptables -D FORWARD -d 10.77.0.0/24 -j ACCEPT 2>/dev/null || true
-  [[ $2 == online ]] || return 0
+  if [[ $2 == offline ]]; then
+    iptables -I FORWARD -s 10.77.0.0/24 -j DROP
+    return
+  fi
   sysctl -qw net.ipv4.ip_forward=1
   iptables -t nat -A POSTROUTING -s 10.77.0.0/24 -j MASQUERADE
   iptables -I FORWARD -s 10.77.0.0/24 -j ACCEPT
