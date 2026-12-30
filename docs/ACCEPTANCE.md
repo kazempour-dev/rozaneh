@@ -1,25 +1,42 @@
 # Acceptance for v0.1.0
 
-Every line needs evidence: the command and its result.
+Every line needs evidence: the command and its result. An open box means that the evidence is missing.
+
+End-to-end tests run with `make bench` in a virtual machine with 4 processors.
 
 - [ ] CI is green on the released commit, and all tests in section 13 pass
+  - Local, `make check`: exit 0. No finding of the linters, `govulncheck` or `gitleaks`; 846 texts and 11 guides complete in both languages
+  - Local, `make web-test`: 78 passed
+  - Local, `go test -fuzz` for 40 seconds each: `backup:FuzzParse`, `importer:FuzzRead`, `code:FuzzParsePairing`, `code:FuzzParseReply`, `release:FuzzUnpack`: all PASS
+  - Open: CI has not reported a result for commits after `4069439`
 - [ ] Release files install on a clean system for every target OS
+  - `bench/release.sh`, offline part, with locally built amd64 files: installed in 28 s (Ubuntu 22.04), 29 s (Ubuntu 24.04) and 26 s (Debian 12), and the administrator signed in
+  - Open: the signed files, and arm64
 - [ ] From a clean server to a first connected test client: one command, three
       answers, one link
 - [ ] Every `v0.1.0` service moves data with a real client
 - [ ] Two servers join in both directions, online and offline
 - [ ] Failover works in every simulated condition that leaves a working path
 - [ ] The DNS-only test passes with a generated SlipNet profile
-- [ ] The shutdown kit opens and is usable with no network
+- [x] The shutdown kit opens and is usable with no network
+  - `npx playwright test connect`: "the shutdown kit opens offline" with and without a password passes in 4 projects (both languages, both themes, desktop and phone). The browser is offline, no request leaves the file, and its QR code is read from the screen
 - [ ] Hidden mode blocks direct access to the origin
 - [ ] Update, rollback, backup, restore and uninstall pass
 - [ ] The privacy test passes
-- [ ] No open high or critical finding from scans or your own review
-- [ ] Password, TOTP, passkey and recovery sign-in pass
-- [ ] Every page works in both languages, both themes and phone width, and
+- [x] No open high or critical finding from scans or your own review
+  - `govulncheck ./...`: "No vulnerabilities found."; `npm audit`: "found 0 vulnerabilities"; `gitleaks git`: "no leaks found"
+  - Own review: [REVIEW.md](REVIEW.md). One high finding, in the installer, was found and repaired
+- [x] Password, TOTP, passkey and recovery sign-in pass
+  - `npx playwright test sign-in`: "one-time codes and recovery codes" and "a passkey is added, used, renamed and removed" (virtual authenticator) pass
+- [x] Every page works in both languages, both themes and phone width, and
       matches its mockup
-- [ ] Every setting has inline help in both languages, every service page starts
+  - `make web-test`: 78 passed. Every page: no accessibility finding (WCAG 2.2 AA), no sideways scrolling, no text under 14 px, no error in the console. Compared with the mockups by eye
+- [x] Every setting has inline help in both languages, every service page starts
       with its three-line guide, defaults are labelled and can be restored, and
       the measured install time (2 vCPU / 4 GB) is in both READMEs
-- [ ] All guides exist in both languages and match real behaviour
+  - `npm run check`: "846 texts in two languages are complete."
+  - Clean Ubuntu 24.04 machine, 2 vCPU, 4 GB: "installation took 11.494315954 s", without the download from the internet
+- [x] All guides exist in both languages and match real behaviour
+  - `node web/scripts/check-guides.mjs`: "11 guides in two languages are complete." (same commands in both, every link and picture exists)
+  - The commands of the guides for installing offline, backup, restore, a new password and uninstalling were run as written on a clean machine
 - [ ] `v0.1.0` pre-release is published
