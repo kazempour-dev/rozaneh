@@ -89,7 +89,7 @@ The panel contains the same guides, so they open without GitHub too.
 - On the iPhone there is no connection with one tap, and no app for the DNS path.
 - OpenVPN is not in the shutdown kit, because it is easy to block.
 - DNSTT runs on the first DNS domain only; VayDNS runs on all.
-- A server in Iran that joins offline needs the package `nftables`, unless your server abroad was installed from an offline bundle.
+- A server in Iran that joins offline needs the package `nftables`. If its system does not have it yet, its own package source must be reachable.
 - A core that fails shows only that it does not run. Its own messages are kept out of the log on purpose, because some cores write addresses of users there.
 - After you move to another server, the server in Iran must join again.
 

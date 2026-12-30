@@ -46,7 +46,7 @@ The server abroad calls this server on TCP port 23456. If your provider has a fi
 
 4. Paste the reply code into the panel and press *Connect*. Your server abroad now calls the one in Iran every few seconds until it answers.
 
-The bundle contains the system packages that Rozaneh needs only if your server abroad was installed from an offline bundle too. Otherwise the server in Iran takes the package `nftables` from its own mirrors. Many images have it already; `nft --version` tells you.
+The file contains no packages of the operating system. The server in Iran needs only the package `nftables`. Many images have it already; `nft --version` tells you. If it is missing, it comes from the package source of its own system, so that source must be reachable from inside Iran.
 
 ## Which path is used?
 
