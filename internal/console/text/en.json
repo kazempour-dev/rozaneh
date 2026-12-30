@@ -34,5 +34,18 @@
   "stopped": "stopped",
   "addressNeeded": "The public address of this server could not be found. Give it with --address.",
   "otherRole": "This server already has another role. Use a separate server for each role.",
+  "codeFormat": "This is not a complete code. Copy the whole code from the panel.",
+  "codeVersion": "This code comes from another version of Rozaneh. Update the server abroad, then make a new code.",
+  "codeChecksum": "There is a typing error in the code. Compare it with the one in the panel.",
+  "codeUsed": "The code is wrong, already used or too old. Make a new one in the panel.",
+  "noReply": "The server abroad cannot be reached from here. In the panel, choose the way for servers without internet.",
+  "signature": "The signature of the release is not valid, so nothing was installed. Download it again from the official page.",
+  "damaged": "A file of the release is damaged. Download it again.",
+  "older": "This version is not newer than the installed one. To go back, use: rozaneh rollback",
+  "noPrevious": "There is no earlier version to return to.",
+  "backupWrong": "The password is wrong, or this is not a backup of Rozaneh.",
+  "backupShort": "The password of a backup needs at least 12 characters.",
+  "backupDamaged": "The backup is damaged. Use another one.",
+  "unsupported": "Rozaneh needs Ubuntu 22.04, Ubuntu 24.04 or Debian 12 with systemd.",
   "failed": "Something went wrong: {error}"
 }

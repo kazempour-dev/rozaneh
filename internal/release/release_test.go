@@ -144,3 +144,16 @@ func FuzzUnpack(f *testing.F) {
 		}
 	})
 }
+
+func TestServicesCanRunFilesUnpackedWithStrictUmask(t *testing.T) {
+	folder := t.TempDir()
+	program, text := filepath.Join(folder, "cores", "x"), filepath.Join(folder, "LICENSE")
+	if err := errors.Join(os.Mkdir(filepath.Dir(program), 0o700), os.WriteFile(program, nil, 0o700), os.WriteFile(text, nil, 0o600), openToAll(folder)); err != nil {
+		t.Fatal(err)
+	}
+	for path, want := range map[string]os.FileMode{filepath.Dir(program): 0o755, program: 0o755, text: 0o644} {
+		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != want {
+			t.Errorf("%s: %v %v, want %v", path, info.Mode().Perm(), err, want)
+		}
+	}
+}

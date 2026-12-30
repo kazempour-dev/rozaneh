@@ -271,7 +271,7 @@ func clearRules(t *testing.T) {
 func rule(t *testing.T, rules ...string) {
 	t.Helper()
 	host(t, "nft delete table inet bench 2>/dev/null || true; nft -f - <<'N'\ntable inet bench { chain border { type filter hook forward priority 0; policy accept;\n"+
-		strings.Join(rules, "\n")+"\n} }\nN\nconntrack -F 2>/dev/null || true")
+		strings.Join(rules, "\n")+"\n}\n}\nN")
 }
 
 // line changes the quality of the way in both directions.

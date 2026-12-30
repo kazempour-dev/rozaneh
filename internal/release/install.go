@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,7 +56,29 @@ func Place(from string) (Manifest, error) {
 	if err := errors.Join(os.RemoveAll(to+".new"), os.MkdirAll(versions, 0o755), os.CopyFS(to+".new", os.DirFS(from))); err != nil {
 		return m, err
 	}
+	if err := errors.Join(os.Chmod(Root, 0o755), os.Chmod(versions, 0o755), openToAll(to+".new")); err != nil {
+		return m, err
+	}
 	return m, errors.Join(os.RemoveAll(to), os.Rename(to+".new", to))
+}
+
+// openToAll lets the users of the services read and run the files, whatever
+// umask was in force when they were unpacked.
+func openToAll(folder string) error {
+	return filepath.WalkDir(folder, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		mode := fs.FileMode(0o644)
+		if info.Mode()&0o100 != 0 {
+			mode = 0o755
+		}
+		return os.Chmod(path, mode)
+	})
 }
 
 // Current returns the installed version, or "" before the first installation.

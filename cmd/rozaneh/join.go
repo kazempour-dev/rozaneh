@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strconv"
 
+	"github.com/kazempour-dev/rozaneh/internal/code"
 	"github.com/kazempour-dev/rozaneh/internal/console"
 	"github.com/kazempour-dev/rozaneh/internal/edge"
 	"github.com/kazempour-dev/rozaneh/internal/release"
@@ -17,16 +18,22 @@ import (
 )
 
 func join(ctx context.Context, args []string) error {
-	var file, code, address string
+	var file, input, address string
 	var port uint
 	err := parse("join", args, func(f *flag.FlagSet) {
 		f.StringVar(&file, "invitation", "", "file that came with the program")
-		f.StringVar(&code, "code", "", "code from the panel; without one, this server waits for a call")
+		f.StringVar(&input, "code", "", "code from the panel; without one, this server waits for a call")
 		f.StringVar(&address, "address", "", "public address of this server (default: found automatically)")
 		f.UintVar(&port, "port", 0, "port on which the server abroad can call (default: random)")
 	})
 	if err != nil {
 		return err
+	}
+	if input != "" {
+		// A mistyped code must not change anything here.
+		if _, err := code.ParsePairing(input); err != nil {
+			return err
+		}
 	}
 	var invitation edge.Invitation
 	data, err := os.ReadFile(file)
@@ -55,7 +62,7 @@ func join(ctx context.Context, args []string) error {
 	if port == 0 || port > 65535 {
 		port = uint(system.FreePort(rand.IntN))
 	}
-	if code == "" {
+	if input == "" {
 		return joinOffline(ctx, memory, invitation, address, uint16(port))
 	}
 	if memory.Belongs(ctx, invitation) {
@@ -65,7 +72,7 @@ func join(ctx context.Context, args []string) error {
 		console.Say("stillJoined")
 		return nil
 	}
-	if err := memory.Join(ctx, invitation, code, uint16(port)); err != nil {
+	if err := memory.Join(ctx, invitation, input, uint16(port)); err != nil {
 		return err
 	}
 	if err := startEdge(ctx); err != nil {
@@ -75,11 +82,11 @@ func join(ctx context.Context, args []string) error {
 	return nil
 }
 
-func joinOffline(ctx context.Context, memory *edge.Memory, invitation edge.Invitation, input string, port uint16) error {
+func joinOffline(ctx context.Context, memory *edge.Memory, invitation edge.Invitation, own string, port uint16) error {
 	var address netip.Addr
 	var err error
-	if input != "" {
-		address, err = netip.ParseAddr(input)
+	if own != "" {
+		address, err = netip.ParseAddr(own)
 	} else {
 		address, err = system.PublicAddress(ctx)
 	}

@@ -95,11 +95,12 @@ func renderGOST(p Params) (driver.Plan, error) {
 	if p.listens() {
 		relay := gostService{
 			Name: "relay", Addr: ":" + strconv.Itoa(int(p.Port)),
-			Handler:  gostEndpoint{Type: "relay", Auth: auth},
+			// Without nodelay, the reply waits for data that the other end only sends after the reply.
+			Handler:  gostEndpoint{Type: "relay", Auth: auth, Metadata: map[string]any{"nodelay": true}},
 			Listener: gostEndpoint{Type: transport, TLS: tls, Metadata: metadata},
 		}
 		if p.OnEdge {
-			relay.Handler.Metadata = map[string]any{"bind": true}
+			relay.Handler.Metadata["bind"] = true
 		} else {
 			relay.Forwarder = target
 		}
@@ -109,7 +110,7 @@ func renderGOST(p Params) (driver.Plan, error) {
 		tls.ServerName = p.ServerName
 		config.Chains = []gostChain{{Name: "peer", Hops: []gostHop{{Name: "peer", Nodes: []gostNode{{
 			Name: "peer", Addr: net.JoinHostPort(p.Remote, strconv.Itoa(int(p.Port))),
-			Connector: gostEndpoint{Type: "relay", Auth: auth, Metadata: map[string]any{"nodelay": true}},
+			Connector: gostEndpoint{Type: "relay", Auth: auth},
 			Dialer:    gostEndpoint{Type: transport, TLS: tls, Metadata: metadata},
 		}}}}}}
 		service := gostService{Name: "entry", Addr: entry}

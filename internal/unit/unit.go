@@ -36,7 +36,7 @@ type Unit struct {
 	Tun bool
 	// Root services drop their rights by themselves, as OpenVPN and ocserv do.
 	Root bool
-	// JIT allows memory that is writable and executable.
+	// JIT allows memory that is writable and executable. Some cores are packed and unpack themselves there.
 	JIT bool
 	// Netlink allows services to read the state of the network.
 	Netlink bool

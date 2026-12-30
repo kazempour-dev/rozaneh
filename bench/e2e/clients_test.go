@@ -98,7 +98,7 @@ func xrayClient(t *testing.T, client machine, link string) {
 // singBoxClient uses the file that the connect page offers, with a local entry instead of a tunnel interface.
 func singBoxClient(t *testing.T, client machine, page, tag string) {
 	t.Helper()
-	raw := client.sh("curl -fsS --cacert /srv/world/acme-root.pem " + quote(page+"sing-box"))
+	raw := host(t, "curl -fsS --cacert "+work+"/world/acme-root.pem "+quote(page+"sing-box"))
 	var config map[string]any
 	if err := json.Unmarshal([]byte(raw), &config); err != nil {
 		t.Fatal(err)
@@ -170,7 +170,15 @@ s = socket.socket(socket.AF_UNIX); s.connect("/var/run/amneziawg/vpn0.sock")
 s.sendall(open("/root/awg.uapi","rb").read()); print(s.recv(4096).decode())')
 case "$answer" in *errno=0*) ;; *) echo "$answer"; exit 1;; esac
 ip addr add ` + v4 + ` dev vpn0; ip link set vpn0 mtu 1280 up
-ip route replace ` + server + ` via 11.2.0.1; ip route replace 0.0.0.0/1 dev vpn0; ip route replace 128.0.0.0/1 dev vpn0`)
+` + abroadRoute(server) + `ip route replace 0.0.0.0/1 dev vpn0; ip route replace 128.0.0.0/1 dev vpn0`)
+}
+
+// abroadRoute keeps the way to a server outside of the tunnel. A neighbour needs none.
+func abroadRoute(server string) string {
+	if strings.HasPrefix(server, "11.2.0.") {
+		return ""
+	}
+	return "ip route replace " + server + " via 11.2.0.1; "
 }
 
 func openVPNClient(client machine, file string) {

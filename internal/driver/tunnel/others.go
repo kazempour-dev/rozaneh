@@ -34,6 +34,7 @@ func renderRathole(p Params) (driver.Plan, error) {
 	return driver.Plan{
 		Unit: unit.Unit{
 			Exec:        core("rathole", unit.Text("--"+side), unit.Credential("rathole.toml")),
+			JIT:         true,
 			Environment: map[string]string{"RUST_LOG": "off"},
 		},
 		Files: []driver.File{{Name: "rathole.toml", Data: []byte(b.String())}},
