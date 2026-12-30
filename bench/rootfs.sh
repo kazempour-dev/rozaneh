@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Builds the root filesystems of the test bench: one clean server for every
 # target system, and one with client tools. Run it as root in a disposable
-# machine; the results are kept in $1.
+# machine; the results are kept in $1. More arguments build only the named ones.
 set -euo pipefail
 
 out=${1:?output folder missing}
+wanted=" ${*:2} "
 mkdir -p "$out"
 export DEBIAN_FRONTEND=noninteractive
 if ! command -v mmdebstrap >/dev/null || ! command -v systemd-nspawn >/dev/null; then
@@ -18,13 +19,15 @@ tools=$server,openconnect,openvpn,unbound,dnsutils,python3,nftables,openssl,iput
 
 build() {
   local name=$1 suite=$2 packages=$3 mirror components keyring
-  [[ -f $out/$name.tar.zst ]] && return
+  [[ ! -f $out/$name.tar.zst ]] || return 0
+  [[ -z ${wanted// /} || $wanted == *" $name "* ]] || return 0
   case $suite in
     bookworm)
       mirror=http://deb.debian.org/debian components=main
       keyring=/usr/share/keyrings/debian-archive-keyring.gpg ;;
     *)
       mirror=http://archive.ubuntu.com/ubuntu components=main,universe
+      [[ $(dpkg --print-architecture) == amd64 ]] || mirror=http://ports.ubuntu.com/ubuntu-ports
       keyring=/usr/share/keyrings/ubuntu-archive-keyring.gpg ;;
   esac
   mmdebstrap --quiet --variant=minbase --components="$components" --keyring="$keyring" \
