@@ -122,6 +122,7 @@ jobs:
             echo "packages ${{ needs.packages.result }}, build ${{ needs.build.result }}, install ${{ needs.install.result }}, publish ${{ needs.publish.result }}"
             cat install-*.txt 2>/dev/null || true
             cat SHA256SUMS SHA256SUMS.sigstore.json 2>/dev/null || true
+            echo
             gh release view "$VERSION" --json tagName,isPrerelease,url,assets --jq '.tagName, "prerelease: \(.isPrerelease)", .url, (.assets[] | "\(.name) \(.size)")' 2>&1 || true
           } >details.txt
           .github/status.sh release "${{ needs.publish.result }}" details.txt

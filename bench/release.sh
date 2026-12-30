@@ -87,7 +87,7 @@ for system; do
   took=$(seconds)
   check "$out"
   result "installed from the release with a checked signature in $took s, the panel lets the administrator in"
-  inside 'rozaneh uninstall --yes >/dev/null; ! command -v rozaneh'
+  inside 'rozaneh uninstall --yes >/dev/null; [[ ! -e /usr/local/bin/rozaneh && ! -e /opt/rozaneh ]]'
   result "uninstalled"
   # A copy with one changed line must be refused.
   inside "mkdir /tmp/bad; cp /assets/SHA256SUMS* /tmp/bad/; echo x >>/tmp/bad/SHA256SUMS; sed -i 's#/assets/#/tmp/bad/#' /usr/local/bin/curl
