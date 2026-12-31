@@ -146,3 +146,11 @@ export async function scan(code: Locator) {
   const { data, width, height } = PNG.sync.read(await code.screenshot());
   return jsQR(new Uint8ClampedArray(data), width, height)?.data;
 }
+
+/** Waits until the server has counted the devices for the first time. */
+export async function counted(page: Page, t: Options["t"]) {
+  await expect(async () => {
+    await page.reload();
+    await expect(page.locator("#content").getByText(t("devices.relayed").replace("{n}", "").trim()).first()).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 40_000 });
+}

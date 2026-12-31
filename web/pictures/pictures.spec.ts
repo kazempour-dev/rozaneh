@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { open, signIn, test } from "../test/panel";
+import { counted, open, signIn, test } from "../test/panel";
 
 const phone = { width: 390, height: 780 };
 const nickname = "سپیدار";
@@ -13,6 +13,8 @@ test("pictures of the furnished panel", async ({ inside: page, language, browser
     await on.evaluate(() => scrollTo(0, 0));
     await on.screenshot({ path: `../docs/images/${language}-${name}.png`, fullPage });
   };
+  await open(page, "users");
+  await counted(page, t);
   for (const [route, name] of [
     ["", "overview"], ["users", "users"], ["users/new", "user-new"], ["services", "services"], ["services/dns", "dns"],
     ["tunnels", "tunnels"], ["join", "join"], ["hide", "hide"], ["health", "health"], ["backup", "backup"], ["settings", "settings"],

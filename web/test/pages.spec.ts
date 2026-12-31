@@ -1,4 +1,4 @@
-import { expect, inspect, open, test } from "./panel";
+import { counted, expect, inspect, open, test } from "./panel";
 
 const routes = ["", "users", "users/new", "users/bundles", "services", "services/reality", "services/amneziawg", "services/dns", "tunnels", "join", "hide", "health", "backup", "settings", "help", "more"];
 
@@ -37,6 +37,12 @@ test("the guides open inside the panel with their pictures", async ({ inside: pa
   await open(page, "users");
   await page.getByRole("link", { name: t("guide.open") }).click();
   await expect(page.locator("#content h1")).toContainText(t("menu.users"));
+});
+
+test("the list of users tells how many devices come through Iran", async ({ inside: page, t }) => {
+  test.slow();
+  await open(page, "users");
+  await counted(page, t);
 });
 
 test("the sign-in page", async ({ page, panel, t }, info) => {
