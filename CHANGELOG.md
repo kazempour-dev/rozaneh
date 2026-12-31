@@ -3,6 +3,7 @@
 ## 0.1.4
 
 - Once a server in Iran works, the links of all users lead through it. The links called "Direct", which show the IP address of the server abroad, are no longer given out. "Only through Iran" on the page "Tunnels" turns this off for everybody, and "Direct links too" makes an exception for one user
+- The panel and the guide tell why a link can work in one app and not in another: VLESS needs a recent Xray inside the app, Trojan does not
 - A user whose services cannot pass the server in Iran still gets direct links
 
 **This changes the pages of your users after the update.** Links that somebody has already saved still work. Whoever is outside Iran may need the exception.

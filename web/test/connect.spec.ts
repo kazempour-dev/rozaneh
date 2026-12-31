@@ -101,7 +101,8 @@ for (const password of ["", "a word for the drawer"]) {
     }
     await expect(page.getByRole("heading", { name: c("kit.file.title") })).toBeVisible();
     const items = page.locator("section details");
-    expect(await items.count()).toBeGreaterThan(3);
+    // REALITY, XHTTP and Trojan, each through Iran.
+    expect(await items.count()).toBe(3);
     for (const item of await items.all()) await item.locator("summary").click();
     const first = items.first();
     await expect(first.locator("textarea")).toHaveValue(/\S{20,}/);

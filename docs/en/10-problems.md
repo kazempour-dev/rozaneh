@@ -35,6 +35,21 @@ Every line should say `running`. The last two lines show the address of the pane
 3. Ask them to try the next way on the page, and another network: mobile data instead of Wi-Fi.
 4. Is the clock of the device right? A wrong clock breaks several services.
 
+## It works in one app but not in another
+
+Many apps contain the program Xray, but not the same version of it. We tried the links with older versions of Xray:
+
+| Way | Needs Xray in the app |
+|---|---|
+| Trojan | any version we tried, from 1.8.4 |
+| VLESS REALITY, VLESS XHTTP | works from 25.6.8, not up to 25.3.6 |
+| VLESS XHTTP with *CDN* in its name | works from 25.9.11, not up to 25.8.3 |
+
+With REALITY, Xray on the server refuses older apps on purpose: their first packet no longer looks like that of a present browser. The way with *CDN* encrypts the content once more, which older apps do not know. So:
+
+1. Update the app, or take the one that the personal page suggests.
+2. If that does not help, use *Trojan* in this app.
+
 ## Nobody can connect
 
 | In the panel | It means | What to do |

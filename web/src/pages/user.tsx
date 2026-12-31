@@ -184,6 +184,7 @@ function Links({ id, state }: { id: string; state: User["state"] }) {
       <details>
         <summary>{t("links.each")}</summary>
         <p className="soft">{t("links.each.text")}</p>
+        <p className="help">{t("links.apps")}</p>
         {profiles.length === 0 && <p>{t("links.none")}</p>}
         <ul className="lines">
           {profiles.map((p) => (

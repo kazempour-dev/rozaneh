@@ -4,6 +4,14 @@ Updated on 2026-12-31. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
 
 `v0.1.0` is published as a pre-release from commit `3222e09`.
 
+## Version 0.1.4
+
+Links lead only through the server in Iran by default, with exceptions, and the guide explains which apps are too old.
+
+- `make check` and `make web-test`: PASS
+- `make bench`, the tests with a server in Iran, `TestPrivacy` and `TestPostgreSQL`: PASS. In the first run, `TestOnlineEdge/devices` failed because the test connected in the moment between the decision of the panel and its arrival at the cores; the test now allows 15 seconds, checks that the user stays out, and passed when it was repeated
+- On real servers, the real links were tried with nine versions of Xray from 1.8.4 to 26.3.27; the result is in the guide
+
 ## Version 0.1.3
 
 The links show only the domain of the server in Iran, and signatures are checked without the server of Sigstore. Both were found on real servers.

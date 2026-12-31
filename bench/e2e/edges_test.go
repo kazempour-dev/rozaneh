@@ -5,6 +5,7 @@ package e2e
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
@@ -277,8 +278,18 @@ func devicesThroughEdge(t *testing.T, p *panel, phone machine, u api.User) {
 		return nil
 	})
 	t.Logf("held back after %s", took.Round(time.Second))
-	if visit(phone, socks, exitAddr) == nil {
-		t.Error("a user with too many devices still connects")
+	// The panel knows it a moment before the cores do.
+	took = eventually(t, 15*time.Second, "the cores hold the user back", func() error {
+		if visit(phone, socks, exitAddr) == nil {
+			return errors.New("the user still connects")
+		}
+		return nil
+	})
+	t.Logf("the cores follow after %s", took.Round(time.Millisecond))
+	for range 5 {
+		if visit(phone, socks, exitAddr) == nil {
+			t.Error("a user with too many devices connects again")
+		}
 	}
 	for _, client := range []machine{phone, second} {
 		client.sh("systemctl stop busy stream")

@@ -362,6 +362,7 @@
   "links.kit": "Tell the user to save the shutdown kit from that page now. During a shutdown the page will not open.",
   "links.each": "Settings of each service",
   "links.each.text": "For when the personal page does not open. Copy one of them into the app.",
+  "links.apps": "Works in one app but not in another? VLESS REALITY and VLESS XHTTP need an app with a recent version of Xray. Update the app, or use Trojan, which also works in older apps.",
   "links.none": "No service is on for this user. Turn one on at the services page.",
   "links.file": "Download {name}",
   "nickname.1": "Sunflower",
