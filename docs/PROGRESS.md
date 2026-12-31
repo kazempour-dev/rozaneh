@@ -9,7 +9,7 @@ Updated on 2026-12-31. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
 Links lead only through the server in Iran by default, with exceptions, and the guide explains which apps are too old.
 
 - `make check` and `make web-test`: PASS
-- `make bench`, the tests with a server in Iran, `TestPrivacy` and `TestPostgreSQL`: PASS. In the first run, `TestOnlineEdge/devices` failed because the test connected in the moment between the decision of the panel and its arrival at the cores; the test now allows 15 seconds, checks that the user stays out, and passed when it was repeated
+- `make bench`, the tests with a server in Iran, `TestPrivacy` and `TestPostgreSQL`: PASS. In the first run, `TestOnlineEdge/devices` failed because the test connected in the moment between the decision of the panel and its arrival at the cores; the test now allows 15 seconds, checks that the user stays out, and passed when it was repeated. `TestPostgreSQL` failed once because the virtual machine was shut down during the test, and passed when it was repeated
 - On real servers, the real links were tried with nine versions of Xray from 1.8.4 to 26.3.27; the result is in the guide
 
 ## Version 0.1.3
