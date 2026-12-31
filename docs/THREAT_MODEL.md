@@ -5,7 +5,7 @@
 | Asset | Threat | What Rozaneh does | What remains |
 |---|---|---|---|
 | Users' identity | Server seized or broken into | No client addresses, destinations or DNS queries are stored or logged; nicknames only; device limits use a salted hash in memory | Nicknames, traffic totals and expiry dates exist. Someone who controls the running server can watch live connections |
-| Users' identity | Edge in Iran seized | The edge holds no names, user list or links, and relays ciphertext | Its memory shows current client addresses. The person who rented it can be traced |
+| Users' identity | Edge in Iran seized | The edge holds no names, user list or links, and relays ciphertext. For counting devices it sends the exit a random-looking number, never the address | Its memory shows current client addresses. The person who rented it can be traced |
 | Users' traffic | Censor watching the line | Mature encrypted protocols, no own cryptography | Timing and volume can reveal that a tunnel is used |
 | Server address | Active probing | REALITY, fallback site for unknown paths, hosts and passwords; random ports | A determined observer can still classify and block an address |
 | Origin address, abroad and in Iran | Lookup behind a CDN | "Hidden only" mode for each server, firewall for the CDN's ranges, leak check | An address used openly before may be known. The CDN sees users' addresses, and a CDN outside Iran closes when the international internet is cut. The host still sees where the server connects |

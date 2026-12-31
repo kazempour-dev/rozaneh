@@ -86,7 +86,8 @@ The panel contains the same guides, so they open without GitHub too.
 - This is an early release. It was tested in a laboratory with simulated networks: **not from inside Iran, not with the real Cloudflare and not with real phones.**
 - When every way is closed, even DNS, nothing works. The DNS path is only for text.
 - Personal pages do not open through the IP address of the server in Iran, only directly or behind a domain.
-- The number of devices is not exact for people who come through a server in Iran.
+- Devices are told apart by their network address. Several devices behind one home router or mobile gateway count as one, and all devices of a user on the DNS path count as one.
+- AmneziaWG gives each user one key, so it works on one device at a time. The other services work on several.
 - On the iPhone there is no connection with one tap, and no app for the DNS path.
 - OpenVPN is not in the shutdown kit, because it is easy to block.
 - DNSTT runs on the first DNS domain only; VayDNS runs on all.

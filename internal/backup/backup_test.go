@@ -123,3 +123,18 @@ func FuzzParse(f *testing.F) {
 	f.Add(b.Bytes())
 	f.Fuzz(func(_ *testing.T, data []byte) { _, _ = parse(bytes.NewReader(data)) })
 }
+
+func TestHalfABackupIsNoBackup(t *testing.T) {
+	folder := t.TempDir()
+	path := filepath.Join(folder, "a"+extension)
+	// A folder with this name stops the last step.
+	if err := os.MkdirAll(filepath.Join(path, "x"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeWhole(path, []byte("data")); err == nil {
+		t.Fatal("writing did not fail")
+	}
+	if entries, err := os.ReadDir(folder); err != nil || len(entries) != 1 {
+		t.Errorf("left behind: %v %v", entries, err)
+	}
+}

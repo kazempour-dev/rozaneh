@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.1.2
+
+- Devices that come through a server in Iran are counted, and their limit holds. Before, they counted as none. The panel shows how many people and devices come through Iran. No address leaves the server in Iran
+- Behind a CDN, the devices of the users are counted. Before, the servers of the CDN were
+- When data or time runs out, or a user is paused, deleted, renewed or held back, open connections end. Before, a connection that was already open could go on, over Hysteria 2 without an end
+- The traffic of OpenVPN counts against the data limit. Before, it counted as nothing
+- OpenVPN works on several devices of one user at the same time
+- A phone that changes from Wi-Fi to mobile data no longer counts twice against the limit
+- An update checks the free space first, and the old database stays until the new copy is complete. The installation command now updates in the same safe way
+- An update that fails no longer leaves files behind on a full disk
+- Half a backup, for example on a full disk, no longer looks like a good one
+- Traffic that cannot be stored for a while is no longer lost, and the overview tells about it
+- Xray 26.12.31
+
+**From 0.1.0:** run the installation command again instead of `rozaneh update`. The updater of 0.1.0 can damage its data on a full disk. Update the server abroad first, then the server in Iran.
+
 ## 0.1.1
 
 - A server in Iran can have a domain behind a CDN too, so that links do not show its address. With "Hidden only", every other way through that server closes

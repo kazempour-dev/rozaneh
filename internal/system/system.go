@@ -104,8 +104,15 @@ func Prepare(ctx context.Context, folder string, role Role) (string, error) {
 		return "", err
 	}
 	version := m.Version
-	if old := release.Current(); old != "" && release.Newer(old, version) {
+	old := release.Current()
+	switch {
+	case old != "" && release.Newer(old, version):
 		version = old
+	case old != "" && old != version && complete(role):
+		// A running server gets a copy of its database first, and its old version back if the new one fails.
+		if err := release.UpdatePlaced(ctx, version, Host{Role: role}); err != nil {
+			return "", err
+		}
 	}
 	if err := release.Activate(version); err != nil {
 		return "", err
@@ -114,6 +121,15 @@ func Prepare(ctx context.Context, folder string, role Role) (string, error) {
 		return "", err
 	}
 	return version, errors.Join(createUsers(ctx), createFolders())
+}
+
+// complete reports whether an earlier installation has finished here.
+func complete(role Role) bool {
+	if Current() != role {
+		return false
+	}
+	_, err := os.Stat(ConfigFile)
+	return role == Edge || err == nil
 }
 
 func createUsers(ctx context.Context) error {

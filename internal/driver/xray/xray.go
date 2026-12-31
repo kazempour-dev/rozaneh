@@ -222,6 +222,21 @@ func (p Params) config() config {
 	}
 }
 
+// behindCDN takes the address of the client from the CDN, so that devices are
+// counted and not the servers of the CDN. Only the CDN reaches these ports.
+var behindCDN = &socketSettings{TrustedXForwardedFor: []string{"X-Forwarded-For"}}
+
+// TCPPorts lists the ports on which users connect over TCP.
+func (p Params) TCPPorts() []uint16 {
+	var list []uint16
+	for _, in := range p.inbounds() {
+		if in.Protocol != "hysteria" {
+			list = append(list, in.Port)
+		}
+	}
+	return list
+}
+
 func (p Params) inbounds() []inbound {
 	var list []inbound
 	add := func(tag, protocol string, port uint16, s settings, stream streamSettings) {
@@ -238,7 +253,7 @@ func (p Params) inbounds() []inbound {
 	}
 	if h := p.XHTTPHidden; h != nil {
 		add(TagXHTTPHidden, "vless", h.Port, settings{Decryption: h.Decryption},
-			streamSettings{Method: "xhttp", Security: "tls", TLS: tlsFor(h.Certificates, "h2", "http/1.1"), XHTTP: &pathSettings{h.Path}})
+			streamSettings{Method: "xhttp", Security: "tls", TLS: tlsFor(h.Certificates, "h2", "http/1.1"), XHTTP: &pathSettings{h.Path}, Socket: behindCDN})
 	}
 	if t := p.Trojan; t != nil {
 		add(TagTrojan, "trojan", t.Port, settings{Fallbacks: []fallback{{Dest: driver.Local(p.FallbackPort).String()}}},
@@ -246,7 +261,7 @@ func (p Params) inbounds() []inbound {
 	}
 	if h := p.TrojanHidden; h != nil {
 		add(TagTrojanWS, "trojan", h.Port, settings{},
-			streamSettings{Method: "websocket", Security: "tls", TLS: tlsFor(h.Certificates, "http/1.1"), WebSocket: &pathSettings{h.Path}})
+			streamSettings{Method: "websocket", Security: "tls", TLS: tlsFor(h.Certificates, "http/1.1"), WebSocket: &pathSettings{h.Path}, Socket: behindCDN})
 	}
 	if h := p.Hysteria2; h != nil {
 		add(TagHysteria2, "hysteria", h.Port, settings{Version: 2},

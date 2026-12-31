@@ -958,6 +958,7 @@ export interface components {
         };
         Edge: {
             address: string;
+            counts: boolean;
             domain?: string;
             hiddenOnly: boolean;
             id: string;
@@ -1228,6 +1229,8 @@ export interface components {
             period: string;
             /** Format: int64 */
             quota: number;
+            /** Format: int64 */
+            relayed: number;
             services: string[] | null;
             /** @enum {string} */
             state: "active" | "paused" | "expired" | "exhausted";

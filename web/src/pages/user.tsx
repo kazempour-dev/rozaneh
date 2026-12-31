@@ -6,7 +6,7 @@ import { type Key, useSpeech } from "../i18n";
 import { go, to } from "../route";
 import { Ask, Card, CopyBox, Flow, Page, QR, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
-import { Usage, UserState } from "./users";
+import { Devices, Usage, UserState } from "./users";
 import { BundlesLink, useBundleName, useBundles, UserForm } from "./user-form";
 
 export function NewUserPage() {
@@ -75,7 +75,9 @@ export function UserPage({ id, fresh }: { id: string; fresh: boolean }) {
             <Usage user={user} />
             <dl className="lines small">
               <Fact name="user.until">{user.expiresAt ? date(user.expiresAt) : t("noEnd")}</Fact>
-              <Fact name="devices">{t("devices.now", { n: user.connected, all: user.devices })}</Fact>
+              <Fact name="devices">
+                <Devices user={user} />
+              </Fact>
               <Fact name="user.since">{date(user.createdAt)}</Fact>
             </dl>
             {user.crowded && <p className="bad">{t("user.crowded")}</p>}

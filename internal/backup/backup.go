@@ -229,7 +229,7 @@ func Save(ctx context.Context, dir string, keep int, s *store.Store, key []byte,
 		return File{}, err
 	}
 	name := time.Now().UTC().Format("2006-01-02-150405") + extension
-	if err := os.WriteFile(filepath.Join(dir, name), b.Bytes(), 0o600); err != nil {
+	if err := writeWhole(filepath.Join(dir, name), b.Bytes()); err != nil {
 		return File{}, err
 	}
 	files, err := Files(dir)
@@ -242,6 +242,24 @@ func Save(ctx context.Context, dir string, keep int, s *store.Store, key []byte,
 		}
 	}
 	return files[0], nil
+}
+
+// writeWhole gives a file its name only when it is complete on the disk, so that
+// half a backup never looks like a good one.
+func writeWhole(path string, data []byte) error {
+	temp, err := os.CreateTemp(filepath.Dir(path), ".new-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(temp.Name())
+	if _, err := temp.Write(data); err != nil {
+		temp.Close()
+		return err
+	}
+	if err := errors.Join(temp.Sync(), temp.Close()); err != nil {
+		return err
+	}
+	return os.Rename(temp.Name(), path)
 }
 
 // Path returns the path of a listed backup. Other names are refused.

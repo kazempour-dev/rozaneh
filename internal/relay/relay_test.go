@@ -162,7 +162,7 @@ func TestIngressDeniesStrangers(t *testing.T) {
 	entry, _ := ingress(t, &IngressConfig{Tokens: []Token{NewToken()}, Targets: map[uint16]Target{}})
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	if _, err := Dial(ctx, entry, NewToken(), ServiceProbe); !errors.Is(err, ErrDenied) {
+	if _, err := Dial(ctx, entry, NewToken(), ServiceProbe, Device{}); !errors.Is(err, ErrDenied) {
 		t.Errorf("got %v", err)
 	}
 }
@@ -226,5 +226,116 @@ func TestDoubtKeepsConnections(t *testing.T) {
 		if !errors.Is(err, io.EOF) {
 			t.Fatalf("the dead path keeps its connection: %v", err)
 		}
+	}
+}
+
+// callers accepts connections or packets and tells where they come from.
+func callers(t *testing.T, network string) (netip.AddrPort, <-chan netip.Addr) {
+	t.Helper()
+	from := make(chan netip.Addr, 16)
+	if network == "udp" {
+		c, err := net.ListenPacket("udp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { c.Close() })
+		go func() {
+			b := make([]byte, 100)
+			for {
+				_, a, err := c.ReadFrom(b)
+				if err != nil {
+					return
+				}
+				from <- netip.MustParseAddrPort(a.String()).Addr()
+			}
+		}()
+		return netip.MustParseAddrPort(c.LocalAddr().String()), from
+	}
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { l.Close() })
+	go func() {
+		for {
+			c, err := l.Accept()
+			if err != nil {
+				return
+			}
+			from <- netip.MustParseAddrPort(c.RemoteAddr().String()).Addr()
+			c.Close()
+		}
+	}()
+	return netip.MustParseAddrPort(l.Addr().String()), from
+}
+
+func TestExitTellsDevicesApart(t *testing.T) {
+	for _, network := range []string{"tcp", "udp"} {
+		t.Run(network, func(t *testing.T) {
+			token := NewToken()
+			service, from := callers(t, network)
+			entry, _ := ingress(t, &IngressConfig{Tokens: []Token{token}, Targets: map[uint16]Target{16: {Network: network, Address: service}}})
+			port := freePort(t, network)
+			c := Config{
+				Token: token, Weights: score.DefaultWeights, Devices: true,
+				Paths: []Path{{Name: "a", Entry: entry}}, Ports: []Port{{16, network, port}},
+			}
+			r := New()
+			call := func(client string) netip.Addr {
+				t.Helper()
+				if err := r.Apply(t.Context(), c); err != nil {
+					t.Fatal(err)
+				}
+				dialer := net.Dialer{LocalAddr: &net.TCPAddr{IP: net.ParseIP(client)}}
+				if network == "udp" {
+					dialer.LocalAddr = &net.UDPAddr{IP: net.ParseIP(client)}
+				}
+				conn, err := dialer.Dial(network, fmt.Sprintf("127.0.0.1:%d", port))
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer conn.Close()
+				if _, err := conn.Write([]byte("hello")); err != nil {
+					t.Fatal(err)
+				}
+				select {
+				case a := <-from:
+					return a
+				case <-time.After(5 * time.Second):
+					t.Fatal("nothing arrived")
+					return netip.Addr{}
+				}
+			}
+			first, second, again := call("127.0.0.2"), call("127.0.0.3"), call("127.0.0.2")
+			if first == second || first != again {
+				t.Errorf("two devices came as %s and %s, and the first one again as %s", first, second, again)
+			}
+			if !Devices.Contains(first) || !Devices.Contains(second) {
+				t.Errorf("%s and %s are outside of %s", first, second, Devices)
+			}
+			c.Devices = false
+			if plain := call("127.0.0.2"); Devices.Contains(plain) {
+				t.Errorf("an exit that does not know devices got %s", plain)
+			}
+		})
+	}
+}
+
+func TestDeviceHidesTheAddress(t *testing.T) {
+	at := func(address string) net.Addr {
+		return net.TCPAddrFromAddrPort(netip.MustParseAddrPort(address))
+	}
+	key := newDisguise()
+	if key.device(at("203.0.113.7:1000")) != key.device(at("[::ffff:203.0.113.7]:2000")) {
+		t.Error("one address gives two devices")
+	}
+	if key.device(at("[2001:db8:1:2::3]:1")) != key.device(at("[2001:db8:1:2:aaaa::9]:1")) {
+		t.Error("a device with a changing IPv6 address counts twice")
+	}
+	if key.device(at("[2001:db8:1:2::3]:1")) == key.device(at("[2001:db8:1:3::3]:1")) {
+		t.Error("two IPv6 networks count as one device")
+	}
+	if key.device(at("203.0.113.7:1")) == newDisguise().device(at("203.0.113.7:1")) {
+		t.Error("another start of the edge gives the same number")
 	}
 }

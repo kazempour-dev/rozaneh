@@ -31,6 +31,8 @@ type Edge struct {
 	// Domain is the edge's own name behind a CDN.
 	Domain     string `json:"domain,omitempty"`
 	HiddenOnly bool   `json:"hiddenOnly"`
+	// Counts is false for an old version that cannot tell devices apart.
+	Counts bool `json:"counts"`
 }
 
 // Path is one window of the wall.
@@ -76,7 +78,7 @@ func showEdge(e core.Edge, now time.Time) Edge {
 	report := e.ParseReport()
 	shown := Edge{
 		ID: e.ID, Name: e.Name, Address: e.Address.String(), Online: e.Online(now), Reverse: e.Reverse, LastSeen: e.LastSeen,
-		Version: report.Version, Problem: report.Problem, Paths: []Path{}, HiddenOnly: e.HiddenOnly,
+		Version: report.Version, Problem: report.Problem, Paths: []Path{}, HiddenOnly: e.HiddenOnly, Counts: report.Counts,
 	}
 	if e.Hidden != nil {
 		shown.Domain = e.Hidden.Domain

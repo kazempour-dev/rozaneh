@@ -46,6 +46,8 @@ type Config struct {
 	Paths   []Path
 	Ports   []Port
 	Weights score.Weights
+	// Devices is true when the exit understands which device a connection belongs to.
+	Devices bool
 	// Shutdown mode slows down heavy connections, so that messages get through.
 	Shutdown       bool
 	BytesPerSecond int
@@ -78,6 +80,7 @@ type Relay struct {
 	chooser   score.Chooser
 	evidence  score.Evidence
 	listeners map[Port]io.Closer
+	disguise  disguise
 	// Evidence looks at the network when a path fails. It may be nil.
 	Evidence func(context.Context) score.Evidence
 }
@@ -94,7 +97,7 @@ type pathState struct {
 
 // New returns a relay without paths or ports.
 func New() *Relay {
-	return &Relay{paths: map[string]*pathState{}, listeners: map[Port]io.Closer{}}
+	return &Relay{paths: map[string]*pathState{}, listeners: map[Port]io.Closer{}, disguise: newDisguise()}
 }
 
 // Apply changes the paths and ports. Whatever stays the same keeps running.
@@ -173,13 +176,18 @@ func (r *Relay) Status() []Status {
 
 // Open connects to a service of the exit through the best path that answers.
 func (r *Relay) Open(ctx context.Context, service uint16) (net.Conn, error) {
-	conn, _, err := r.open(ctx, service)
+	conn, _, err := r.open(ctx, service, nil)
 	return conn, err
 }
 
-func (r *Relay) open(ctx context.Context, service uint16) (net.Conn, string, error) {
+// open connects on behalf of a client, or of the edge itself when client is nil.
+func (r *Relay) open(ctx context.Context, service uint16, client net.Addr) (net.Conn, string, error) {
 	r.mu.Lock()
 	token := r.config.Token
+	var device Device
+	if client != nil && r.config.Devices {
+		device = r.disguise.device(client)
+	}
 	order := r.order()
 	r.mu.Unlock()
 	for _, p := range order {
@@ -188,7 +196,7 @@ func (r *Relay) open(ctx context.Context, service uint16) (net.Conn, string, err
 			limit = openTimeSlow
 		}
 		attempt, cancel := context.WithTimeout(ctx, limit)
-		conn, err := Dial(attempt, p.Entry, token, service)
+		conn, err := Dial(attempt, p.Entry, token, service, device)
 		cancel()
 		if err == nil {
 			return conn, p.Name, nil
@@ -370,7 +378,7 @@ func (r *Relay) serveTCP(ctx context.Context, listener net.Listener, service uin
 		}
 		go func() {
 			defer conn.Close()
-			upstream, path, err := r.open(ctx, service)
+			upstream, path, err := r.open(ctx, service, conn.RemoteAddr())
 			if err != nil {
 				return
 			}
@@ -451,7 +459,7 @@ func (r *Relay) serveUDP(ctx context.Context, conn net.PacketConn, service uint1
 }
 
 func (r *Relay) session(ctx context.Context, conn net.PacketConn, client net.Addr, service uint16, queue <-chan []byte) {
-	stream, path, err := r.open(ctx, service)
+	stream, path, err := r.open(ctx, service, client)
 	if err != nil {
 		return
 	}

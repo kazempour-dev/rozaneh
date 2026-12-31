@@ -66,7 +66,11 @@ rozaneh update
 Version 0.1.2 runs now.
 ```
 
-The signature is checked first. The services stop for a few seconds. If the new version does not run well, the old one comes back by itself. To go back by hand:
+The signature is checked first. The services stop for a few seconds. If the new version does not run well, the old one comes back by itself. Your data is copied before the change. If the disk has less than 600 MB of free space, nothing changes and the command says so.
+
+**From version 0.1.0,** do not use *Update* or `rozaneh update`, because on a full disk that version can damage its data. Run the [installation command](02-install.md) again instead. It does the same update with the new, repaired program, and keeps all settings.
+
+To go back by hand:
 
 ```bash
 rozaneh rollback

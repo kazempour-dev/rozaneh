@@ -444,6 +444,9 @@
           "address": {
             "type": "string"
           },
+          "counts": {
+            "type": "boolean"
+          },
           "domain": {
             "type": "string"
           },
@@ -491,7 +494,8 @@
           "lastSeen",
           "version",
           "paths",
-          "hiddenOnly"
+          "hiddenOnly",
+          "counts"
         ],
         "type": "object"
       },
@@ -1486,6 +1490,10 @@
             "format": "int64",
             "type": "integer"
           },
+          "relayed": {
+            "format": "int64",
+            "type": "integer"
+          },
           "services": {
             "items": {
               "type": "string"
@@ -1524,6 +1532,7 @@
           "total",
           "devices",
           "connected",
+          "relayed",
           "crowded",
           "createdAt",
           "state"

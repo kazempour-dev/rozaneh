@@ -9,6 +9,7 @@
   "installed": "Rozaneh is ready. Open this address in your browser. This password is shown only once, so save it now.",
   "manage": "To see the address and username, make a new password, make a backup or remove Rozaneh, run this at any time: rozaneh",
   "alreadyInstalled": "Rozaneh was already installed. Its version is {version} now, and your settings have not changed.",
+  "space": "The disk of this server has not enough free space. Your version and your data are untouched. Free some space and try again.",
   "selfSigned": "Your browser will warn you, because no public authority has signed this certificate yet. Compare the fingerprint in the warning with the one above. If they are the same, continue.",
   "trying": "Asking for a trusted certificate for the address of this server...",
   "restored": "The backup is restored. Sign in with the username and password that you used before.",

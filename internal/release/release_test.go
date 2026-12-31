@@ -178,3 +178,13 @@ func TestHalfACopyNeverReplacesTheDatabase(t *testing.T) {
 		t.Errorf("recovered %v, restarted %v", h.recovered, h.restarted)
 	}
 }
+
+func TestCheckSpace(t *testing.T) {
+	folder := t.TempDir()
+	if err := CheckSpace(folder, 1); err != nil {
+		t.Error(err)
+	}
+	if err := CheckSpace(folder, 1<<60); !errors.Is(err, ErrSpace) {
+		t.Errorf("got %v", err)
+	}
+}

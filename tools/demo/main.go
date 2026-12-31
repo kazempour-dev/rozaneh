@@ -206,7 +206,7 @@ func addEdge(ctx context.Context, c *core.Core, s *store.Store) error {
 			}
 		}
 	}
-	report := core.EdgeReport{Version: release.Version, Paths: paths(0), Guards: true}
+	report := core.EdgeReport{Version: release.Version, Paths: paths(0), Guards: true, Counts: true}
 	if err := c.SaveEdgeReport(ctx, e.ID, report); err != nil {
 		return err
 	}
@@ -287,7 +287,7 @@ func (s *stage) Usage(context.Context) (agent.Traffic, error) {
 	defer s.Unlock()
 	users := map[string]agent.Usage{}
 	for alias, n := range s.devices {
-		users[alias] = agent.Usage{Down: int64(n) << 10, Devices: n}
+		users[alias] = agent.Usage{Down: int64(n) << 10, Devices: n, Fresh: n, Relayed: n / 2}
 	}
 	return agent.Traffic{Users: users, Services: map[model.ServiceID]int64{model.Reality: 1}}, nil
 }

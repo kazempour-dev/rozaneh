@@ -1,3 +1,21 @@
+# Security review before 0.1.2
+
+A third review by the project itself, on 2026-12-31. Nobody from outside has looked at the code yet. It followed users through every service: how they are counted, how their limits hold, and what a full disk does.
+
+| Severity | Problem | Repair |
+|---|---|---|
+| High | A user without access stayed connected over a connection that was already open: Hysteria 2 without an end, OpenConnect for up to two days, OpenVPN for up to an hour, others until the app closed it | The agent ends these connections. `TestServices` pauses a user in the middle of a download over every service |
+| High | Users who came through a server in Iran counted as no device, so their limit had no effect | The edge sends a keyed number for each device. `TestOnlineEdge` counts two devices and holds the user back |
+| High | The traffic and the devices of OpenVPN were never counted, because the agent left before OpenVPN had answered. A data limit had no effect there | The agent waits for each answer. `TestServices` compares the traffic of every service |
+| High | The updater of 0.1.0 can replace the database with half a copy. It was repaired in 0.1.1, but the old updater still does the work when 0.1.0 is updated | The installation command does the update with the new program |
+| Medium | Behind a CDN, the servers of the CDN counted as devices, so one user could be held back without a reason | Xray takes the address from the CDN, which alone can reach these ports |
+| Medium | Going back after an update deleted the database before the copy was complete | The new files replace the old ones only when they are complete on the disk |
+| Low | A daily backup on a full disk left half a file that looked like the newest backup | A file gets its name only when it is complete |
+| Low | Traffic that could not be stored was lost | It waits for the next time, and the overview shows the problem |
+| Low | Each device count started one program for every connected user | One question covers all users |
+
+Accepted: a user behind a CDN can send a false address with an own app and so hide a second device.
+
 # Security review before 0.1.1
 
 A second review by the project itself, on 2026-12-31. Nobody from outside has looked at the code yet. It covered the code that 0.1.1 adds and, again, all packages of 0.1.0.

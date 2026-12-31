@@ -218,3 +218,17 @@ func slipnetClient(client machine, link string) {
 func (m machine) disconnect() {
 	m.sh("systemctl stop vpn 2>/dev/null || true; ip route del 0.0.0.0/1 2>/dev/null || true; ip route del 128.0.0.0/1 2>/dev/null || true; for i in vpn0 tun0; do ip link del $i 2>/dev/null || true; done")
 }
+
+// stream loads a file that takes minutes, over one connection. It is fast enough
+// to empty all buffers soon after the connection has ended.
+func (m machine) stream(how string) {
+	m.daemon("stream", "curl -fsS --no-keepalive --limit-rate 2M -o /root/stream "+how+"https://secret-site.bench/bytes/1000000000")
+	m.sh("sleep 3; systemctl is-active --quiet stream")
+}
+
+func (m machine) streams() bool {
+	before, _ := m.try("stat -c %s /root/stream")
+	time.Sleep(3 * time.Second)
+	after, _ := m.try("systemctl is-active --quiet stream && stat -c %s /root/stream")
+	return after != "" && after != before
+}

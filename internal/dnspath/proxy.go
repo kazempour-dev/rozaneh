@@ -68,12 +68,23 @@ const (
 type Usage struct {
 	Up   int64 `json:"up"`
 	Down int64 `json:"down"`
+	// Connected is true while the user has an open connection.
+	Connected bool `json:"connected"`
 }
 
 type account struct {
-	up, down    atomic.Int64
-	connections atomic.Int64
-	limiter     *rate.Limiter
+	up, down atomic.Int64
+	limiter  *rate.Limiter
+	// hash is the password under which the connections were opened.
+	hash  string
+	conns map[net.Conn]struct{}
+}
+
+// cut ends all connections.
+func (a *account) cut() {
+	for conn := range a.conns {
+		conn.Close()
+	}
 }
 
 type proxy struct {
@@ -141,11 +152,17 @@ func (p *proxy) load() error {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	allowed := make(map[string]bool, len(c.Users))
 	for _, u := range c.Users {
+		allowed[u.Name] = true
 		a := p.accounts[u.Name]
 		if a == nil {
-			a = &account{limiter: rate.NewLimiter(limit, burst)}
+			a = &account{limiter: rate.NewLimiter(limit, burst), conns: map[net.Conn]struct{}{}}
 			p.accounts[u.Name] = a
+		}
+		if a.hash != u.Hash {
+			a.cut()
+			a.hash = u.Hash
 		}
 		if u.Edge {
 			a.limiter.SetLimit(rate.Inf)
@@ -153,9 +170,32 @@ func (p *proxy) load() error {
 			a.limiter.SetLimit(limit)
 		}
 	}
+	for name, a := range p.accounts {
+		if !allowed[name] {
+			a.cut()
+			a.hash = ""
+		}
+	}
 	// Only now, because everybody who may sign in needs an account.
 	p.config.Store(&c)
 	return nil
+}
+
+// enter registers a connection of a user who has signed in. It refuses users
+// who have lost their access in the meantime or have too many connections.
+func (p *proxy) enter(user ProxyUser, conn net.Conn) (a *account, leave func()) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	a = p.accounts[user.Name]
+	if a.hash != user.Hash || len(a.conns) >= perUser {
+		return nil, nil
+	}
+	a.conns[conn] = struct{}{}
+	return a, func() {
+		p.mu.Lock()
+		defer p.mu.Unlock()
+		delete(a.conns, conn)
+	}
 }
 
 func (p *proxy) watch(ctx context.Context) {
@@ -177,7 +217,7 @@ func (p *proxy) serveUsage(w http.ResponseWriter, _ *http.Request) {
 	usage := map[string]Usage{}
 	p.mu.Lock()
 	for name, a := range p.accounts {
-		if u := (Usage{Up: a.up.Swap(0), Down: a.down.Swap(0)}); u != (Usage{}) {
+		if u := (Usage{Up: a.up.Swap(0), Down: a.down.Swap(0), Connected: len(a.conns) > 0}); u != (Usage{}) {
 			usage[name] = u
 		}
 	}
@@ -200,14 +240,11 @@ func (p *proxy) handle(ctx context.Context, conn net.Conn) {
 	if err != nil {
 		return
 	}
-	p.mu.Lock()
-	a := p.accounts[user.Name]
-	p.mu.Unlock()
-	if a.connections.Add(1) > perUser {
-		a.connections.Add(-1)
+	a, leave := p.enter(user, conn)
+	if a == nil {
 		return
 	}
-	defer a.connections.Add(-1)
+	defer leave()
 
 	host, port, reply := readRequest(conn)
 	var target net.Conn

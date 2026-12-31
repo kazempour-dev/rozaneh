@@ -28,6 +28,8 @@ type User struct {
 	Devices  int               `json:"devices"`
 	// Connected is how many devices are connected now.
 	Connected int `json:"connected"`
+	// Relayed is how many of them come through a server in Iran.
+	Relayed int `json:"relayed"`
 	// Crowded is true while the user is held back for having too many devices.
 	Crowded   bool        `json:"crowded"`
 	ExpiresAt *time.Time  `json:"expiresAt,omitempty"`
@@ -66,7 +68,7 @@ func (a *API) show(u model.User) User {
 	connected, blocked := a.Core.Devices()
 	shown := User{
 		ID: u.ID, Nickname: u.Nickname, Bundle: u.BundleID, Services: u.Services, Quota: u.QuotaBytes, Period: u.Period, Used: u.UsedBytes,
-		Total: u.TotalBytes, Devices: u.Devices, Connected: connected[u.Alias], Crowded: blocked[u.Alias], CreatedAt: u.CreatedAt, State: u.StateAt(time.Now()),
+		Total: u.TotalBytes, Devices: u.Devices, Connected: connected[u.Alias].Devices, Relayed: connected[u.Alias].Relayed, Crowded: blocked[u.Alias], CreatedAt: u.CreatedAt, State: u.StateAt(time.Now()),
 	}
 	if shown.Services == nil {
 		shown.Services = []model.ServiceID{}

@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -31,6 +32,10 @@ type Usage struct {
 	Up      int64 `json:"up"`
 	Down    int64 `json:"down"`
 	Devices int   `json:"devices"`
+	// Fresh devices have done something lately. Only they count against the limit.
+	Fresh int `json:"fresh"`
+	// Relayed devices come through a server in Iran.
+	Relayed int `json:"relayed"`
 }
 
 // Traffic is what has moved since the last question.
@@ -43,9 +48,13 @@ type Traffic struct {
 type counters struct {
 	mu   sync.Mutex
 	last map[string][2]int64
-	sum  map[string]*Usage
-	salt [32]byte
-	seen map[string]map[[32]byte]struct{}
+	// told lists the counters that have answered this time.
+	told map[string]bool
+	// heard is when the user of a session has sent something.
+	heard map[string]time.Time
+	sum   map[string]*Usage
+	salt  [32]byte
+	seen  map[string]map[[sha256.Size]byte]sighting
 	// services sums up the traffic by service, without users.
 	services map[model.ServiceID]int64
 }
@@ -54,7 +63,7 @@ const countersFile = runDir + "counters.json"
 
 func (c *counters) begin() {
 	if c.last == nil {
-		c.last = map[string][2]int64{}
+		c.last, c.heard = map[string][2]int64{}, map[string]time.Time{}
 		rand.Read(c.salt[:])
 		// The file lives as long as the cores do: until the next start of the system.
 		if data, err := os.ReadFile(countersFile); err == nil {
@@ -62,7 +71,8 @@ func (c *counters) begin() {
 		}
 	}
 	c.sum = map[string]*Usage{}
-	c.seen = map[string]map[[32]byte]struct{}{}
+	c.told = map[string]bool{}
+	c.seen = carry(c.seen)
 	c.services = map[model.ServiceID]int64{}
 }
 
@@ -79,22 +89,30 @@ func (c *counters) add(service model.ServiceID, alias string, up, down int64) {
 	u.Down += down
 }
 
-// total takes a growing counter of one session.
-func (c *counters) total(service model.ServiceID, key, alias string, up, down int64) {
-	old := c.last[key]
+// total takes a growing counter of one session and reports whether the user has
+// sent something lately. Apps send a sign of life while they are connected, but
+// the cores keep a session for minutes after its app is gone.
+func (c *counters) total(service model.ServiceID, key, alias string, up, down int64) (alive bool) {
+	old, known := c.last[key]
 	if up < old[0] || down < old[1] {
-		old = [2]int64{}
+		old, known = [2]int64{}, false
 	}
-	c.last[key] = [2]int64{up, down}
+	if !known || up > old[0] {
+		c.heard[key] = time.Now()
+	}
+	c.last[key], c.told[key] = [2]int64{up, down}, true
 	c.add(service, alias, up-old[0], down-old[1])
+	return time.Since(c.heard[key]) < freshTime
 }
 
-func (c *counters) device(alias, address string) {
-	hash := sha256.Sum256(append(c.salt[:], address...))
-	if c.seen[alias] == nil {
-		c.seen[alias] = map[[32]byte]struct{}{}
+// forget drops the counters of sessions that have ended.
+func (c *counters) forget(prefix string) {
+	for key := range c.last {
+		if strings.HasPrefix(key, prefix) && !c.told[key] {
+			delete(c.last, key)
+			delete(c.heard, key)
+		}
 	}
-	c.seen[alias][hash] = struct{}{}
 }
 
 // Usage asks every running core. A core that does not answer is skipped until
@@ -131,13 +149,14 @@ func (a *Agent) Usage(ctx context.Context) (Traffic, error) {
 
 	result := make(map[string]Usage, len(c.sum))
 	for alias, u := range c.sum {
-		u.Devices = max(u.Devices, len(c.seen[alias]))
 		result[alias] = *u
 	}
-	for alias, devices := range c.seen {
-		if _, ok := result[alias]; !ok {
-			result[alias] = Usage{Devices: len(devices)}
-		}
+	for alias, seen := range c.seen {
+		u := result[alias]
+		u.Devices = tally(seen, func(s sighting) bool { return !s.gone })
+		u.Fresh = tally(seen, func(s sighting) bool { return s.fresh })
+		u.Relayed = tally(seen, func(s sighting) bool { return s.relayed && !s.gone })
+		result[alias] = u
 	}
 	return Traffic{Users: result, Services: c.services}, errors.Join(errs...)
 }
@@ -152,65 +171,106 @@ func (c *counters) readAWG(ctx context.Context, peers []awg.Peer) error {
 		if !ok {
 			continue
 		}
-		c.total(model.AmneziaWG, "awg/"+p.Alias, p.Alias, counter.Up, counter.Down)
-		if time.Since(counter.Handshake) < 3*time.Minute {
-			c.device(p.Alias, "awg")
+		alive := c.total(model.AmneziaWG, "awg/"+p.Alias, p.Alias, counter.Up, counter.Down)
+		if alive && time.Since(counter.Handshake) < 3*time.Minute {
+			c.device(p.Alias, "awg", sighting{fresh: true, relayed: relayed(counter.Endpoint)})
 		}
 	}
+	c.forget("awg/")
 	return nil
 }
 
-func (c *counters) readOcserv(ctx context.Context) error {
+type ocservSession struct {
+	ID       int    `json:"ID"`
+	Username string `json:"Username"`
+	From     string `json:"Remote IP"`
+	RX       string `json:"RX"`
+	TX       string `json:"TX"`
+}
+
+func ocservSessions(ctx context.Context) ([]ocservSession, error) {
 	out, err := run(ctx, "", "occtl", "-s", ocserv.Control, "--json", "show", "users")
+	if err != nil || strings.TrimSpace(out) == "" {
+		return nil, err
+	}
+	var sessions []ocservSession
+	if err := json.Unmarshal([]byte(out), &sessions); err != nil {
+		return nil, fmt.Errorf("read the sessions of ocserv: %w", err)
+	}
+	return sessions, nil
+}
+
+func (c *counters) readOcserv(ctx context.Context) error {
+	sessions, err := ocservSessions(ctx)
 	if err != nil {
 		return err
-	}
-	var sessions []struct {
-		ID       int    `json:"ID"`
-		Username string `json:"Username"`
-		RX       string `json:"RX"`
-		TX       string `json:"TX"`
-	}
-	if strings.TrimSpace(out) == "" {
-		return nil
-	}
-	if err := json.Unmarshal([]byte(out), &sessions); err != nil {
-		return fmt.Errorf("read the sessions of ocserv: %w", err)
 	}
 	for _, s := range sessions {
 		up, _ := strconv.ParseInt(s.RX, 10, 64)
 		down, _ := strconv.ParseInt(s.TX, 10, 64)
-		session := "ocserv/" + strconv.Itoa(s.ID)
-		c.total(model.OpenConnect, session, s.Username, up, down)
-		c.device(s.Username, session)
+		key := "ocserv/" + strconv.Itoa(s.ID)
+		if c.total(model.OpenConnect, key, s.Username, up, down) {
+			c.device(s.Username, key, sighting{fresh: true, relayed: relayed(s.From)})
+		}
 	}
+	c.forget("ocserv/")
 	return nil
 }
 
-func (c *counters) readOpenVPN(ctx context.Context, unitName string) error {
+// manageOpenVPN sends commands to the management socket and returns the answers.
+func manageOpenVPN(ctx context.Context, unitName string, commands ...string) ([]string, error) {
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", openvpn.Control(unitName))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer conn.Close()
 	_ = conn.SetDeadline(time.Now().Add(5 * time.Second))
-	if _, err := conn.Write([]byte("status 3\nquit\n")); err != nil {
+	return converse(conn, commands)
+}
+
+// converse waits for the end of each answer, because OpenVPN drops what it has
+// not sent yet when the other side leaves.
+func converse(conn io.ReadWriter, commands []string) ([]string, error) {
+	var lines []string
+	scanner := bufio.NewScanner(conn)
+	for _, command := range commands {
+		if _, err := io.WriteString(conn, command+"\n"); err != nil {
+			return nil, err
+		}
+		for {
+			if !scanner.Scan() {
+				return nil, errors.Join(io.ErrUnexpectedEOF, scanner.Err())
+			}
+			line := scanner.Text()
+			if line == "END" || strings.HasPrefix(line, "SUCCESS:") || strings.HasPrefix(line, "ERROR:") {
+				break
+			}
+			lines = append(lines, line)
+		}
+	}
+	return lines, nil
+}
+
+func (c *counters) readOpenVPN(ctx context.Context, unitName string) error {
+	lines, err := manageOpenVPN(ctx, unitName, "status 3")
+	if err != nil {
 		return err
 	}
-	scanner := bufio.NewScanner(conn)
-	for scanner.Scan() {
+	for _, line := range lines {
 		// CLIENT_LIST, name, address, IPv4, IPv6, received, sent, since, since, user, client ID, ...
-		f := strings.Split(scanner.Text(), "\t")
+		f := strings.Split(line, "\t")
 		if len(f) < 11 || f[0] != "CLIENT_LIST" {
 			continue
 		}
 		up, _ := strconv.ParseInt(f[5], 10, 64)
 		down, _ := strconv.ParseInt(f[6], 10, 64)
-		session := unitName + "/" + f[10]
-		c.total(model.OpenVPN, session, f[9], up, down)
-		c.device(f[9], session)
+		key := unitName + "/" + f[10]
+		if c.total(model.OpenVPN, key, f[9], up, down) {
+			c.device(f[9], key, sighting{fresh: true, relayed: relayed(f[2])})
+		}
 	}
-	return scanner.Err()
+	c.forget(unitName + "/")
+	return nil
 }
 
 func (c *counters) readProxy(ctx context.Context) error {
@@ -235,6 +295,10 @@ func (c *counters) readProxy(ctx context.Context) error {
 	}
 	for name, u := range usage {
 		c.add(model.DNS, name, u.Up, u.Down)
+		// Resolvers hide who asks, so all devices on this path count as one.
+		if u.Connected {
+			c.device(name, "dns", sighting{fresh: true})
+		}
 	}
 	return nil
 }

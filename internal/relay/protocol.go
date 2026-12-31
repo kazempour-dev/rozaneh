@@ -3,7 +3,7 @@
 // leads it to the right service. Neither side can read what it carries.
 //
 // A connection starts with a header: version, token of the edge, number of the
-// service. The ingress answers with one byte. A path counts as working only
+// service and, since version 2, the device. The ingress answers with one byte. A path counts as working only
 // after this byte has arrived.
 package relay
 
@@ -30,10 +30,12 @@ const (
 )
 
 const (
-	version   = 1
-	tokenSize = 16
-	ackOK     = 1
-	ackDenied = 2
+	// versionPlain has no device. Exits before 0.1.2 know only this one.
+	versionPlain  = 1
+	versionDevice = 2
+	tokenSize     = 16
+	ackOK         = 1
+	ackDenied     = 2
 	// maxFrame is the largest UDP packet inside a stream.
 	maxFrame = 65535
 	// Probes vary in size, so that they are no fingerprint.
@@ -67,13 +69,13 @@ func (t *Token) UnmarshalText(text []byte) error {
 }
 
 // Dial opens a connection to a service of the exit through a tunnel entry.
-func Dial(ctx context.Context, entry netip.AddrPort, token Token, service uint16) (net.Conn, error) {
+func Dial(ctx context.Context, entry netip.AddrPort, token Token, service uint16, device Device) (net.Conn, error) {
 	conn, err := (&net.Dialer{}).DialContext(ctx, "tcp", entry.String())
 	if err != nil {
 		return nil, err
 	}
 	stop := context.AfterFunc(ctx, func() { _ = conn.SetDeadline(time.Unix(1, 0)) })
-	err = greet(conn, token, service)
+	err = greet(conn, token, service, device)
 	if !stop() && err == nil {
 		err = ctx.Err()
 	}
@@ -84,10 +86,14 @@ func Dial(ctx context.Context, entry netip.AddrPort, token Token, service uint16
 	return conn, nil
 }
 
-func greet(conn net.Conn, token Token, service uint16) error {
-	header := append([]byte{version}, token[:]...)
-	header = binary.BigEndian.AppendUint16(header, service)
-	if _, err := conn.Write(header); err != nil {
+func greet(conn net.Conn, token Token, service uint16, device Device) error {
+	message := append([]byte{versionPlain}, token[:]...)
+	message = binary.BigEndian.AppendUint16(message, service)
+	if device != (Device{}) {
+		message[0] = versionDevice
+		message = append(message, device[:]...)
+	}
+	if _, err := conn.Write(message); err != nil {
 		return err
 	}
 	var ack [1]byte
@@ -100,20 +106,31 @@ func greet(conn net.Conn, token Token, service uint16) error {
 	return nil
 }
 
-func readHeader(r io.Reader) (Token, uint16, error) {
-	var header [1 + tokenSize + 2]byte
-	if _, err := io.ReadFull(r, header[:]); err != nil {
-		return Token{}, 0, err
+type header struct {
+	token   Token
+	service uint16
+	device  Device
+}
+
+func readHeader(r io.Reader) (header, error) {
+	var raw [1 + tokenSize + 2]byte
+	if _, err := io.ReadFull(r, raw[:]); err != nil {
+		return header{}, err
 	}
-	if header[0] != version {
-		return Token{}, 0, fmt.Errorf("unknown version %d", header[0])
+	h := header{token: Token(raw[1 : 1+tokenSize]), service: binary.BigEndian.Uint16(raw[1+tokenSize:])}
+	switch raw[0] {
+	case versionPlain:
+		return h, nil
+	case versionDevice:
+		_, err := io.ReadFull(r, h.device[:])
+		return h, err
 	}
-	return Token(header[1 : 1+tokenSize]), binary.BigEndian.Uint16(header[1+tokenSize:]), nil
+	return header{}, fmt.Errorf("unknown version %d", raw[0])
 }
 
 // Probe sends random data to the exit and back, and measures one round trip.
 func Probe(ctx context.Context, entry netip.AddrPort, token Token) (score.Sample, error) {
-	conn, err := Dial(ctx, entry, token, ServiceProbe)
+	conn, err := Dial(ctx, entry, token, ServiceProbe, Device{})
 	if err != nil {
 		return score.Sample{}, err
 	}

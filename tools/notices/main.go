@@ -28,7 +28,7 @@ var licences embed.FS
 type item struct{ name, version, source, licence, text string }
 
 var cores = []item{
-	{"Xray-core", "26.12.22", "https://github.com/XTLS/Xray-core", "MPL-2.0", "xray"},
+	{"Xray-core", "26.12.31", "https://github.com/XTLS/Xray-core", "MPL-2.0", "xray"},
 	{"GOST", "3.3.3", "https://github.com/go-gost/gost", "MIT", "gost"},
 	{"Hysteria", "2.14.1", "https://github.com/HyNetworks/hysteria", "MIT", "hysteria"},
 	{"rathole", "0.5.0", "https://github.com/rathole-org/rathole", "Apache-2.0", "rathole"},

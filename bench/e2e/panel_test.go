@@ -225,3 +225,52 @@ func (p *panel) settings() core.Settings {
 	p.do("GET", "/settings", nil, &s)
 	return s.Settings
 }
+
+// shows waits until the panel counts the devices of a user.
+func (p *panel) shows(t *testing.T, id, what string, connected, relayed int) {
+	t.Helper()
+	took := eventually(t, 60*time.Second, what, func() error {
+		var u api.User
+		if err := p.try("GET", "/users/"+id, nil, &u); err != nil {
+			return err
+		}
+		if u.Connected != connected || u.Relayed != relayed {
+			return fmt.Errorf("the panel shows %d devices, %d of them through Iran", u.Connected, u.Relayed)
+		}
+		return nil
+	})
+	t.Logf("%s: %d devices, %d through Iran (after %s)", what, connected, relayed, took.Round(time.Second))
+}
+
+func (p *panel) act(action string, users ...api.User) {
+	p.t.Helper()
+	ids := make([]string, len(users))
+	for i, u := range users {
+		ids[i] = u.ID
+	}
+	p.do("POST", "/users/actions", map[string]any{"action": action, "ids": ids}, nil)
+}
+
+// waitForNobody lets the cores forget the clients of an earlier step. A session
+// without a sign of life counts for a minute, and the panel asks every 20 seconds.
+func (p *panel) waitForNobody(t *testing.T, id string) {
+	t.Helper()
+	eventually(t, 2*time.Minute, "nobody is connected", func() error {
+		var u api.User
+		if err := p.try("GET", "/users/"+id, nil, &u); err != nil {
+			return err
+		}
+		if u.Connected != 0 {
+			return fmt.Errorf("%d devices", u.Connected)
+		}
+		return nil
+	})
+}
+
+// total is the traffic of a user since the beginning.
+func (p *panel) total(id string) int64 {
+	p.t.Helper()
+	var u api.User
+	p.do("GET", "/users/"+id, nil, &u)
+	return u.Total
+}

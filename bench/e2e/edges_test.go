@@ -154,13 +154,14 @@ func TestOnlineEdge(t *testing.T) {
 	other.stop()
 
 	t.Run("services", func(t *testing.T) { throughEdge(t, p, client, u) })
+	t.Run("devices", func(t *testing.T) { devicesThroughEdge(t, p, client, u) })
 	t.Run("conditions", func(t *testing.T) { conditions(t, p, iran, client, u) })
 	t.Run("nothing about users on the edge", func(t *testing.T) { edgeKnowsNobody(t, p, iran, u) })
 }
 
 // toEdge forbids the direct way, so that only the server in Iran can help.
 const (
-	clientOnlyEdge = "ip saddr " + clientAddr + " ip daddr " + exitAddr + " drop"
+	clientOnlyEdge = "ip saddr { " + clientAddr + ", " + client2Addr + " } ip daddr " + exitAddr + " drop"
 	betweenServers = "ip saddr { " + exitAddr + ", " + edgeAddr + " } ip daddr { " + exitAddr + ", " + edgeAddr + " } "
 )
 
@@ -191,6 +192,73 @@ func throughEdge(t *testing.T, p *panel, client machine, u api.User) {
 			}
 		}
 	}
+}
+
+// devicesThroughEdge counts two phones behind the server in Iran, and holds the
+// user back when only one is allowed.
+func devicesThroughEdge(t *testing.T, p *panel, phone machine, u api.User) {
+	phone.t = t
+	rule(t, clientOnlyEdge)
+	defer clearRules(t)
+	second := boot(t, "client2", "tools", "iran", client2Addr)
+	defer second.stop()
+	defer phone.disconnect()
+	page := p.links(u.ID).Page
+	p.waitForNobody(t, u.ID)
+	ways := []struct {
+		name, how string
+		connect   func(client machine)
+	}{
+		{"VLESS REALITY", socks, func(client machine) { xrayClient(t, client, p.profile(u.ID, model.Reality, "Iran").Text) }},
+		{"Hysteria 2", socks, func(client machine) { singBoxClient(t, client, page, p.profile(u.ID, model.Hysteria2, "Iran").Name) }},
+		{"OpenVPN", "", func(client machine) {
+			for _, x := range p.links(u.ID).Profiles {
+				if x.Service == model.OpenVPN && strings.Contains(x.Name, "Iran") && strings.Contains(x.Name, "UDP") {
+					openVPNClient(client, x.Text)
+				}
+			}
+		}},
+	}
+	for _, w := range ways {
+		for i, client := range []machine{phone, second} {
+			w.connect(client)
+			must(t, client, w.name, w.how, exitAddr)
+			client.stream(w.how)
+			p.shows(t, u.ID, w.name, i+1, i+1)
+		}
+		for _, client := range []machine{phone, second} {
+			client.sh("systemctl stop stream")
+			client.disconnect()
+		}
+		p.waitForNobody(t, u.ID)
+	}
+
+	limited := p.addUser("only one", model.Reality)
+	p.do("PUT", "/users/"+limited.ID, map[string]any{"nickname": "only one", "bundle": "everyday", "services": []model.ServiceID{model.Reality}, "quota": 0, "period": "once", "devices": 1}, nil)
+	for _, client := range []machine{phone, second} {
+		xrayClient(t, client, p.profile(limited.ID, model.Reality, "Iran").Text)
+		must(t, client, "one of two", socks, exitAddr)
+		client.stream(socks)
+		client.daemon("busy", "bash -c \"while sleep 5; do curl -s --max-time 4 -o /dev/null "+socks+"https://secret-site.bench/ip; done\"")
+	}
+	took := eventually(t, 4*time.Minute, "the limit holds through Iran", func() error {
+		var now api.User
+		if err := p.try("GET", "/users/"+limited.ID, nil, &now); err != nil {
+			return err
+		}
+		if !now.Crowded {
+			return fmt.Errorf("%d devices of %d", now.Connected, now.Devices)
+		}
+		return nil
+	})
+	t.Logf("held back after %s", took.Round(time.Second))
+	if visit(phone, socks, exitAddr) == nil {
+		t.Error("a user with too many devices still connects")
+	}
+	for _, client := range []machine{phone, second} {
+		client.sh("systemctl stop busy stream")
+	}
+	p.act("delete", limited)
 }
 
 // certificateNames are what a filter can read in the first packet of the TLS tunnels.

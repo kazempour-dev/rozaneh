@@ -3,14 +3,15 @@ package agent
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"reflect"
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
@@ -125,42 +126,42 @@ func (c *counters) readXray(ctx context.Context, port uint16) error {
 	return nil
 }
 
+// onlineUser is a user of Xray with the addresses of the open connections.
+type onlineUser struct {
+	Alias string `json:"email"`
+	IPs   []struct {
+		IP       string `json:"ip"`
+		LastSeen number `json:"lastSeen"`
+	} `json:"ips"`
+}
+
+func onlineInXray(ctx context.Context, port uint16) ([]onlineUser, error) {
+	out, err := xrayAPI(ctx, port, "statsonlineiplist", "-all")
+	if err != nil {
+		return nil, err
+	}
+	var online struct {
+		Users []onlineUser `json:"users"`
+	}
+	if err := json.Unmarshal([]byte(out), &online); err != nil {
+		return nil, err
+	}
+	return online.Users, nil
+}
+
 // readXrayDevices counts addresses. They are hashed at once with a salt that
 // exists in memory only, and never leave this function.
 func (c *counters) readXrayDevices(ctx context.Context, port uint16) error {
-	out, err := xrayAPI(ctx, port, "statsgetallonlineusers")
+	online, err := onlineInXray(ctx, port)
 	if err != nil {
 		return err
 	}
-	var online struct {
-		Users []string `json:"users"`
-	}
-	if err := json.Unmarshal([]byte(out), &online); err != nil {
-		return err
-	}
-	var errs []error
-	for _, name := range online.Users {
-		// user>>>ALIAS>>>online
-		alias, ok := strings.CutPrefix(name, "user>>>")
-		if !ok {
-			continue
-		}
-		alias, _, _ = strings.Cut(alias, ">>>")
-		out, err := xrayAPI(ctx, port, "statsonlineiplist", "-email", alias)
-		if err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		var list struct {
-			IPs map[string]any `json:"ips"`
-		}
-		if err := json.Unmarshal([]byte(out), &list); err != nil {
-			errs = append(errs, err)
-			continue
-		}
-		for ip := range list.IPs {
-			c.device(alias, ip)
+	for _, u := range online {
+		for _, x := range u.IPs {
+			if a, err := netip.ParseAddr(strings.Trim(x.IP, "[]")); err == nil {
+				c.address(u.Alias, a, time.Unix(int64(x.LastSeen), 0))
+			}
 		}
 	}
-	return errors.Join(errs...)
+	return nil
 }

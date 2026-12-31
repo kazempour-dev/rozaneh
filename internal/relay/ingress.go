@@ -102,22 +102,22 @@ func ServeIngress(ctx context.Context, listener net.Listener, config func() *Ing
 
 func serveIngress(ctx context.Context, conn net.Conn, config *IngressConfig) error {
 	_ = conn.SetDeadline(time.Now().Add(greetTime))
-	token, service, err := readHeader(conn)
+	h, err := readHeader(conn)
 	if err != nil {
 		return err
 	}
-	target, known := config.Targets[service]
-	if !config.knows(token) || (!known && service != ServiceProbe) {
+	target, known := config.Targets[h.service]
+	if !config.knows(h.token) || (!known && h.service != ServiceProbe) {
 		_, err := conn.Write([]byte{ackDenied})
 		return err
 	}
-	if service == ServiceProbe {
+	if h.service == ServiceProbe {
 		if _, err := conn.Write([]byte{ackOK}); err != nil {
 			return err
 		}
 		return answerProbe(conn)
 	}
-	upstream, err := (&net.Dialer{Timeout: dialTime}).DialContext(ctx, target.Network, target.Address.String())
+	upstream, err := target.dial(ctx, h.device)
 	if err != nil {
 		_, _ = conn.Write([]byte{ackDenied})
 		return err
@@ -133,6 +133,20 @@ func serveIngress(ctx context.Context, conn net.Conn, config *IngressConfig) err
 		splice(conn, upstream)
 	}
 	return nil
+}
+
+// dial reaches the service from the loopback address of the device.
+func (t Target) dial(ctx context.Context, device Device) (net.Conn, error) {
+	dialer := net.Dialer{Timeout: dialTime}
+	if source := device.source(); source.IsValid() {
+		from := netip.AddrPortFrom(source, 0)
+		if t.Network == "udp" {
+			dialer.LocalAddr = net.UDPAddrFromAddrPort(from)
+		} else {
+			dialer.LocalAddr = net.TCPAddrFromAddrPort(from)
+		}
+	}
+	return dialer.DialContext(ctx, t.Network, t.Address.String())
 }
 
 func (c *IngressConfig) knows(token Token) bool {

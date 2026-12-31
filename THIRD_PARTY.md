@@ -10,7 +10,7 @@ OpenVPN, ocserv and nftables are not part of Rozaneh: they are installed from th
 
 | Name | Version | Licence |
 |---|---|---|
-| [Xray-core](https://github.com/XTLS/Xray-core) | 26.12.22 | MPL-2.0 |
+| [Xray-core](https://github.com/XTLS/Xray-core) | 26.12.31 | MPL-2.0 |
 | [GOST](https://github.com/go-gost/gost) | 3.3.3 | MIT |
 | [Hysteria](https://github.com/HyNetworks/hysteria) | 2.14.1 | MIT |
 | [rathole](https://github.com/rathole-org/rathole) | 0.5.0 | Apache-2.0 |

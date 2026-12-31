@@ -79,6 +79,11 @@ type streamSettings struct {
 	WebSocket *pathSettings     `json:"wsSettings,omitempty"`
 	Hysteria  *hysteriaSettings `json:"hysteriaSettings,omitempty"`
 	FinalMask *finalMask        `json:"finalmask,omitempty"`
+	Socket    *socketSettings   `json:"sockopt,omitempty"`
+}
+
+type socketSettings struct {
+	TrustedXForwardedFor []string `json:"trustedXForwardedFor"`
 }
 
 type realitySettings struct {

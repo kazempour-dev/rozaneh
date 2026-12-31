@@ -74,6 +74,8 @@ type EdgeReport struct {
 	Problem string       `json:"problem"`
 	// Guards is true when the edge can limit ports to the addresses of a CDN.
 	Guards bool `json:"guards"`
+	// Counts is true when the edge tells the devices of its clients apart.
+	Counts bool `json:"counts"`
 }
 
 // Edges returns all edges with their secrets.
@@ -254,7 +256,7 @@ func (c *Core) EdgeConfig(ctx context.Context, id string) (EdgeConfig, error) {
 	s.resolvers = c.resolvers()
 	config := EdgeConfig{
 		Desired: agent.Desired{Tunnels: e.tunnels(s, true)},
-		Relay:   relay.Config{Token: e.Token, Weights: s.Settings.Weights, Shutdown: s.Shutdown, BytesPerSecond: s.Settings.ShutdownRate},
+		Relay:   relay.Config{Token: e.Token, Weights: s.Settings.Weights, Shutdown: s.Shutdown, BytesPerSecond: s.Settings.ShutdownRate, Devices: true},
 		Exits:   []string{net.JoinHostPort(s.Address.String(), strconv.Itoa(int(s.port(PortControl))))},
 	}
 	for _, t := range config.Desired.Tunnels {

@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"golang.org/x/mod/semver"
+	"golang.org/x/sys/unix"
 )
 
 // Folders of an installation.
@@ -33,6 +34,24 @@ var ErrNoPrevious = errors.New("there is no earlier version to return to")
 
 // ErrOlder is returned for an update that would go back.
 var ErrOlder = errors.New("this version is not newer than the installed one")
+
+// ErrSpace is returned before anything changes when the disk is too full.
+var ErrSpace = errors.New("the disk has not enough free space")
+
+// updateSpace holds the archive and two unpacked copies, with some room to spare.
+const updateSpace = 600 << 20
+
+// CheckSpace makes sure that a folder has room for this many bytes.
+func CheckSpace(folder string, bytes int64) error {
+	var disk unix.Statfs_t
+	if err := unix.Statfs(folder, &disk); err != nil {
+		return err
+	}
+	if free := int64(disk.Bavail) * disk.Bsize; free < bytes {
+		return fmt.Errorf("%w: %d MB are free, %d MB are needed", ErrSpace, free>>20, bytes>>20)
+	}
+	return nil
+}
 
 // Newer reports whether version a comes after b.
 func Newer(a, b string) bool { return semver.Compare("v"+a, "v"+b) > 0 }
@@ -54,6 +73,8 @@ func Place(from string) (Manifest, error) {
 	if _, err := Check(to); err == nil {
 		return m, nil
 	}
+	// A copy that did not finish must not keep a full disk full.
+	defer os.RemoveAll(to + ".new")
 	if err := errors.Join(os.RemoveAll(to+".new"), os.MkdirAll(versions, 0o755), os.CopyFS(to+".new", os.DirFS(from))); err != nil {
 		return m, err
 	}
@@ -210,6 +231,9 @@ func UpdateFrom(ctx context.Context, archive string, host Host) (string, error) 
 		return "", err
 	}
 	defer os.RemoveAll(cacheDir)
+	if err := roomForUpdate(); err != nil {
+		return "", err
+	}
 	if err := Unpack(archive, folder); err != nil {
 		return "", err
 	}
@@ -226,11 +250,27 @@ func UpdateFrom(ctx context.Context, archive string, host Host) (string, error) 
 	return m.Version, switchTo(ctx, m.Version, host)
 }
 
+func roomForUpdate() error {
+	return errors.Join(CheckSpace(cacheDir, updateSpace), CheckSpace(versions, updateSpace))
+}
+
+// UpdatePlaced switches to a version that already lies in its folder. The
+// installer uses it, so that the new version and not the old one does the work.
+func UpdatePlaced(ctx context.Context, version string, host Host) error {
+	if !Newer(version, Current()) {
+		return ErrOlder
+	}
+	return switchTo(ctx, version, host)
+}
+
 func fetchAndPlace(ctx context.Context, s Source, version string) error {
 	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
 		return err
 	}
 	defer os.RemoveAll(cacheDir)
+	if err := roomForUpdate(); err != nil {
+		return err
+	}
 	archive, err := s.Fetch(ctx, version, runtime.GOARCH, cacheDir)
 	if err != nil {
 		return err

@@ -18,6 +18,16 @@ export function UserState({ user }: { user: User }) {
   return <strong className={user.state === "active" ? "good" : "bad"}>{t(`state.${user.state}`)}</strong>;
 }
 
+export function Devices({ user }: { user: User }) {
+  const { t } = useSpeech();
+  return (
+    <>
+      {t("devices.now", { n: user.connected, all: user.devices })}
+      {user.relayed > 0 && <span className="soft small"> ({t("devices.relayed", { n: user.relayed })})</span>}
+    </>
+  );
+}
+
 export function Usage({ user }: { user: User }) {
   const { t, size } = useSpeech();
   if (user.quota === 0) return <span>{t("used", { used: size(user.used) })}</span>;
@@ -156,7 +166,9 @@ function Table({ users, reload }: { users: User[]; reload: () => Promise<void> }
                 <Usage user={u} />
               </td>
               <td data-name={t("user.until")}>{u.expiresAt ? date(u.expiresAt) : t("noEnd")}</td>
-              <td data-name={t("devices")}>{t("devices.now", { n: u.connected, all: u.devices })}</td>
+              <td data-name={t("devices")}>
+                <Devices user={u} />
+              </td>
             </tr>
           ))}
         </tbody>

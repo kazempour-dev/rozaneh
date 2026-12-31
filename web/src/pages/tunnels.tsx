@@ -36,6 +36,7 @@ export function TunnelsPage() {
           </div>
         </Card>
       )}
+      {list(data).length > 0 && <Relayed />}
       {list(data).map((e) => (
         <EdgeCard key={e.id} edge={e} reload={reload} />
       ))}
@@ -55,6 +56,15 @@ export function TunnelsPage() {
       </Card>
     </Page>
   );
+}
+
+/** How many people come through a server in Iran now. */
+function Relayed() {
+  const { t } = useSpeech();
+  const { data } = useQuery(useCallback(() => ask(api.GET("/users")), []), 10000);
+  if (!data) return null;
+  const users = list(data).filter((u) => u.relayed > 0);
+  return <p role="status">{t("edge.now", { users: users.length, n: users.reduce((sum, u) => sum + u.relayed, 0) })}</p>;
 }
 
 function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> }) {
@@ -84,6 +94,7 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
         </p>
       )}
       {!edge.online && <p>{t("edge.away.text")}</p>}
+      {edge.online && !edge.counts && <p className="bad">{t("edge.counts")}</p>}
       <Paths paths={list(edge.paths)} />
       {edge.problem && (
         <details>

@@ -54,7 +54,7 @@ Changes of users go to the running cores without a restart where the core allows
 
 ## Tunnels
 
-A tunnel offers a TCP entry on the edge's loopback interface that ends at the exit's ingress. The relay sends a short header (version, edge token, service number), waits for one byte of confirmation, and then copies bytes. A path that accepts connections but moves no data therefore fails at once, and the next path is tried.
+A tunnel offers a TCP entry on the edge's loopback interface that ends at the exit's ingress. The relay sends a short header (version, edge token, service number, device number), waits for one byte of confirmation, and then copies bytes. A path that accepts connections but moves no data therefore fails at once, and the next path is tried. The device number is a keyed hash of the client's address, and its key exists only in the memory of the edge. The ingress turns it into a loopback source address in `127.64.0.0/10`, so every service sees one address for each device and none sees a real one.
 
 The agent switches both servers to BBR, because the default congestion control nearly stops on a lossy line. Uninstalling restores the earlier setting.
 

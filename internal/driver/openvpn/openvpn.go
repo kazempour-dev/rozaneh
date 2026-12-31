@@ -130,6 +130,8 @@ func (p Params) config() string {
 		"data-ciphers AES-256-GCM:CHACHA20-POLY1305",
 		"verify-client-cert none",
 		"username-as-common-name",
+		// Without this, a second device of a user would throw out the first one.
+		"duplicate-cn",
 		"script-security 2",
 		fmt.Sprintf(`auth-user-pass-verify "%srozaneh %s %s" via-file`, driver.Bin, AuthCommand, driver.LivePath(p.UnitName(), "users")),
 		"tmp-dir /run/" + p.UnitName(),

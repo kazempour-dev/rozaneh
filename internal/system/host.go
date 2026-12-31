@@ -15,6 +15,7 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
 	"github.com/kazempour-dev/rozaneh/internal/core"
+	"github.com/kazempour-dev/rozaneh/internal/release"
 )
 
 // ReadConfig reads the file that the installer has written.
@@ -91,7 +92,11 @@ func (h Host) check(ctx context.Context) error {
 	return conn.Close()
 }
 
-const snapshotDir = agent.StateDir + "before-update"
+const (
+	snapshotDir = agent.StateDir + "before-update"
+	// spareSpace stays free, so that the server can go on writing.
+	spareSpace = 50 << 20
+)
 
 // Snapshot copies the SQLite database. PostgreSQL has its own copies, and new
 // versions only ever add to the schema.
@@ -99,11 +104,18 @@ func (h Host) Snapshot(ctx context.Context) error {
 	if err := errors.Join(os.RemoveAll(snapshotDir), os.MkdirAll(snapshotDir, 0o700)); err != nil {
 		return err
 	}
+	size, err := databaseSize(DataDir)
+	if err != nil {
+		return err
+	}
+	if err := release.CheckSpace(snapshotDir, 2*size+spareSpace); err != nil {
+		return err
+	}
 	// Without the panel, the files on the disk are complete.
 	if err := Stop(ctx, h.Role); err != nil {
 		return err
 	}
-	return copyDatabase(DataDir, snapshotDir)
+	return replaceDatabase(snapshotDir, DataDir)
 }
 
 // Recover puts the copy back.
@@ -111,11 +123,46 @@ func (h Host) Recover(ctx context.Context) error {
 	if err := Stop(ctx, h.Role); err != nil {
 		return err
 	}
-	return errors.Join(copyDatabase(snapshotDir, DataDir), Own(DataDir))
+	return errors.Join(replaceDatabase(DataDir, snapshotDir), Own(DataDir))
 }
 
-func copyDatabase(from, to string) error {
-	old, err := filepath.Glob(to + "/rozaneh.db*")
+// databaseFiles lists the database and the files that SQLite keeps next to it.
+func databaseFiles(folder string) ([]string, error) {
+	return filepath.Glob(filepath.Join(folder, "rozaneh.db*"))
+}
+
+func databaseSize(folder string) (int64, error) {
+	files, err := databaseFiles(folder)
+	var size int64
+	for _, path := range files {
+		info, missing := os.Stat(path)
+		if missing != nil {
+			// SQLite removes its own files at any time.
+			continue
+		}
+		size += info.Size()
+	}
+	return size, err
+}
+
+// replaceDatabase copies the database from one folder to another. The old one
+// stays until the new one is complete on the disk. Without a new one, nothing changes.
+func replaceDatabase(to, from string) error {
+	files, err := databaseFiles(from)
+	if err != nil || len(files) == 0 {
+		return err
+	}
+	incoming := filepath.Join(to, "incoming")
+	if err := errors.Join(os.RemoveAll(incoming), os.Mkdir(incoming, 0o700)); err != nil {
+		return err
+	}
+	defer os.RemoveAll(incoming)
+	for _, path := range files {
+		if err := copyFile(path, filepath.Join(incoming, filepath.Base(path))); err != nil {
+			return err
+		}
+	}
+	old, err := databaseFiles(to)
 	if err != nil {
 		return err
 	}
@@ -124,12 +171,9 @@ func copyDatabase(from, to string) error {
 			return err
 		}
 	}
-	files, err := filepath.Glob(from + "/rozaneh.db*")
-	if err != nil {
-		return err
-	}
 	for _, path := range files {
-		if err := copyFile(path, filepath.Join(to, filepath.Base(path))); err != nil {
+		name := filepath.Base(path)
+		if err := os.Rename(filepath.Join(incoming, name), filepath.Join(to, name)); err != nil {
 			return err
 		}
 	}
@@ -142,12 +186,12 @@ func copyFile(from, to string) error {
 		return err
 	}
 	defer source.Close()
-	target, err := os.OpenFile(to, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+	target, err := os.OpenFile(to, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return err
 	}
 	_, err = io.Copy(target, source)
-	return errors.Join(err, target.Close())
+	return errors.Join(err, target.Sync(), target.Close())
 }
 
 // FreePort picks a random high port that nothing uses.

@@ -69,7 +69,9 @@ type Core struct {
 
 	syncing sync.Mutex
 	watch   watch
-	kick    chan struct{}
+	// owed is traffic that could not be stored yet, by alias. Only poll uses it.
+	owed map[string]int64
+	kick chan struct{}
 	// Changed is called after every change that edges must learn about.
 	Changed func()
 	hashes  sync.Map
@@ -85,7 +87,7 @@ type watch struct {
 	// upkeep is why the last renewal of certificates and address ranges failed.
 	upkeep  error
 	running map[string]bool
-	devices map[string]int
+	devices map[string]Connected
 	// strikes counts how often in a row a user had too many devices.
 	strikes map[string]int
 	blocked map[string]time.Time
@@ -95,8 +97,8 @@ type watch struct {
 
 // New loads the state, or makes one on the first start.
 func New(ctx context.Context, s *store.Store, config Config, a Agent) (*Core, error) {
-	c := &Core{Store: s, Config: config, agent: a, now: time.Now, kick: make(chan struct{}, 1), Changed: func() {}}
-	c.watch.devices, c.watch.strikes = map[string]int{}, map[string]int{}
+	c := &Core{Store: s, Config: config, agent: a, now: time.Now, kick: make(chan struct{}, 1), owed: map[string]int64{}, Changed: func() {}}
+	c.watch.devices, c.watch.strikes = map[string]Connected{}, map[string]int{}
 	c.watch.blocked, c.watch.lit = map[string]time.Time{}, map[model.ServiceID]time.Time{}
 	err := s.Get(ctx, stateDocument, &c.state)
 	if errors.Is(err, store.ErrNotFound) {
@@ -229,8 +231,9 @@ func (c *Core) SyncSoon() {
 
 const (
 	pollEvery = 20 * time.Second
-	// strikesToBlock is how many polls in a row must show too many devices.
-	strikesToBlock = 3
+	// strikesToBlock is how many polls in a row must show too many devices. It
+	// lasts longer than an old connection counts after a phone has changed its network.
+	strikesToBlock = 5
 	blockTime      = 5 * time.Minute
 	litTime        = 90 * time.Second
 )
@@ -258,19 +261,17 @@ func (c *Core) poll(ctx context.Context) {
 	}
 	traffic, err := c.agent.Usage(ctx)
 	if err != nil {
-		c.watch.Lock()
-		c.watch.failure = err.Error()
-		c.watch.Unlock()
+		c.failed(err)
 		return
 	}
 	running, _ := c.agent.Services(ctx)
-	for alias, u := range traffic.Users {
-		if u.Up+u.Down > 0 {
-			_ = c.Store.AddUsage(ctx, alias, u.Up+u.Down)
-		}
+	if err := c.storeUsage(ctx, traffic.Users); err != nil {
+		c.failed(err)
+		return
 	}
 	users, err := c.Store.Users(ctx)
 	if err != nil {
+		c.failed(err)
 		return
 	}
 	now := c.now()
@@ -287,7 +288,7 @@ func (c *Core) poll(ctx context.Context) {
 			c.watch.lit[service] = now
 		}
 	}
-	c.countDevices(users, traffic.Users, now)
+	c.countDevices(users, traffic.Users)
 	applied := c.watch.applied
 	c.watch.Unlock()
 	if signature(c.liveUsers(users)) != applied {
@@ -295,18 +296,42 @@ func (c *Core) poll(ctx context.Context) {
 	}
 }
 
-func (c *Core) countDevices(users []model.User, usage map[string]agent.Usage, now time.Time) {
+// failed shows a problem in the overview until the next poll that works.
+func (c *Core) failed(err error) {
+	c.watch.Lock()
+	defer c.watch.Unlock()
+	c.watch.failure = err.Error()
+}
+
+// storeUsage adds up the traffic of the users. The agent tells it only once, so
+// whatever cannot be stored, for example on a full disk, waits for the next time.
+func (c *Core) storeUsage(ctx context.Context, usage map[string]agent.Usage) error {
+	for alias, u := range usage {
+		if moved := u.Up + u.Down; moved > 0 {
+			c.owed[alias] += moved
+		}
+	}
+	for alias, bytes := range c.owed {
+		if err := c.Store.AddUsage(ctx, alias, bytes); err != nil {
+			return err
+		}
+		delete(c.owed, alias)
+	}
+	return nil
+}
+
+func (c *Core) countDevices(users []model.User, usage map[string]agent.Usage) {
 	clear(c.watch.devices)
 	for _, u := range users {
-		n := usage[u.Alias].Devices
-		c.watch.devices[u.Alias] = n
-		if n <= u.Devices {
+		now := usage[u.Alias]
+		c.watch.devices[u.Alias] = Connected{Devices: now.Devices, Relayed: now.Relayed}
+		if now.Fresh <= u.Devices {
 			delete(c.watch.strikes, u.Alias)
 			continue
 		}
 		c.watch.strikes[u.Alias]++
 		if c.watch.strikes[u.Alias] >= strikesToBlock {
-			c.watch.blocked[u.Alias] = now.Add(blockTime)
+			c.watch.blocked[u.Alias] = c.now().Add(blockTime)
 			delete(c.watch.strikes, u.Alias)
 		}
 	}
@@ -404,8 +429,15 @@ func allRunning(running map[string]bool, units []string) bool {
 	return true
 }
 
-// Devices returns how many devices of each user are connected, by alias, and who is held back for having too many.
-func (c *Core) Devices() (connected map[string]int, blocked map[string]bool) {
+// Connected tells how many devices of a user are connected now.
+type Connected struct {
+	Devices int
+	// Relayed is how many of them come through a server in Iran.
+	Relayed int
+}
+
+// Devices returns the connected devices of each user, by alias, and who is held back for having too many.
+func (c *Core) Devices() (connected map[string]Connected, blocked map[string]bool) {
 	c.watch.Lock()
 	defer c.watch.Unlock()
 	blocked = map[string]bool{}

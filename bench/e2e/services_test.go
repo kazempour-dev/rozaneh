@@ -88,6 +88,7 @@ func services(t *testing.T, world machine, system string) {
 			client.disconnect()
 		})
 	}
+	t.Run("open connections end with the access", func(t *testing.T) { cutOff(t, p, client, u, page) })
 	t.Run("limits", func(t *testing.T) { client.t = t; limits(t, p, client, u) })
 }
 
@@ -183,4 +184,61 @@ func limits(t *testing.T, p *panel, client machine, u api.User) {
 	xrayClient(t, client, p.profile(u.ID, model.Reality, "").Text)
 	must(t, client, "the new link", socks, exitAddr)
 	client.disconnect()
+}
+
+// cutOff pauses a user in the middle of a download, over every service.
+func cutOff(t *testing.T, p *panel, client machine, u api.User, page string) {
+	link := func(id model.ServiceID, match string) string { return p.profile(u.ID, id, match).Text }
+	ways := []struct {
+		name, how string
+		connect   func(t *testing.T)
+	}{
+		{"VLESS REALITY", socks, func(t *testing.T) { xrayClient(t, client, link(model.Reality, "")) }},
+		{"VLESS XHTTP", socks, func(t *testing.T) { xrayClient(t, client, link(model.XHTTP, "")) }},
+		{"Trojan", socks, func(t *testing.T) { xrayClient(t, client, link(model.Trojan, "")) }},
+		{"Hysteria 2", socks, func(t *testing.T) { singBoxClient(t, client, page, p.profile(u.ID, model.Hysteria2, "").Name) }},
+		{"AmneziaWG", "", func(t *testing.T) { amneziaClient(t, client, link(model.AmneziaWG, "")) }},
+		{"OpenVPN UDP", "", func(*testing.T) { openVPNClient(client, link(model.OpenVPN, "UDP")) }},
+		{"OpenVPN TCP", "", func(*testing.T) { openVPNClient(client, link(model.OpenVPN, "TCP")) }},
+		{"OpenConnect", "", func(t *testing.T) { openConnectClient(t, client, p.profile(u.ID, model.OpenConnect, ""), page) }},
+		{"DNS", socks, func(*testing.T) { slipnetClient(client, link(model.DNS, "DNS 1")) }},
+	}
+	for _, w := range ways {
+		t.Run(w.name, func(t *testing.T) {
+			client.t = t
+			p.waitForNobody(t, u.ID)
+			w.connect(t)
+			defer client.disconnect()
+			defer func() { _, _ = client.try("systemctl stop stream") }()
+			eventually(t, 60*time.Second, w.name, func() error {
+				out, err := client.tryFor(30*time.Second, "curl -fsS --max-time 20 "+w.how+"https://secret-site.bench/ip")
+				if err != nil {
+					return fmt.Errorf("%w: %s", err, out)
+				}
+				return nil
+			})
+			before := p.total(u.ID)
+			client.stream(w.how)
+			p.shows(t, u.ID, w.name, 1, 0)
+			eventually(t, 45*time.Second, "the traffic counts", func() error {
+				if moved := p.total(u.ID) - before; moved < 300_000 {
+					return fmt.Errorf("%d bytes", moved)
+				}
+				return nil
+			})
+			if !client.streams() {
+				t.Fatal("the download does not run")
+			}
+			p.act("pause", u)
+			defer p.act("resume", u)
+			took := eventually(t, 15*time.Second, "the download stops", func() error {
+				if client.streams() {
+					return fmt.Errorf("it goes on")
+				}
+				return nil
+			})
+			t.Logf("the download stops %s after the pause", took.Round(time.Second))
+			p.healthy()
+		})
+	}
 }

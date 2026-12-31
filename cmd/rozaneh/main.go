@@ -80,7 +80,7 @@ func report(err error) {
 		errRoot: "needsRoot", errNotInstalled: "notInstalled", system.ErrAddress: "addressNeeded", system.ErrRole: "otherRole",
 		code.ErrFormat: "codeFormat", code.ErrVersion: "codeVersion", code.ErrChecksum: "codeChecksum",
 		edge.ErrCode: "codeUsed", edge.ErrNoReply: "noReply",
-		release.ErrSignature: "signature", release.ErrChecksum: "damaged", release.ErrOlder: "older", release.ErrNoPrevious: "noPrevious",
+		release.ErrSignature: "signature", release.ErrChecksum: "damaged", release.ErrOlder: "older", release.ErrNoPrevious: "noPrevious", release.ErrSpace: "space",
 		backup.ErrPassword: "backupWrong", backup.ErrShort: "backupShort", backup.ErrDamaged: "backupDamaged",
 		distro.ErrUnsupported: "unsupported", agent.ErrPackages: "packages",
 	} {

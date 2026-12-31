@@ -76,6 +76,16 @@ func lifecycle(t *testing.T, system string) {
 	p.waitForVersion(thisVersion(exit), release.Done)
 	works("after returning to the earlier version")
 
+	exit.sh("mkdir -p /var/cache/rozaneh; mount -t tmpfs -o size=1m tmpfs /var/cache/rozaneh")
+	refused(t, exit, "an update without space", "rozaneh update --version 90.0.0")
+	exit.sh("umount /var/cache/rozaneh")
+	works("after an update that found no space")
+	exit.sh(fromMirror + "--version 90.0.0")
+	p.waitForVersion("90.0.0", release.Done)
+	works("after an update with the installer")
+	exit.sh("rozaneh rollback")
+	p.waitForVersion(thisVersion(exit), release.Done)
+
 	exit.sh("echo " + quote(backupWords) + " | rozaneh backup --to /root/all.backup")
 	secretInBackup, _ := exit.try("grep -c somebody /root/all.backup")
 	if strings.TrimSpace(secretInBackup) != "0" {

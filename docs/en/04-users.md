@@ -54,8 +54,10 @@ To change many users at once, select them in the list.
 ## Data and devices
 
 - Rozaneh counts how much each user has used, never what they opened. It does not store the addresses of users.
-- When the data is used up or the end date has come, the connection stops, and the page of the user says so.
-- The number of devices limits how many are connected at the same time. Devices that come through a server in Iran are not counted exactly.
+- When the data is used up or the end date has come, open connections end too, and the page of the user says so. Only a connection behind a domain can go on until the app opens the next one.
+- The number of devices limits how many are connected at the same time. Whoever stays above it for about two minutes is held back for five minutes.
+- Devices that come through a server in Iran count too, and the panel shows how many they are. For this, the server in Iran needs version 0.1.2 or newer.
+- Several devices behind one home router or mobile gateway count as one. So do all devices of a user on the DNS path.
 
 ## Bring users from 3x-ui
 

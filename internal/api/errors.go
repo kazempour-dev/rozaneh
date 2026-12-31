@@ -71,6 +71,7 @@ var known = []struct {
 	{release.ErrChecksum, http.StatusBadGateway, "checksum"},
 	{release.ErrOlder, http.StatusConflict, "older"},
 	{release.ErrNoPrevious, http.StatusConflict, "noPrevious"},
+	{release.ErrSpace, http.StatusInsufficientStorage, "space"},
 	{release.ErrVersion, http.StatusUnprocessableEntity, "version"},
 }
 

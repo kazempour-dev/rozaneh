@@ -133,11 +133,43 @@ func TestLimitsCloseTheDoor(t *testing.T) {
 	}
 }
 
+func TestTrafficWaitsForTheDatabase(t *testing.T) {
+	c, h, _ := start(t)
+	u := add(t, c, UserInput{Nickname: "a"})
+	closed, end := context.WithCancel(t.Context())
+	end()
+	h.traffic.Users = map[string]agent.Usage{u.Alias: {Up: 1, Down: 2}}
+	c.poll(closed)
+	if len(c.Status(t.Context()).Problems) == 0 {
+		t.Error("the overview hides that nothing can be stored")
+	}
+	h.traffic.Users = map[string]agent.Usage{u.Alias: {Down: 4}}
+	c.poll(t.Context())
+	now, err := c.Store.User(t.Context(), u.ID)
+	must(t, err)
+	if now.UsedBytes != 7 {
+		t.Errorf("%d bytes were counted, want 7", now.UsedBytes)
+	}
+	if problems := c.Status(t.Context()).Problems; len(problems) != 0 {
+		t.Errorf("problems after the repair: %v", problems)
+	}
+}
+
 func TestTooManyDevices(t *testing.T) {
 	c, h, now := start(t)
 	u := add(t, c, UserInput{Nickname: "crowd", Devices: 2})
-	h.traffic.Users = map[string]agent.Usage{u.Alias: {Devices: 3}}
+	h.traffic.Users = map[string]agent.Usage{u.Alias: {Devices: 3, Fresh: 2}}
+	for range 2 * strikesToBlock {
+		c.poll(t.Context())
+	}
+	if !h.serves(u) {
+		t.Fatal("a connection that a phone left behind counts as a device")
+	}
+	h.traffic.Users = map[string]agent.Usage{u.Alias: {Devices: 3, Fresh: 3, Relayed: 3}}
 	c.poll(t.Context())
+	if connected, _ := c.Devices(); connected[u.Alias] != (Connected{Devices: 3, Relayed: 3}) {
+		t.Errorf("the panel shows %+v", connected[u.Alias])
+	}
 	if !h.serves(u) {
 		t.Fatal("one short overlap must not lock anybody out")
 	}

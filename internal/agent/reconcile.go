@@ -113,7 +113,7 @@ func (a *Agent) Apply(ctx context.Context, wanted Desired) Report {
 		}
 		report.Units = append(report.Units, r)
 	}
-	if err := removeOthers(ctx, plans); err != nil {
+	if err := errors.Join(removeOthers(ctx, plans), cutOff(ctx, a.current, wanted)); err != nil {
 		report.Error = err.Error()
 	}
 	if !report.OK() {

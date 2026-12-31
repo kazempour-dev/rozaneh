@@ -104,6 +104,8 @@ type Counter struct {
 	Up, Down int64
 	// Handshake is the time of the last handshake.
 	Handshake time.Time
+	// Endpoint is where the peer speaks from.
+	Endpoint string
 }
 
 // Counters returns the traffic by public key.
@@ -125,6 +127,7 @@ func Counters(ctx context.Context, socket string) (map[string]Counter, error) {
 		}
 		result[base64.StdEncoding.EncodeToString(raw)] = Counter{
 			Up: number("rx_bytes"), Down: number("tx_bytes"), Handshake: time.Unix(number("last_handshake_time_sec"), 0),
+			Endpoint: value(block, "endpoint"),
 		}
 	}
 	return result, nil

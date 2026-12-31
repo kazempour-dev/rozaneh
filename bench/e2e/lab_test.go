@@ -28,6 +28,7 @@ const (
 	edgeAddr     = "11.2.0.2"
 	edge2Addr    = "11.2.0.3"
 	clientAddr   = "11.2.0.100"
+	client2Addr  = "11.2.0.101"
 	resolverAddr = "11.2.0.53"
 
 	share = "/mnt/share"
@@ -200,6 +201,9 @@ const unboundConfig = `server:
   root-hints: "/srv/world/root.hints"
 forward-zone:
   name: "ubuntu.com"
+  forward-addr: 10.0.2.3
+forward-zone:
+  name: "cdn.cloudflare.net"
   forward-addr: 10.0.2.3
 forward-zone:
   name: "debian.org"

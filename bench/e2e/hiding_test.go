@@ -110,6 +110,9 @@ func TestHiding(t *testing.T) {
 	for _, id := range []model.ServiceID{model.XHTTP, model.Trojan} {
 		xrayClient(t, client, through(id))
 		must(t, client, string(id)+" through the CDN", socks, exitAddr)
+		client.stream(socks)
+		p.shows(t, u.ID, string(id)+" through the CDN", 1, 0)
+		client.sh("systemctl stop stream")
 		client.disconnect()
 	}
 	clearRules(t)
