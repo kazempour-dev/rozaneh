@@ -4,6 +4,14 @@ Updated on 2026-12-31. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
 
 `v0.1.0` is published as a pre-release from commit `3222e09`.
 
+## Version 0.1.3
+
+The links show only the domain of the server in Iran, and signatures are checked without the server of Sigstore. Both were found on real servers.
+
+- `make check` and `make web-test`: PASS
+- `make bench`, only the tests of what has changed: `TestHiding`, `TestHiddenEdge` and `TestOfflineInstallation` on Ubuntu 24.04: PASS
+- On real servers with the real Cloudflare: the public update from 0.1.1 to 0.1.2, then a test build of this version. VLESS REALITY, VLESS XHTTP and Trojan moved data over each of their ways, directly, through the tunnels and through the CDN. The device limit, the other services and a client inside Iran were not tried there
+
 ## Version 0.1.2
 
 Devices behind the server in Iran are counted and limited, open connections end with the access, updates are safe on a full disk, and a third review ([REVIEW.md](REVIEW.md)).
@@ -24,7 +32,7 @@ A domain for the server in Iran, Ubuntu 26.04, BBR between the servers, a menu o
 
 ## Not tested in real conditions
 
-- From inside Iran, with the real Cloudflare, with real phones. The README lists the known limitations.
+- With a client inside Iran, and with real phones. The README lists the known limitations.
 
 ## Next
 

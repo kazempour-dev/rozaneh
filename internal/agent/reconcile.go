@@ -200,6 +200,7 @@ func InstallPackages(ctx context.Context, names []string) error {
 		}
 	}
 	own := OwnPackages()
+	defer forgetFailures(ctx)
 	for _, name := range missing {
 		if !installed(ctx, name) {
 			continue
@@ -292,11 +293,18 @@ func disableStock(ctx context.Context, name string) error {
 			if _, err := run(ctx, "", "systemctl", "disable", "--now", u); err != nil {
 				return err
 			}
-			// It has already failed for want of settings, and would look like a problem of the server.
-			_, _ = run(ctx, "", "systemctl", "reset-failed", u)
 		}
 	}
 	return nil
+}
+
+// forgetFailures clears the state of the services that came with our packages.
+// They failed for want of settings before they were stopped, and would look
+// like a problem of the server.
+func forgetFailures(ctx context.Context) {
+	for _, name := range OwnPackages() {
+		_, _ = run(ctx, "", "systemctl", "reset-failed", name+".service")
+	}
 }
 
 func unitFolder(name string) string { return StateDir + "units/" + name }

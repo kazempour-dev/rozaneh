@@ -83,7 +83,7 @@ The panel contains the same guides, so they open without GitHub too.
 
 ## Known limitations
 
-- This is an early release. It was tested in a laboratory with simulated networks: **not from inside Iran, not with the real Cloudflare and not with real phones.**
+- This is an early release. It was tested in a laboratory with simulated networks, and briefly on real servers with the real Cloudflare: **not with a client inside Iran and not with real phones.**
 - When every way is closed, even DNS, nothing works. The DNS path is only for text.
 - Personal pages do not open through the IP address of the server in Iran, only directly or behind a domain.
 - Devices are told apart by their network address. Several devices behind one home router or mobile gateway count as one, and all devices of a user on the DNS path count as one.
