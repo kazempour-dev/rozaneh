@@ -35,6 +35,10 @@ Every line should say `running`. The last two lines show the address of the pane
 3. Ask them to try the next way on the page, and another network: mobile data instead of Wi-Fi.
 4. Is the clock of the device right? A wrong clock breaks several services.
 
+## No entry of an app connects
+
+Up to version 0.1.4, an app that was given the personal link as a subscription got incomplete entries. In v2rayN, the last name then ends in `</textarea>`, and the column *TLS* is empty for VLESS. Update the server, then update the subscription in the app. If that does not help, delete the entries and add the link once more.
+
 ## It works in one app but not in another
 
 Many apps contain the program Xray, but not the same version of it. We tried the links with older versions of Xray:

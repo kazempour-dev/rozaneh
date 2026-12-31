@@ -100,13 +100,15 @@ func (h *Handler) Serve(w http.ResponseWriter, r *http.Request) bool {
 	switch {
 	case rest == "" && !strings.HasSuffix(r.URL.Path, "/"):
 		http.Redirect(w, r, v.base, http.StatusFound)
-	case rest == "":
+	case rest == "" && fromBrowser(r):
 		v.render(w, "page.html", v.index())
 	case rest == "page.css" || rest == "page.js" || rest == "vazirmatn.woff2":
 		header.Set("Cache-Control", "private, max-age=86400")
 		http.ServeFileFS(w, r, files, "assets/"+rest)
 	case page.User.StateAt(h.now()) != model.Active:
 		return false
+	case rest == "":
+		return v.export(w, formatOf(r.UserAgent()))
 	case rest == "kit":
 		v.render(w, "kit.html", v.index())
 	case rest == "kit/"+kitName:
@@ -119,6 +121,26 @@ func (h *Handler) Serve(w http.ResponseWriter, r *http.Request) bool {
 		return v.export(w, rest)
 	}
 	return true
+}
+
+// fromBrowser tells a person who opens the page from an app that wants the
+// links. Apps that get the page instead read broken links out of its HTML.
+func fromBrowser(r *http.Request) bool {
+	return strings.HasPrefix(r.UserAgent(), "Mozilla/") && strings.Contains(r.Header.Get("Accept"), "text/html")
+}
+
+// formatOf returns the subscription that an app understands.
+func formatOf(agent string) string {
+	agent = strings.ToLower(agent)
+	for _, f := range []struct{ prefix, format string }{
+		{"clash", "clash"}, {"mihomo", "clash"},
+		{"sing-box", "sing-box"}, {"sfa/", "sing-box"}, {"sfi/", "sing-box"}, {"sfm/", "sing-box"}, {"sft/", "sing-box"},
+	} {
+		if strings.HasPrefix(agent, f.prefix) {
+			return f.format
+		}
+	}
+	return "sub"
 }
 
 type view struct {

@@ -54,6 +54,10 @@ With *Try the next way*, the page shows other apps too:
 
 If Cisco Secure Client shows a warning about the certificate, compare the fingerprint with the one on the page. Go on only if they are the same.
 
+## Enter the link in the app yourself
+
+You can also add the personal link to an app as a *subscription*. A browser shows the page at this address, an app gets the entries. When settings change, press *update subscription* in the app.
+
 ## Save the shutdown kit
 
 Press *Save on this phone* today. On a day without internet, the page does not open, but the saved file does. Read the warning there first: see [Prepare for a shutdown](07-shutdown.md).

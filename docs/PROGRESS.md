@@ -4,6 +4,12 @@ Updated on 2026-12-31. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
 
 `v0.1.0` is published as a pre-release from commit `3222e09`.
 
+## Version 0.1.5
+
+An app that opens the personal link gets the links instead of the web page. The owner of a real server found the fault with v2rayN.
+
+- `make check` and `make web-test`: PASS
+
 ## Version 0.1.4
 
 Links lead only through the server in Iran by default, with exceptions, and the guide explains which apps are too old.

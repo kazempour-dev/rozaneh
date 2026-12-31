@@ -2,6 +2,7 @@ package connect
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -41,10 +42,21 @@ func sample() Page {
 	}
 }
 
-func get(t *testing.T, p Page, path, agent string) (*httptest.ResponseRecorder, bool) {
+const browser = "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0"
+
+// get opens a page like a browser.
+func get(t *testing.T, p Page, path string) (*httptest.ResponseRecorder, bool) {
+	t.Helper()
+	return fetch(t, p, path, browser, "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+}
+
+func fetch(t *testing.T, p Page, path, agent, accept string) (*httptest.ResponseRecorder, bool) {
 	t.Helper()
 	r := httptest.NewRequest(http.MethodGet, "https://192.0.2.1:8000"+path, nil)
 	r.Header.Set("User-Agent", agent)
+	if accept != "" {
+		r.Header.Set("Accept", accept)
+	}
 	w := httptest.NewRecorder()
 	return w, New(source{p}).Serve(w, r)
 }
@@ -53,7 +65,7 @@ func TestEveryPageInBothLanguagesOnEveryDevice(t *testing.T) {
 	for _, language := range []string{"fa", "en"} {
 		for _, device := range devices {
 			for way := range 8 {
-				w, ok := get(t, sample(), "/"+token+"/?lang="+language+"&device="+device+"&way="+string(rune('0'+way)), "")
+				w, ok := get(t, sample(), "/"+token+"/?lang="+language+"&device="+device+"&way="+string(rune('0'+way)))
 				body := w.Body.String()
 				if !ok || w.Code != http.StatusOK || strings.Contains(body, "ZgotmplZ") || strings.Contains(body, "{app}") {
 					t.Errorf("%s %s %d: %d", language, device, way, w.Code)
@@ -68,9 +80,38 @@ func TestEveryPageInBothLanguagesOnEveryDevice(t *testing.T) {
 
 func TestWrongAddressesBelongToNobody(t *testing.T) {
 	for _, path := range []string{"/", "/admin", "/" + strings.Repeat("x", tokenSize), "/" + token + "/unknown", "/" + token + "/file/0/other"} {
-		if w, ok := get(t, sample(), path, ""); ok || w.Body.Len() > 0 {
+		if w, ok := get(t, sample(), path); ok || w.Body.Len() > 0 {
 			t.Errorf("%s was answered", path)
 		}
+	}
+}
+
+func TestAppsGetTheLinksFromThePersonalLink(t *testing.T) {
+	page := sample()
+	for _, app := range []struct{ agent, accept string }{
+		{"v2rayNG/2.3.15", ""},
+		{"Bavuk/3.4.17", "*/*"}, // v2rayN sends a random name.
+		{"HiddifyNext/4.0.0 (android) like ClashMeta v2ray sing-box", ""},
+		{browser, "*/*"},
+		{"Java/21", "text/html, image/gif, image/jpeg, */*; q=0.2"},
+		{"", ""},
+	} {
+		w, ok := fetch(t, page, "/"+token+"/", app.agent, app.accept)
+		plain, err := base64.StdEncoding.DecodeString(w.Body.String())
+		if !ok || err != nil || string(plain) != page.Profiles[0].Text+"\n"+page.Profiles[1].Text || w.Header().Get("Subscription-Userinfo") == "" {
+			t.Errorf("%q does not get the links: %.60s", app.agent, w.Body)
+		}
+	}
+	for agent, want := range map[string]string{
+		"ClashMetaForAndroid/2.11.0": "clash", "mihomo/1.19.0": "clash", "SFA/1.13.0 (Build 1; sing-box 1.13.0)": "sing-box",
+	} {
+		if got := formatOf(agent); got != want {
+			t.Errorf("%q gets %s", agent, got)
+		}
+	}
+	page.User.Paused = true
+	if w, ok := fetch(t, page, "/"+token+"/", "v2rayNG/2.3.15", ""); ok || w.Body.Len() > 0 {
+		t.Error("the app of a paused user is answered")
 	}
 }
 
@@ -110,17 +151,17 @@ func TestDeviceDetection(t *testing.T) {
 func TestClosedWindowKeepsItsSecrets(t *testing.T) {
 	page := sample()
 	page.User.Paused = true
-	w, ok := get(t, page, "/"+token+"/", "")
+	w, ok := get(t, page, "/"+token+"/")
 	if !ok || strings.Contains(w.Body.String(), "vless://") {
 		t.Error("a paused user sees links")
 	}
-	if _, ok := get(t, page, "/"+token+"/sub", ""); ok {
+	if _, ok := get(t, page, "/"+token+"/sub"); ok {
 		t.Error("a paused user gets a subscription")
 	}
 }
 
 func TestKit(t *testing.T) {
-	w, ok := get(t, sample(), "/"+token+"/kit/notes.html?device=android&lang=en", "")
+	w, ok := get(t, sample(), "/"+token+"/kit/notes.html?device=android&lang=en")
 	body := w.Body.String()
 	if !ok || !strings.Contains(body, "slipnet://YWJj") || !strings.Contains(body, "5eccaabf112e") {
 		t.Error("the kit is incomplete")

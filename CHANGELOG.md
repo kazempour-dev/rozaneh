@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- The personal link works as a subscription in apps such as v2rayN, v2rayNG and Hiddify. Before, an app got the web page, read incomplete links out of it, and none of them connected. A browser still shows the page
+
+**After the update,** users who have added the personal link to an app update the subscription there, or add the link once more.
+
 ## 0.1.4
 
 - Once a server in Iran works, the links of all users lead through it. The links called "Direct", which show the IP address of the server abroad, are no longer given out. "Only through Iran" on the page "Tunnels" turns this off for everybody, and "Direct links too" makes an exception for one user
