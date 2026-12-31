@@ -188,3 +188,13 @@ func TestCheckSpace(t *testing.T) {
 		t.Errorf("got %v", err)
 	}
 }
+
+func TestInstallerBringsTheSameKeys(t *testing.T) {
+	script, err := os.ReadFile("../../install.sh")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !json.Valid(trustedRoot) || !bytes.Contains(script, []byte("trusted_root='"+strings.TrimSpace(string(trustedRoot))+"'")) {
+		t.Error("install.sh and trusted_root.json differ")
+	}
+}

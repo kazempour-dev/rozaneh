@@ -9,6 +9,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/sha256"
 	"crypto/x509"
+	_ "embed" // For the public keys of Sigstore.
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -236,6 +237,13 @@ func verifyKey(publicKey string, data, signature []byte) error {
 	return nil
 }
 
+// trustedRoot holds the public keys of Sigstore. Its own server refuses some
+// countries, Iran among them, so the program brings the keys along. A copy is
+// in install.sh.
+//
+//go:embed trusted_root.json
+var trustedRoot []byte
+
 // cosign checks keyless signatures. It is fetched when needed, because it is
 // larger than everything else together.
 var cosign = struct {
@@ -268,20 +276,33 @@ func (s Source) verifyKeyless(ctx context.Context, version string, sums []byte, 
 	if err := fetchFile(ctx, cosign.url+runtime.GOARCH, program, cosign.sums[runtime.GOARCH], 300<<20); err != nil {
 		return err
 	}
+	keys := filepath.Join(dir, "trusted_root.json")
 	err = errors.Join(
 		os.Chmod(program, 0o700),
+		os.WriteFile(keys, trustedRoot, 0o600),
 		os.WriteFile(filepath.Join(dir, "sums"), sums, 0o600),
 		os.WriteFile(filepath.Join(dir, "bundle"), bundle, 0o600),
 	)
 	if err != nil {
 		return err
 	}
-	cmd := exec.CommandContext(ctx, program, "verify-blob", "--bundle", filepath.Join(dir, "bundle"),
-		"--certificate-identity", identity(version), "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com",
-		filepath.Join(dir, "sums"))
-	cmd.Env = []string{"HOME=" + dir, "PATH=/usr/bin:/bin"}
-	if out, err := cmd.CombinedOutput(); err != nil {
-		return fmt.Errorf("%w: %s", ErrSignature, lastLine(string(out)))
+	verify := func(options ...string) error {
+		args := append([]string{"verify-blob", "--bundle", filepath.Join(dir, "bundle"),
+			"--certificate-identity", identity(version), "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com"}, options...)
+		cmd := exec.CommandContext(ctx, program, append(args, filepath.Join(dir, "sums"))...)
+		cmd.Env = []string{"HOME=" + dir, "PATH=/usr/bin:/bin"}
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("%w: %s", ErrSignature, lastLine(string(out)))
+		}
+		return nil
+	}
+	known := verify("--trusted-root", keys)
+	if known == nil {
+		return nil
+	}
+	// Only a release that is signed with newer keys needs the server of Sigstore.
+	if err := verify(); err != nil {
+		return errors.Join(known, err)
 	}
 	return nil
 }
