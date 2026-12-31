@@ -9,6 +9,8 @@ Updated on 2026-12-31. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
 An app that opens the personal link gets the links instead of the web page. The owner of a real server found the fault with v2rayN.
 
 - `make check` and `make web-test`: PASS
+- `make bench` was not repeated for this change
+- On real servers, after the public update: the personal links were fetched with the headers of v2rayN, v2rayNG and Hiddify, and each link moved data with Xray 26.12.22. The apps themselves were not run
 
 ## Version 0.1.4
 
