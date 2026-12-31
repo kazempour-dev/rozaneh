@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
@@ -48,8 +49,23 @@ func (c *Core) Profiles(ctx context.Context, u model.User) ([]links.Profile, err
 	if err != nil {
 		return nil, err
 	}
+	if s.Settings.DirectLinks || u.Direct || !slices.ContainsFunc(edges, Edge.worked) {
+		return links.Build(server, u, peer, offers), nil
+	}
+	relayed := server
+	relayed.Hosts = slices.DeleteFunc(slices.Clone(server.Hosts), func(h links.Host) bool { return h.Label == directLabel })
+	if profiles := links.Build(relayed, u, peer, offers); slices.ContainsFunc(profiles, fast) {
+		return profiles, nil
+	}
+	// Nothing that this user may use passes the servers in Iran. A direct link is better than none.
 	return links.Build(server, u, peer, offers), nil
 }
+
+// directLabel marks the links straight to this server, once there is another way.
+const directLabel = "Direct"
+
+// fast reports whether a way is more than the slow path for emergencies.
+func fast(p links.Profile) bool { return p.Service != model.DNS }
 
 func edgeLabel(i int) string { return "Iran " + strconv.Itoa(i+1) }
 
@@ -76,7 +92,7 @@ func (s *State) hosts(edges []Edge) []links.Host {
 	}
 	direct := links.Host{Address: s.Address.String()}
 	if len(edges) > 0 {
-		direct.Label = "Direct"
+		direct.Label = directLabel
 	}
 	return append(hosts, direct)
 }

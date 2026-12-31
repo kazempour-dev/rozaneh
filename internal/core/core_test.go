@@ -412,6 +412,60 @@ func TestEdgeBehindItsOwnDomain(t *testing.T) {
 	}
 }
 
+func TestLinksLeadThroughIran(t *testing.T) {
+	c, _, _ := start(t)
+	ctx := t.Context()
+	input := UserInput{Nickname: "a", BundleID: "everything"}
+	u := add(t, c, input)
+	calls := add(t, c, UserInput{Nickname: "b", BundleID: "calls"})
+	direct := func(id string) (n int) {
+		u, err := c.Store.User(ctx, id)
+		must(t, err)
+		profiles, err := c.Profiles(ctx, u)
+		must(t, err)
+		if len(profiles) == 0 {
+			t.Fatal("a user has no way at all")
+		}
+		for _, p := range profiles {
+			if strings.Contains(p.Text+p.Address, c.State().Address.String()) {
+				n++
+			}
+		}
+		return n
+	}
+	if direct(u.ID) == 0 {
+		t.Fatal("no direct links without a server in Iran")
+	}
+	e := hiddenEdge(t, c, EdgeReport{Guards: true})
+	if direct(u.ID) == 0 {
+		t.Fatal("no direct links although the server in Iran has never answered")
+	}
+	must(t, c.SaveEdgeReport(ctx, e.ID, EdgeReport{Guards: true, Version: "1.0.0"}))
+	if n := direct(u.ID); n != 0 {
+		t.Fatalf("%d direct links next to a server in Iran", n)
+	}
+
+	input.Nickname, input.Direct, input.Devices, input.Period = u.Nickname, true, u.Devices, u.Period
+	must(t, c.EditUser(ctx, u.ID, input))
+	if direct(u.ID) == 0 || direct(calls.ID) != 0 {
+		t.Fatal("the exception must hold for one user only")
+	}
+	input.Direct = false
+	must(t, c.EditUser(ctx, u.ID, input))
+
+	// The services of this user cannot pass a CDN.
+	must(t, c.ShowOnlyDomain(ctx, Host(e.ID)))
+	if direct(u.ID) != 0 || direct(calls.ID) == 0 {
+		t.Fatal("only a user without another way gets direct links")
+	}
+	settings := c.State().Settings
+	settings.DirectLinks = true
+	must(t, c.SaveSettings(ctx, settings))
+	if direct(u.ID) == 0 {
+		t.Fatal("no direct links although everybody shall get them")
+	}
+}
+
 // An edge of an older version would open the ports to everybody.
 func TestOldEdgeGetsNoHiddenPorts(t *testing.T) {
 	c, _, _ := start(t)

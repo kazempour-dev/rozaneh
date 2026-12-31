@@ -12,6 +12,17 @@ import (
 const userColumns = `id, nickname, alias, bundle_id, services, quota, period, period_start, used, total,
 	devices, expires_at, paused, created_at, slot, secrets`
 
+// sealedUser is what the column "secrets" holds. New properties of users go here,
+// because a new column would make older backups useless.
+type sealedUser struct {
+	model.Credentials
+	Direct bool `json:"direct,omitempty"`
+}
+
+func (s *Store) seal(u model.User) (string, error) {
+	return s.box.Seal("users/"+u.ID, sealedUser{u.Credentials, u.Direct})
+}
+
 func (s *Store) readUser(r scanner) (model.User, error) {
 	var u model.User
 	var services, sealed string
@@ -21,7 +32,10 @@ func (s *Store) readUser(r scanner) (model.User, error) {
 		return u, err
 	}
 	u.PeriodStart, u.ExpiresAt, u.CreatedAt, u.Paused = moment(start), moment(expires), moment(created), paused != 0
-	return u, errors.Join(json.Unmarshal([]byte(services), &u.Services), s.box.Open("users/"+u.ID, sealed, &u.Credentials))
+	var private sealedUser
+	err := errors.Join(json.Unmarshal([]byte(services), &u.Services), s.box.Open("users/"+u.ID, sealed, &private))
+	u.Credentials, u.Direct = private.Credentials, private.Direct
+	return u, err
 }
 
 // Users returns all users, newest first.
@@ -41,7 +55,7 @@ func (s *Store) UserByLink(ctx context.Context, token string) (model.User, error
 
 // AddUser stores a new user and gives it a free slot in the VPN networks.
 func (s *Store) AddUser(ctx context.Context, u *model.User) error {
-	sealed, err := s.box.Seal("users/"+u.ID, u.Credentials)
+	sealed, err := s.seal(*u)
 	if err != nil {
 		return err
 	}
@@ -71,7 +85,7 @@ func (s *Store) AddUser(ctx context.Context, u *model.User) error {
 
 // SaveUser writes everything but the traffic counters, which AddUsage owns.
 func (s *Store) SaveUser(ctx context.Context, u model.User) error {
-	sealed, err := s.box.Seal("users/"+u.ID, u.Credentials)
+	sealed, err := s.seal(u)
 	if err != nil {
 		return err
 	}

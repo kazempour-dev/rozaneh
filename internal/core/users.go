@@ -24,12 +24,15 @@ type UserInput struct {
 	Quota    int64
 	Period   model.Period
 	Devices  int
+	// Direct adds links straight to the server abroad.
+	Direct bool
 	// Expires is zero for a user without an end.
 	Expires time.Time
 }
 
 func (in UserInput) apply(u *model.User) {
 	u.Nickname, u.BundleID, u.Services = in.Nickname, in.BundleID, in.Services
+	u.Direct = in.Direct
 	u.QuotaBytes, u.Period, u.Devices, u.ExpiresAt = in.Quota, in.Period, in.Devices, in.Expires
 }
 

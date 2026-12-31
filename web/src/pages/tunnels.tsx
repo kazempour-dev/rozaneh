@@ -8,7 +8,7 @@ import { Form } from "../ui/form";
 import { Ask, Card, Page, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { Words } from "../ui/terms";
-import { CheckField } from "./settings-editor";
+import { CheckField, SettingsEditor } from "./settings-editor";
 
 export function TunnelsPage() {
   const { t } = useSpeech();
@@ -37,6 +37,7 @@ export function TunnelsPage() {
         </Card>
       )}
       {list(data).length > 0 && <Relayed />}
+      {list(data).length > 0 && <OnlyIran />}
       {list(data).map((e) => (
         <EdgeCard key={e.id} edge={e} reload={reload} />
       ))}
@@ -55,6 +56,18 @@ export function TunnelsPage() {
         </dl>
       </Card>
     </Page>
+  );
+}
+
+/** Whether the links of all users lead through Iran only. */
+function OnlyIran() {
+  const { t } = useSpeech();
+  return (
+    <Card title={t("onlyIran.title")}>
+      <SettingsEditor>
+        {({ draft, change }) => <CheckField label="onlyIran" help="onlyIran.help" checked={!draft.directLinks} suggested set={(only) => change({ directLinks: !only })} />}
+      </SettingsEditor>
+    </Card>
   );
 }
 

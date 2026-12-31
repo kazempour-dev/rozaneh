@@ -40,7 +40,7 @@ Every line should say `running`. The last two lines show the address of the pane
 | In the panel | It means | What to do |
 |---|---|---|
 | All services work, but nobody connects | The address of the server is probably blocked. | [Move to a new server](09-care.md), or [hide it](06-hiding.md). |
-| *The server in Iran does not answer* | It is off, or cut off. | Direct links still work. Look at that server. |
+| *The server in Iran does not answer* | It is off, or cut off. | Look at that server. If it takes long, turn off *Only through Iran* in *Tunnels*, so that everybody gets direct links. |
 | *No path to the server in Iran is open* | The connection between the servers is cut. | Wait. If it lasts, turn on [shutdown mode](07-shutdown.md). |
 | A service *does not run* | It could not start. | Turn it off and on. Look at *Technical details* at the end of the home page. |
 

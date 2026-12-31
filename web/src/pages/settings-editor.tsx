@@ -26,6 +26,7 @@ const pick = (s: ServerSettings): Draft => ({
   weights: s.weights,
   shutdownRate: s.shutdownRate,
   hiddenOnly: s.hiddenOnly,
+  directLinks: s.directLinks,
 });
 
 interface Parts {

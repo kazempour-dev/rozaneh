@@ -1147,6 +1147,7 @@ export interface components {
             address: string;
             canUndo: boolean;
             cdnPorts: number[] | null;
+            directLinks?: boolean;
             hiddenOnly: boolean;
             order: string[] | null;
             ports: {
@@ -1184,6 +1185,7 @@ export interface components {
             audience: "family" | "group";
         };
         Settings: {
+            directLinks?: boolean;
             hiddenOnly: boolean;
             ports: {
                 [key: string]: number;
@@ -1225,6 +1227,7 @@ export interface components {
             crowded: boolean;
             /** Format: int64 */
             devices: number;
+            direct: boolean;
             /** Format: date-time */
             expiresAt?: string;
             id: string;
@@ -1246,6 +1249,7 @@ export interface components {
             bundle: string;
             /** Format: int64 */
             devices: number;
+            direct?: boolean;
             /** Format: date-time */
             expiresAt?: string;
             nickname: string;

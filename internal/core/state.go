@@ -38,6 +38,9 @@ type Settings struct {
 	// ShutdownRate limits each heavy connection in shutdown mode, in bytes per second.
 	ShutdownRate int  `json:"shutdownRate"`
 	HiddenOnly   bool `json:"hiddenOnly"`
+	// DirectLinks gives everybody links straight to this server, although a
+	// server in Iran works. Without it, only chosen users get them.
+	DirectLinks bool `json:"directLinks,omitempty"`
 }
 
 // PortName names a public port that can be changed.

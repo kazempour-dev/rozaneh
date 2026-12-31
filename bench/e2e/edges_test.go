@@ -153,10 +153,35 @@ func TestOnlineEdge(t *testing.T) {
 	refused(t, other, "an expired code", asRoot(expired.Command))
 	other.stop()
 
+	t.Run("only through Iran", func(t *testing.T) { onlyIran(t, p, u) })
 	t.Run("services", func(t *testing.T) { throughEdge(t, p, client, u) })
 	t.Run("devices", func(t *testing.T) { devicesThroughEdge(t, p, client, u) })
 	t.Run("conditions", func(t *testing.T) { conditions(t, p, iran, client, u) })
 	t.Run("nothing about users on the edge", func(t *testing.T) { edgeKnowsNobody(t, p, iran, u) })
+}
+
+// onlyIran looks for the address of the server abroad in the links of a user.
+func onlyIran(t *testing.T, p *panel, u api.User) {
+	p.t = t
+	shown := func() (n int) {
+		for _, x := range p.links(u.ID).Profiles {
+			if strings.Contains(x.Text+x.Address, exitAddr) {
+				n++
+			}
+		}
+		return n
+	}
+	if n := shown(); n != 0 {
+		t.Errorf("%d links lead straight abroad", n)
+	}
+	edit := func(direct bool) {
+		p.do("PUT", "/users/"+u.ID, map[string]any{"nickname": u.Nickname, "bundle": u.Bundle, "services": u.Services, "quota": u.Quota, "period": u.Period, "devices": u.Devices, "direct": direct}, nil)
+	}
+	edit(true)
+	if shown() == 0 {
+		t.Error("the exception for one user gives no direct links")
+	}
+	edit(false)
 }
 
 // toEdge forbids the direct way, so that only the server in Iran can help.

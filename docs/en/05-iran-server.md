@@ -66,6 +66,15 @@ The causes that the panel shows, such as *UDP is probably blocked*, are estimate
 
 Loss on the way matters most for speed. Both servers send with BBR, a method of the Linux kernel that stays fast when packets get lost. In our simulated network with 100 ms delay and 3 % loss, one connection carried 58 Mbit/s with it and 1 Mbit/s without it.
 
+## Only through Iran
+
+Once a server in Iran works, the links of your users lead through it, and nobody gets the links called *Direct*, which go straight to the server abroad. So its IP address does not show in the links. The ways behind a CDN and the DNS path stay.
+
+- For one person, for example outside Iran: open that user, change the settings and turn on *Direct links too*.
+- For everybody: turn off *Only through Iran* in *Tunnels*. Do this when the server in Iran fails for some time.
+
+A user whose services cannot pass the server in Iran gets direct links, so that nobody is left without a way. Links that somebody has already saved still work: the services on the server abroad stay open.
+
 ## Hide its address
 
 The links through Iran show the IP address of that server. To show a domain instead, press *Hide the server in Iran behind a domain*: see [Hide the server](06-hiding.md#hide-the-server-in-iran-too).

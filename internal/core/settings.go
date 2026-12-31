@@ -115,6 +115,8 @@ const (
 	EffectExposed    EffectKind = "exposed"
 	EffectEdges      EffectKind = "edges"
 	EffectScores     EffectKind = "scores"
+	EffectDirect     EffectKind = "direct"
+	EffectOnlyIran   EffectKind = "onlyIran"
 )
 
 // Preview checks new settings and tells what they change for people.
@@ -157,6 +159,13 @@ func (c *Core) Preview(ctx context.Context, wanted Settings) ([]Effect, error) {
 	}
 	if wanted.Weights != old.Weights || wanted.ShutdownRate != old.ShutdownRate {
 		add(EffectScores, "")
+	}
+	if wanted.DirectLinks != old.DirectLinks {
+		kind := EffectOnlyIran
+		if wanted.DirectLinks {
+			kind = EffectDirect
+		}
+		add(kind, "")
 	}
 	return effects, nil
 }

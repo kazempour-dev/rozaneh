@@ -175,8 +175,8 @@ function Hidden({ state, edge, reload, change }: { state: Hiding; edge?: string;
       say("saved");
       return reload();
     }
-    const { services, ports, realityTarget, weights, shutdownRate } = await ask(api.GET("/settings"));
-    await ask(api.PUT("/settings", { body: { services, ports, realityTarget, weights, shutdownRate, hiddenOnly } }));
+    const { services, ports, realityTarget, weights, shutdownRate, directLinks } = await ask(api.GET("/settings"));
+    await ask(api.PUT("/settings", { body: { services, ports, realityTarget, weights, shutdownRate, directLinks, hiddenOnly } }));
     say("saved");
     await reload();
   };

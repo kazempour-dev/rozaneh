@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.4
+
+- Once a server in Iran works, the links of all users lead through it. The links called "Direct", which show the IP address of the server abroad, are no longer given out. "Only through Iran" on the page "Tunnels" turns this off for everybody, and "Direct links too" makes an exception for one user
+- A user whose services cannot pass the server in Iran still gets direct links
+
+**This changes the pages of your users after the update.** Links that somebody has already saved still work. Whoever is outside Iran may need the exception.
+
 ## 0.1.3
 
 - When the server in Iran gets a domain, the links show only this domain, as soon as its test succeeds. Before, the links with the IP address stayed until somebody turned on "Hidden only". The choice can be switched off in the form, and the page "Tunnels" says when the address is still visible

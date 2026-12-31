@@ -1200,6 +1200,9 @@
               "null"
             ]
           },
+          "directLinks": {
+            "type": "boolean"
+          },
           "hiddenOnly": {
             "type": "boolean"
           },
@@ -1347,6 +1350,9 @@
       "Settings": {
         "additionalProperties": false,
         "properties": {
+          "directLinks": {
+            "type": "boolean"
+          },
           "hiddenOnly": {
             "type": "boolean"
           },
@@ -1481,6 +1487,9 @@
             "format": "int64",
             "type": "integer"
           },
+          "direct": {
+            "type": "boolean"
+          },
           "expiresAt": {
             "format": "date-time",
             "type": "string"
@@ -1542,6 +1551,7 @@
           "connected",
           "relayed",
           "crowded",
+          "direct",
           "createdAt",
           "state"
         ],
@@ -1557,6 +1567,9 @@
           "devices": {
             "format": "int64",
             "type": "integer"
+          },
+          "direct": {
+            "type": "boolean"
           },
           "expiresAt": {
             "format": "date-time",

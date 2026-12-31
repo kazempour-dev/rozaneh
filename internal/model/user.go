@@ -56,7 +56,9 @@ type User struct {
 	Devices     int
 	ExpiresAt   time.Time
 	Paused      bool
-	CreatedAt   time.Time
+	// Direct users get links straight to the server abroad, next to those through Iran.
+	Direct    bool
+	CreatedAt time.Time
 	// Slot numbers the user inside the VPN networks. It is never shown.
 	Slot        int
 	Credentials Credentials

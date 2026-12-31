@@ -243,6 +243,9 @@ func (e Edge) relays(s *State, r relayed) bool {
 	return !e.HiddenOnly && s.open(r.service)
 }
 
+// worked reports whether the edge has ever answered.
+func (e Edge) worked() bool { return e.ParseReport().Version != "" }
+
 // behindCDN reports whether the edge has a domain and can protect the ports behind it.
 func (e Edge) behindCDN() bool { return e.Hidden != nil && e.ParseReport().Guards }
 

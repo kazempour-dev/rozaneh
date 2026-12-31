@@ -144,6 +144,26 @@ test("hiding shows its progress, its result and what stays visible", async ({ in
   await inspect(page);
 });
 
+test("the links lead through Iran, unless a user or everybody shall have direct ones", async ({ inside: page, t }) => {
+  await open(page, "tunnels");
+  const only = page.getByLabel(t("onlyIran"), { exact: true });
+  await expect(only).toBeChecked();
+  await only.uncheck();
+  await button(page, t("preview")).click();
+  await expect(page.getByText(t("effect.direct"))).toBeVisible();
+  await inspect(page);
+  await button(page, t("preview.apply")).click();
+  await expect(page.getByText(t("saved"))).toBeVisible();
+  await page.reload();
+  await expect(only).not.toBeChecked();
+  await only.check();
+  await button(page, t("preview")).click();
+  await button(page, t("preview.apply")).click();
+  await open(page, "users/new");
+  await expect(page.getByLabel(t("direct"), { exact: true })).not.toBeChecked();
+  await inspect(page);
+});
+
 test("the server in Iran gets a domain of its own", async ({ inside: page, t, language }, info) => {
   await open(page, "tunnels");
   await page.getByRole("link", { name: t("hide.edge"), exact: true }).click();

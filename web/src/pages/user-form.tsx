@@ -7,6 +7,7 @@ import { to } from "../route";
 import { Choice, Form } from "../ui/form";
 import { Waiting } from "../ui/parts";
 import { Words } from "../ui/terms";
+import { CheckField } from "./settings-editor";
 
 export const gigabyte = 2 ** 30;
 const day = 24 * 60 * 60 * 1000;
@@ -39,6 +40,7 @@ export function UserForm({ user, submit, button }: Props) {
   const id = useId();
   const { data: bundles, error, reload } = useBundles();
   const services = useQuery(useCallback(() => ask(api.GET("/overview")), []));
+  const edges = useQuery(useCallback(() => ask(api.GET("/edges")), []));
   const nameOf = useBundleName();
   const [nickname, setNickname] = useState(user?.nickname ?? "");
   const [bundle, setBundle] = useState(user?.bundle ?? "everyday");
@@ -46,6 +48,7 @@ export function UserForm({ user, submit, button }: Props) {
   const [period, setPeriod] = useState<Period>(periods.find((p) => p === user?.period) ?? "monthly");
   const [span, setSpan] = useState(user ? "keep" : "0");
   const [devices, setDevices] = useState(String(user?.devices ?? 3));
+  const [direct, setDirect] = useState(user?.direct ?? false);
   const [byHand, setByHand] = useState((user?.services ?? []).length > 0);
   const [chosen, setChosen] = useState<string[]>(user?.services ?? []);
 
@@ -62,6 +65,7 @@ export function UserForm({ user, submit, button }: Props) {
       quota: Math.round(Number(size) * gigabyte),
       period,
       devices: Number(devices),
+      direct,
       expiresAt: span === "keep" ? kept : days > 0 ? new Date(Date.now() + days * day).toISOString() : undefined,
     });
   };
@@ -171,6 +175,8 @@ export function UserForm({ user, submit, button }: Props) {
             keep={user && (user.expiresAt ? t("span.keep", { date: date(user.expiresAt) }) : t("span.keep.none"))}
           />
           <Chips legend="devices" help="devices.help" values={counts} value={devices} change={setDevices} unit="devices.unit" name={(n) => number(n)} />
+
+          {list(edges.data).length > 0 && <CheckField label="direct" help="direct.help" checked={direct} suggested={false} set={setDirect} />}
 
           <button type="submit" className="button main big" disabled={busy || (byHand && chosen.length === 0)}>
             {t(button)}

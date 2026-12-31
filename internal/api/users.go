@@ -31,7 +31,9 @@ type User struct {
 	// Relayed is how many of them come through a server in Iran.
 	Relayed int `json:"relayed"`
 	// Crowded is true while the user is held back for having too many devices.
-	Crowded   bool        `json:"crowded"`
+	Crowded bool `json:"crowded"`
+	// Direct users get links straight to the server abroad, next to those through Iran.
+	Direct    bool        `json:"direct"`
 	ExpiresAt *time.Time  `json:"expiresAt,omitempty"`
 	CreatedAt time.Time   `json:"createdAt"`
 	State     model.State `json:"state" enum:"active,paused,expired,exhausted"`
@@ -52,12 +54,13 @@ type userInput struct {
 	Quota    int64             `json:"quota"`
 	Period   model.Period      `json:"period" enum:"once,daily,weekly,monthly"`
 	Devices  int               `json:"devices"`
+	Direct   bool              `json:"direct,omitempty"`
 	// ExpiresAt is left out for a user without an end.
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 }
 
 func (in userInput) core() core.UserInput {
-	u := core.UserInput{Nickname: in.Nickname, BundleID: in.Bundle, Services: in.Services, Quota: in.Quota, Period: in.Period, Devices: in.Devices}
+	u := core.UserInput{Nickname: in.Nickname, BundleID: in.Bundle, Services: in.Services, Quota: in.Quota, Period: in.Period, Devices: in.Devices, Direct: in.Direct}
 	if in.ExpiresAt != nil {
 		u.Expires = in.ExpiresAt.UTC()
 	}
@@ -68,7 +71,7 @@ func (a *API) show(u model.User) User {
 	connected, blocked := a.Core.Devices()
 	shown := User{
 		ID: u.ID, Nickname: u.Nickname, Bundle: u.BundleID, Services: u.Services, Quota: u.QuotaBytes, Period: u.Period, Used: u.UsedBytes,
-		Total: u.TotalBytes, Devices: u.Devices, Connected: connected[u.Alias].Devices, Relayed: connected[u.Alias].Relayed, Crowded: blocked[u.Alias], CreatedAt: u.CreatedAt, State: u.StateAt(time.Now()),
+		Total: u.TotalBytes, Devices: u.Devices, Connected: connected[u.Alias].Devices, Relayed: connected[u.Alias].Relayed, Crowded: blocked[u.Alias], Direct: u.Direct, CreatedAt: u.CreatedAt, State: u.StateAt(time.Now()),
 	}
 	if shown.Services == nil {
 		shown.Services = []model.ServiceID{}
