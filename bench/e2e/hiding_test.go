@@ -21,10 +21,10 @@ import (
 const hiddenDomain = "www.hidden1.bench"
 
 // hide puts this server behind a domain, or the server in Iran with that ID.
-func (p *panel) hide(edge, domain, token string) *api.Problem {
+func (p *panel) hide(edge, domain, token string, only bool) *api.Problem {
 	p.t.Helper()
 	of := "/hiding?edge=" + edge
-	p.do("POST", of, map[string]string{"domain": domain, "token": token}, nil)
+	p.do("POST", of, map[string]any{"domain": domain, "token": token, "hiddenOnly": only}, nil)
 	var state api.Hiding
 	eventually(p.t, 3*time.Minute, "hiding ends", func() error {
 		if err := p.try("GET", of, nil, &state); err != nil {
@@ -70,14 +70,14 @@ func TestHiding(t *testing.T) {
 	p := installServer(t, exit, fromMirror, "")
 	p.setUp()
 
-	if problem := p.hide("", hiddenDomain, "wrong-token"); problem == nil || problem.Code != "cloudflareToken" {
+	if problem := p.hide("", hiddenDomain, "wrong-token", false); problem == nil || problem.Code != "cloudflareToken" {
 		t.Errorf("a wrong token: %v", problem)
 	}
-	if problem := p.hide("", "www.elsewhere.bench", "bench-token"); problem == nil || problem.Code != "cloudflareZone" {
+	if problem := p.hide("", "www.elsewhere.bench", "bench-token", false); problem == nil || problem.Code != "cloudflareZone" {
 		t.Errorf("a domain of somebody else: %v", problem)
 	}
 	start := time.Now()
-	if problem := p.hide("", hiddenDomain, "bench-token"); problem != nil {
+	if problem := p.hide("", hiddenDomain, "bench-token", false); problem != nil {
 		t.Fatalf("hiding: %v", problem)
 	}
 	t.Logf("hidden after %s", time.Since(start).Round(time.Second))
@@ -160,14 +160,11 @@ func TestHiddenEdge(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if problem := p.hide(e.ID, domain, "bench-token"); problem != nil {
+	if problem := p.hide(e.ID, domain, "bench-token", false); problem != nil {
 		t.Fatalf("hiding: %v", problem)
 	}
 	p.healthy()
 
-	only := func(on bool) {
-		p.do("PUT", "/edges/"+e.ID, map[string]any{"name": e.Name, "reverse": false, "hiddenOnly": on}, nil)
-	}
 	shown := func(what string) (found []string) {
 		for _, x := range p.links(u.ID).Profiles {
 			if strings.Contains(x.Text+x.Address, what) {
@@ -179,7 +176,9 @@ func TestHiddenEdge(t *testing.T) {
 	if len(shown(edgeAddr)) == 0 {
 		t.Error("the open ways through Iran are gone before anybody closed them")
 	}
-	only(true)
+	if problem := p.hide(e.ID, domain, "bench-token", true); problem != nil {
+		t.Fatalf("showing only the domain: %v", problem)
+	}
 	if left := shown(edgeAddr); len(left) > 0 {
 		t.Errorf("links still show the address of the server in Iran: %v", left)
 	}

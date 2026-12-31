@@ -244,6 +244,28 @@ func (c *Core) Unhide(ctx context.Context, host Host) error {
 	return c.Sync(ctx)
 }
 
+// ShowOnlyDomain takes the address of an edge out of all links.
+func (c *Core) ShowOnlyDomain(ctx context.Context, host Host) error {
+	return c.ChangeEdge(ctx, string(host), func(e *Edge) error { return e.SetHiddenOnly(true) })
+}
+
+// WithoutDomain counts the users who get no link with a domain, because their
+// services cannot run behind a CDN.
+func (c *Core) WithoutDomain(ctx context.Context) (int, error) {
+	users, err := c.Store.Users(ctx)
+	if err != nil {
+		return 0, err
+	}
+	bundles, err := c.bundles(ctx)
+	n := 0
+	for _, u := range users {
+		if !slices.ContainsFunc(model.Catalogue, func(s model.Service) bool { return s.Hideable && u.Offers(bundles[u.BundleID], s.ID) }) {
+			n++
+		}
+	}
+	return n, err
+}
+
 // SetHiddenOnly closes or opens the ways that show the address of the edge.
 func (e *Edge) SetHiddenOnly(only bool) error {
 	if only && e.Hidden == nil {

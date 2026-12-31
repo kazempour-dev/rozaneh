@@ -292,6 +292,8 @@ func disableStock(ctx context.Context, name string) error {
 			if _, err := run(ctx, "", "systemctl", "disable", "--now", u); err != nil {
 				return err
 			}
+			// It has already failed for want of settings, and would look like a problem of the server.
+			_, _ = run(ctx, "", "systemctl", "reset-failed", u)
 		}
 	}
 	return nil

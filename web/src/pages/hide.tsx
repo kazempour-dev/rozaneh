@@ -52,9 +52,11 @@ function HideForm({ edge, done }: { edge?: string; done: () => Promise<void> }) 
   const [domain, setDomain] = useState("");
   const [token, setToken] = useState("");
   const [ranges, setRanges] = useState("");
+  const [only, setOnly] = useState(true);
   const submit = async () => {
     const body = byHand ? { domain, ranges: ranges.split(/[\s,]+/).filter(Boolean) } : { domain, token };
-    await ask(api.POST("/hiding", { ...of(edge), body }));
+    const hiddenOnly = edge ? only : undefined;
+    await ask(api.POST("/hiding", { ...of(edge), body: { ...body, hiddenOnly } }));
     await done();
   };
   return (
@@ -126,6 +128,7 @@ function HideForm({ edge, done }: { edge?: string; done: () => Promise<void> }) 
               <p className="note">{t("hide.mode")}</p>
             </>
           )}
+          {edge && <CheckField label="hide.edge.only" help="hide.edge.only.help" checked={only} suggested set={setOnly} />}
           <button type="submit" className="button main big" disabled={busy}>
             {t(edge ? "hide.edge" : "hide")}
           </button>
@@ -184,7 +187,12 @@ function Hidden({ state, edge, reload, change }: { state: Hiding; edge?: string;
           <code className="ltr">{state.domain}</code>
         </p>
         <p>{t("hide.is.text")}</p>
-        {edge && !state.hiddenOnly && <p className="note">{t("hide.edge.stillSeen")}</p>}
+        {edge && !state.hiddenOnly && <p className="note bad">{t("hide.edge.stillSeen")}</p>}
+        {state.without > 0 && (
+          <p className="note">
+            {t("hide.without", { n: state.without })} <a href={to("users", "bundles")}>{t("bundles")}</a>
+          </p>
+        )}
         <CheckField label="hiddenOnly" help={edge ? "hiddenOnly.edge.help" : "hiddenOnly.help"} checked={state.hiddenOnly} set={setAsking} />
         <div className="row">
           <Act run={() => ask(api.POST("/hiding/check", of(edge))).then(reload)}>{t("hide.check")}</Act>

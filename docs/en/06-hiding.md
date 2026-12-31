@@ -37,8 +37,10 @@ user → CDN → server in Iran → tunnel → server abroad → internet
 
 1. In *Tunnels*, press *Hide the server in Iran behind a domain* next to the server.
 2. Type a new name, such as `ir.example.com`. Do not use the name of the server abroad. If that one already has a Cloudflare token for the same domain, leave the token empty.
-3. When it says *The hidden way is open*, let one user open the personal page again and connect with the way that has *Iran* and *CDN* in its name.
-4. If it works, turn on *Hidden only*. From then on, no link shows the IP address of the server in Iran.
+3. Leave *Show only the domain in the links* on. When the test of the domain succeeds, every link with the IP address of the server in Iran goes away. If it fails, nothing closes.
+4. When it says *The hidden way is open*, your users open their personal page again. The ways through Iran now have *Iran* and *CDN* in their names. Let one user inside Iran try them. If they do not work there, turn off *Hidden only*.
+
+Only VLESS XHTTP and Trojan can pass a CDN. REALITY, Hysteria 2, AmneziaWG, OpenConnect and OpenVPN then no longer go through the server in Iran. Users whose bundle has neither of the two get no link with the domain; the panel tells you how many they are.
 
 Know this before you start:
 

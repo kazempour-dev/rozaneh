@@ -994,6 +994,8 @@ export interface components {
             manual: boolean;
             running: boolean;
             step?: string;
+            /** Format: int64 */
+            without: number;
         };
         HistoryPoint: {
             active: boolean;
@@ -1016,6 +1018,7 @@ export interface components {
         };
         InputHidingBody: {
             domain: string;
+            hiddenOnly?: boolean;
             ranges?: string[] | null;
             token?: string;
         };

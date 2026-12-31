@@ -577,11 +577,16 @@
           },
           "step": {
             "type": "string"
+          },
+          "without": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "required": [
           "manual",
           "hiddenOnly",
+          "without",
           "running"
         ],
         "type": "object"
@@ -653,6 +658,9 @@
           "domain": {
             "maxLength": 260,
             "type": "string"
+          },
+          "hiddenOnly": {
+            "type": "boolean"
           },
           "ranges": {
             "items": {

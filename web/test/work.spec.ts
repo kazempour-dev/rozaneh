@@ -157,16 +157,18 @@ test("the server in Iran gets a domain of its own", async ({ inside: page, t }, 
     const edge = new URL(route.request().url()).searchParams.get("edge");
     if (route.request().method() === "POST") {
       asked = { edge, body: route.request().postDataJSON() as unknown };
-      state = { domain: "iran.example.com", hiddenOnly: false, manual: false, running: false };
+      state = { domain: "iran.example.com", hiddenOnly: false, manual: false, running: false, without: 2 };
       return route.fulfill({ status: 204 });
     }
     return route.fulfill({ json: edge ? state : {} });
   });
   await page.getByLabel(t("domain"), { exact: true }).fill("iran.example.com");
+  await expect(page.getByLabel(t("hide.edge.only"))).toBeChecked();
   await button(page, t("hide.edge")).click();
   await expect(page.getByRole("heading", { name: t("hide.is") })).toBeVisible();
-  expect(asked).toEqual({ edge: page.url().split("/").pop(), body: { domain: "iran.example.com", token: "" } });
+  expect(asked).toEqual({ edge: page.url().split("/").pop(), body: { domain: "iran.example.com", token: "", hiddenOnly: true } });
   await expect(page.getByText(t("hide.edge.stillSeen"))).toBeVisible();
+  await expect(page.getByText(t("hide.without").split("{n}")[1]?.trim() ?? "")).toBeVisible();
   await inspect(page);
 });
 

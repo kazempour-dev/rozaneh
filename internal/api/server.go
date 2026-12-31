@@ -62,6 +62,8 @@ type Hiding struct {
 	Domain     string `json:"domain,omitempty"`
 	Manual     bool   `json:"manual"`
 	HiddenOnly bool   `json:"hiddenOnly"`
+	// Without counts the users whose services cannot run behind a domain.
+	Without int `json:"without"`
 	// Step and Error follow a running change.
 	Step    core.HideStep `json:"step,omitempty"`
 	Running bool          `json:"running"`
@@ -112,6 +114,8 @@ type (
 			// Without both, an edge uses the token of this server's own domain.
 			Token  string         `json:"token,omitempty" maxLength:"200"`
 			Ranges []netip.Prefix `json:"ranges,omitempty" maxItems:"1000"`
+			// HiddenOnly closes the ways that show the address of an edge, once the domain works.
+			HiddenOnly bool `json:"hiddenOnly,omitempty"`
 		}
 	}
 	panelAddress struct {
@@ -225,7 +229,11 @@ func (a *API) hidingState(ctx context.Context, host core.Host) (Hiding, error) {
 		}
 		hidden, only = e.Hidden, e.HiddenOnly
 	}
-	state := Hiding{HiddenOnly: only}
+	without, err := a.Core.WithoutDomain(ctx)
+	if err != nil {
+		return Hiding{}, err
+	}
+	state := Hiding{HiddenOnly: only, Without: without}
 	if hidden != nil {
 		state.Domain, state.Manual = hidden.Domain, hidden.Manual
 	}
@@ -278,10 +286,16 @@ func (a *API) hidingOperations(h huma.API) {
 			return nil, err
 		}
 		err = a.startHiding(ctx, in.Edge, func(ctx context.Context, progress func(core.HideStep)) error {
+			var err error
 			if len(b.Ranges) > 0 {
-				return a.Core.HideByHand(ctx, in.Edge, domain, b.Ranges, progress)
+				err = a.Core.HideByHand(ctx, in.Edge, domain, b.Ranges, progress)
+			} else {
+				err = a.Core.Hide(ctx, in.Edge, domain, b.Token, progress)
 			}
-			return a.Core.Hide(ctx, in.Edge, domain, b.Token, progress)
+			if err != nil || in.Edge == core.Here || !b.HiddenOnly {
+				return err
+			}
+			return a.Core.ShowOnlyDomain(ctx, in.Edge)
 		})
 		if err != nil {
 			return nil, err

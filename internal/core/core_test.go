@@ -389,7 +389,11 @@ func TestEdgeBehindItsOwnDomain(t *testing.T) {
 	if domain, address := shows(); !domain || !address {
 		t.Fatalf("links with the domain: %v, with the address: %v", domain, address)
 	}
-	must(t, c.ChangeEdge(ctx, e.ID, func(e *Edge) error { return e.SetHiddenOnly(true) }))
+	must(t, c.ShowOnlyDomain(ctx, Host(e.ID)))
+	add(t, c, UserInput{Nickname: "calls only", BundleID: "calls"})
+	if n, err := c.WithoutDomain(ctx); err != nil || n != 1 {
+		t.Fatalf("%d users get no link with the domain, want 1: %v", n, err)
+	}
 	if domain, address := shows(); !domain || address {
 		t.Fatalf("hidden only: links with the domain: %v, with the address: %v", domain, address)
 	}

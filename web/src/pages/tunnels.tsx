@@ -93,6 +93,11 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
           {t(edge.hiddenOnly ? "edge.domain.only" : "edge.domain")} <code className="ltr">{edge.domain}</code>
         </p>
       )}
+      {edge.domain && !edge.hiddenOnly && (
+        <p className="note bad">
+          {t("hide.edge.stillSeen")} <a href={to("hide", edge.id)}>{t("edge.domain.manage")}</a>
+        </p>
+      )}
       {!edge.online && <p>{t("edge.away.text")}</p>}
       {edge.online && !edge.counts && <p className="bad">{t("edge.counts")}</p>}
       <Paths paths={list(edge.paths)} />

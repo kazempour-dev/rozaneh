@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.1.3
+
+- When the server in Iran gets a domain, the links show only this domain, as soon as its test succeeds. Before, the links with the IP address stayed until somebody turned on "Hidden only". The choice can be switched off in the form, and the page "Tunnels" says when the address is still visible
+- The panel tells how many users get no link with a domain, because their bundle has neither VLESS XHTTP nor Trojan
+- Installing and updating work where the server of Sigstore refuses the country, as it does in Iran. Before, the installer said that the signature is not valid, although the file was good. The signature is checked as strictly as before
+- The installer tells a failed download apart from a wrong signature
+- The unused service that comes with the OpenConnect package no longer shows as failed
+
+**If the server in Iran already has a domain:** open *Tunnels*, *The domain of this server*, and turn on *Hidden only*. Your users must open their personal page again.
+
 ## 0.1.2
 
 - Devices that come through a server in Iran are counted, and their limit holds. Before, they counted as none. The panel shows how many people and devices come through Iran. No address leaves the server in Iran
