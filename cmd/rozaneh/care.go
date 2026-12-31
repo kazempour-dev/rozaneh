@@ -1,7 +1,6 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"errors"
 	"flag"
@@ -39,7 +38,7 @@ func status(ctx context.Context, args []string) error {
 	for _, name := range role.Units() {
 		running[name] = system.Running(ctx, name)
 	}
-	services, err := agent.NewClient().Services(ctx)
+	services, broken := agent.NewClient().Services(ctx)
 	maps.Copy(running, services)
 	for _, name := range slices.Sorted(maps.Keys(running)) {
 		if running[name] {
@@ -48,13 +47,15 @@ func status(ctx context.Context, args []string) error {
 			console.ValueText("service", "stopped", name)
 		}
 	}
-	if err != nil || role == system.Edge {
-		return err
+	if role == system.Edge {
+		return broken
 	}
-	return withCore(ctx, func(c *core.Core) error {
+	return errors.Join(broken, withCore(ctx, func(c *core.Core) error {
+		name, err := username(ctx, c)
 		console.Value("address", c.PanelOrigin()+c.Config.Path)
-		return nil
-	})
+		console.Value("username", name)
+		return err
+	}))
 }
 
 func update(ctx context.Context, args []string) error {
@@ -124,6 +125,34 @@ func resetAdmin(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	return o.replaceAdmin(ctx, "reset")
+}
+
+func resetPassword(ctx context.Context, args []string) error {
+	var o installOptions
+	err := parse("reset-password", args, func(f *flag.FlagSet) {
+		f.StringVar(&o.passwordFile, "password-file", "", "file with the new password (default: random password)")
+	})
+	if err != nil {
+		return err
+	}
+	err = withCore(ctx, func(c *core.Core) error {
+		o.username, err = username(ctx, c)
+		return err
+	})
+	if err != nil {
+		return err
+	}
+	return o.replaceAdmin(ctx, "resetPassword")
+}
+
+func username(ctx context.Context, c *core.Core) (string, error) {
+	security, err := auth.New(c.Store).Security(ctx)
+	return security.Username, err
+}
+
+// replaceAdmin ends every other way to sign in, because whoever asks for it may have lost them all.
+func (o installOptions) replaceAdmin(ctx context.Context, done string) error {
 	next, err := o.administrator()
 	if err != nil {
 		return err
@@ -137,7 +166,7 @@ func resetAdmin(ctx context.Context, args []string) error {
 	}
 	console.Value("username", next.name)
 	console.Value("password", next.password)
-	console.Say("reset")
+	console.Say(done)
 	return nil
 }
 
@@ -155,7 +184,7 @@ func makeBackup(ctx context.Context, args []string) error {
 	if path == "" {
 		path = "rozaneh-" + time.Now().UTC().Format("2006-01-02-1504") + ".backup"
 	}
-	password, err := askPassword()
+	password, err := askPassword(ctx)
 	if err != nil {
 		return err
 	}
@@ -192,7 +221,7 @@ func restore(ctx context.Context, args []string) error {
 	if system.Current() != system.Server {
 		return errNotInstalled
 	}
-	content, err := readBackup(path)
+	content, err := readBackup(ctx, path)
 	if err != nil {
 		return err
 	}
@@ -216,19 +245,15 @@ func uninstall(ctx context.Context, args []string) error {
 	if err := parse("uninstall", args, func(f *flag.FlagSet) { f.BoolVar(&yes, "yes", false, "do not ask") }); err != nil {
 		return err
 	}
-	role := system.Current()
-	if role == system.None {
+	if !system.Present() {
 		return errNotInstalled
 	}
 	if !yes {
-		console.Say("uninstallAsk")
-		line, _ := bufio.NewReader(os.Stdin).ReadString('\n')
-		if strings.TrimSpace(line) != "yes" {
-			console.Say("cancelled")
-			return nil
+		if sure, err := confirm(ctx, "uninstallAsk"); err != nil || !sure {
+			return err
 		}
 	}
-	packages, err := system.Uninstall(ctx, role)
+	packages, err := system.Uninstall(ctx)
 	if err != nil {
 		return err
 	}

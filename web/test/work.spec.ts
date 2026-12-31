@@ -144,6 +144,32 @@ test("hiding shows its progress, its result and what stays visible", async ({ in
   await inspect(page);
 });
 
+test("the server in Iran gets a domain of its own", async ({ inside: page, t }, info) => {
+  await open(page, "tunnels");
+  await page.getByRole("link", { name: t("hide.edge"), exact: true }).click();
+  await expect(page.getByRole("heading", { name: t("hide.edge"), exact: true })).toBeVisible();
+  await expect(page.getByText(t("hide.edge.shutdown"))).toBeVisible();
+  await page.screenshot({ path: `../test-results/pages/${info.project.name}/hide-edge.png`, fullPage: true });
+  await inspect(page);
+  let asked: { edge: string | null; body: unknown } | undefined;
+  let state: object = { hiddenOnly: false, manual: false, running: false };
+  await page.route(/\/api\/hiding(\?|$)/, async (route) => {
+    const edge = new URL(route.request().url()).searchParams.get("edge");
+    if (route.request().method() === "POST") {
+      asked = { edge, body: route.request().postDataJSON() as unknown };
+      state = { domain: "iran.example.com", hiddenOnly: false, manual: false, running: false };
+      return route.fulfill({ status: 204 });
+    }
+    return route.fulfill({ json: edge ? state : {} });
+  });
+  await page.getByLabel(t("domain"), { exact: true }).fill("iran.example.com");
+  await button(page, t("hide.edge")).click();
+  await expect(page.getByRole("heading", { name: t("hide.is") })).toBeVisible();
+  expect(asked).toEqual({ edge: page.url().split("/").pop(), body: { domain: "iran.example.com", token: "" } });
+  await expect(page.getByText(t("hide.edge.stillSeen"))).toBeVisible();
+  await inspect(page);
+});
+
 test("a backup can be made, downloaded and restored", async ({ page, fresh, t }) => {
   await signIn(page, fresh, t);
   await button(page, t("setup.build")).click();

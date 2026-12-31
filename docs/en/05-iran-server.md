@@ -7,7 +7,7 @@ This is optional. A server in Iran passes encrypted traffic on to your server ab
 ## What you need
 
 - your server abroad with Rozaneh
-- a second server in Iran, clean, with Ubuntu 22.04, Ubuntu 24.04 or Debian 12, that does nothing else
+- a second server in Iran, clean, with Ubuntu 22.04, 24.04 or 26.04, or Debian 12, that does nothing else
 
 ## Join it
 
@@ -22,7 +22,7 @@ You see this:
 
 ```text
 Downloading the program from the server abroad...
-Installing version 0.1.0...
+Installing version 0.1.1...
 This server has joined. Return to the panel; the paths appear there within a minute.
 ```
 
@@ -63,6 +63,12 @@ Several tunnels are open at the same time. Rozaneh tests each with real data, ch
 | DNS path | from Iran to abroad | very slow; for a shutdown |
 
 The causes that the panel shows, such as *UDP is probably blocked*, are estimates.
+
+Loss on the way matters most for speed. Both servers send with BBR, a method of the Linux kernel that stays fast when packets get lost. In our simulated network with 100 ms delay and 3 % loss, one connection carried 58 Mbit/s with it and 1 Mbit/s without it.
+
+## Hide its address
+
+The links through Iran show the IP address of that server. To show a domain instead, press *Hide the server in Iran behind a domain*: see [Hide the server](06-hiding.md#hide-the-server-in-iran-too).
 
 ## Remove it
 

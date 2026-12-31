@@ -1,6 +1,6 @@
 # نصب روزنه
 
-یک سرور خالی بیرون از ایران با Ubuntu 22.04، Ubuntu 24.04 یا Debian 12 لازم دارید و باید به آن وصل باشید: [انتخاب سرور](01-server.md).
+یک سرور خالی بیرون از ایران با Ubuntu 22.04، 24.04 یا 26.04، یا Debian 12 لازم دارید و باید به آن وصل باشید: [انتخاب سرور](01-server.md).
 
 ## با اینترنت
 
@@ -17,8 +17,8 @@ bash <(curl -fsSL https://raw.githubusercontent.com/kazempour-dev/rozaneh/main/i
 همهٔ پیام‌ها هم فارسی و هم انگلیسی‌اند. در پایان این را با مقدارهای خودتان می‌بینید؛ یک QR از آدرس هم هست:
 
 ```text
-در حال دریافت نسخهٔ 0.1.0 و بررسی امضای آن...
-در حال نصب نسخهٔ 0.1.0...
+در حال دریافت نسخهٔ 0.1.1 و بررسی امضای آن...
+در حال نصب نسخهٔ 0.1.1...
 در حال گرفتن گواهی معتبر برای آدرس این سرور...
   آدرس / Address: https://203.0.113.10:41533/k3v9example2/‎
   نام کاربری / Username: ••••••••
@@ -27,6 +27,28 @@ bash <(curl -fsSL https://raw.githubusercontent.com/kazempour-dev/rozaneh/main/i
 ```
 
 **همین حالا آدرس، نام کاربری و رمز عبور را ذخیره کنید**؛ بهترین جا یک برنامهٔ مدیریت رمز است. خود آدرس هم بخشی از راز است: کسی که قسمت آخرش را نداشته باشد، یک سایت معمولی می‌بیند.
+
+### بعدها، روی خود سرور
+
+همین یک دستور یک فهرست کوچک در ترمینال باز می‌کند:
+
+```bash
+rozaneh
+```
+
+```text
+روزنه: شمارهٔ یک کار را بنویسید و Enter بزنید
+  1) وضعیت، آدرس پنل و نام کاربری
+  2) رمز عبور تازه
+  3) نام کاربری و رمز عبور تازه
+  4) ساختن پشتیبان
+  5) به‌روزرسانی
+  6) برگشتن به نسخهٔ قبلی
+  7) حذف کامل روزنه
+  0) خروج
+```
+
+اگر root نیستید، `sudo` را اول آن بگذارید. رمز عبور فقط به شکل قفل‌شده ذخیره می‌شود و هیچ‌کس، حتی این فهرست، نمی‌تواند دوباره نشانش دهد. به‌جایش رمز تازه می‌سازد و کاربران و تنظیم‌هایتان همان‌طور می‌مانند.
 
 ### اگر اثر انگشت نشان داده شد
 
@@ -46,32 +68,32 @@ bash <(curl -fsSL https://raw.githubusercontent.com/kazempour-dev/rozaneh/main/i
 
 اگر سرور به GitHub نمی‌رسد، از بستهٔ آفلاین استفاده کنید: یک فایل که همه چیز در آن هست.
 
-1. با کامپیوتری که اینترنت دارد، [صفحهٔ نسخه‌ها](https://github.com/kazempour-dev/rozaneh/releases) را باز کنید و دو فایل را بگیرید: `rozaneh-0.1.0-offline-linux-amd64.tar.gz` و `SHA256SUMS`. اگر پردازندهٔ سرور ARM است (دستور `uname -m` می‌نویسد `aarch64`)، به‌جای `amd64` فایل `arm64` را بگیرید.
+1. با کامپیوتری که اینترنت دارد، [صفحهٔ نسخه‌ها](https://github.com/kazempour-dev/rozaneh/releases) را باز کنید و دو فایل را بگیرید: `rozaneh-0.1.1-offline-linux-amd64.tar.gz` و `SHA256SUMS`. اگر پردازندهٔ سرور ARM است (دستور `uname -m` می‌نویسد `aarch64`)، به‌جای `amd64` فایل `arm64` را بگیرید.
 2. چک‌سام فایل را با خط همان فایل در `SHA256SUMS` مقایسه کنید. باید یکی باشند.
 
    ویندوز (PowerShell):
 
    ```powershell
-   Get-FileHash rozaneh-0.1.0-offline-linux-amd64.tar.gz
+   Get-FileHash rozaneh-0.1.1-offline-linux-amd64.tar.gz
    ```
 
    مک و لینوکس:
 
    ```bash
-   shasum -a 256 rozaneh-0.1.0-offline-linux-amd64.tar.gz
+   shasum -a 256 rozaneh-0.1.1-offline-linux-amd64.tar.gz
    ```
 
 3. از کامپیوتر خودتان فایل را به سرور بفرستید:
 
    ```bash
-   scp rozaneh-0.1.0-offline-linux-amd64.tar.gz root@203.0.113.10:/root/
+   scp rozaneh-0.1.1-offline-linux-amd64.tar.gz root@203.0.113.10:/root/
    ```
 
 4. روی سرور آن را باز کنید و نصب را شروع کنید:
 
    ```bash
    mkdir -p /root/rozaneh-setup
-   tar -xzf /root/rozaneh-0.1.0-offline-linux-amd64.tar.gz -C /root/rozaneh-setup --strip-components=1
+   tar -xzf /root/rozaneh-0.1.1-offline-linux-amd64.tar.gz -C /root/rozaneh-setup --strip-components=1
    bash /root/rozaneh-setup/install.sh
    ```
 
@@ -83,7 +105,7 @@ bash <(curl -fsSL https://raw.githubusercontent.com/kazempour-dev/rozaneh/main/i
 
 ```bash
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity https://github.com/kazempour-dev/rozaneh/.github/workflows/release.yml@refs/tags/v0.1.0 \
+  --certificate-identity https://github.com/kazempour-dev/rozaneh/.github/workflows/release.yml@refs/tags/v0.1.1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
 ```

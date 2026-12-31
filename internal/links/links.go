@@ -32,6 +32,8 @@ type Reality struct {
 
 // Hidden is a service behind a CDN.
 type Hidden struct {
+	// Label names the server behind the CDN. It is empty for the server abroad.
+	Label      string
 	Domain     string
 	Port       uint16
 	Path       string
@@ -78,8 +80,8 @@ type Server struct {
 	XHTTP         Port
 	Trojan        Port
 	Hysteria2     Port
-	XHTTPHidden   *Hidden
-	TrojanHidden  *Hidden
+	XHTTPHidden   []Hidden
+	TrojanHidden  []Hidden
 	AmneziaWG     *awg.Params
 	OpenConnect   *Port
 	OpenVPN       map[string]uint16
@@ -125,13 +127,13 @@ func Build(s Server, u model.User, peer awg.Peer, offers func(model.ServiceID) b
 		case model.Reality:
 			b.eachHost(s.Reality, b.reality)
 		case model.XHTTP:
-			if s.XHTTPHidden != nil {
-				b.xhttpHidden(*s.XHTTPHidden)
+			for _, h := range s.XHTTPHidden {
+				b.xhttpHidden(h)
 			}
 			b.eachHost(s.XHTTP, b.xhttp)
 		case model.Trojan:
-			if s.TrojanHidden != nil {
-				b.trojanHidden(*s.TrojanHidden)
+			for _, h := range s.TrojanHidden {
+				b.trojanHidden(h)
 			}
 			b.eachHost(s.Trojan, b.trojan)
 		case model.Hysteria2:
@@ -176,6 +178,13 @@ func title(name string, h Host) string {
 		return name
 	}
 	return name + " (" + h.Label + ")"
+}
+
+func (h Hidden) title(name string) string {
+	if h.Label == "" {
+		return name + " (CDN)"
+	}
+	return name + " (" + h.Label + ", CDN)"
 }
 
 func share(scheme, user, host string, port uint16, query url.Values, name string) string {
@@ -226,7 +235,7 @@ func (b *builder) xhttp(h Host, p Port) {
 }
 
 func (b *builder) xhttpHidden(h Hidden) {
-	const name = "VLESS XHTTP (CDN)"
+	name := h.title("VLESS XHTTP")
 	q := url.Values{
 		"type": {"xhttp"}, "encryption": {h.Encryption}, "security": {"tls"}, "path": {h.Path}, "mode": {"auto"},
 		"host": {h.Domain}, "sni": {h.Domain}, "fp": {"chrome"}, "alpn": {"h2"},
@@ -261,7 +270,7 @@ func (b *builder) trojan(h Host, p Port) {
 }
 
 func (b *builder) trojanHidden(h Hidden) {
-	const name = "Trojan (CDN)"
+	name := h.title("Trojan")
 	q := url.Values{
 		"type": {"ws"}, "security": {"tls"}, "path": {h.Path}, "host": {h.Domain}, "sni": {h.Domain}, "fp": {"chrome"}, "alpn": {"http/1.1"},
 	}

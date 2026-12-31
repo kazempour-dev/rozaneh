@@ -16,7 +16,13 @@ import (
 // command, three answers and one link, and then through every service.
 func TestServices(t *testing.T) {
 	world, _ := outside(t)
-	exit := boot(t, "exit", "noble", "abroad", exitAddr)
+	for _, system := range []string{"noble", "resolute"} {
+		t.Run(system, func(t *testing.T) { services(t, world, system) })
+	}
+}
+
+func services(t *testing.T, world machine, system string) {
+	exit := boot(t, "exit", system, "abroad", exitAddr)
 	client := boot(t, "client", "tools", "iran", clientAddr)
 
 	start := time.Now()

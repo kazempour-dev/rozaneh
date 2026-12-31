@@ -958,6 +958,8 @@ export interface components {
         };
         Edge: {
             address: string;
+            domain?: string;
+            hiddenOnly: boolean;
             id: string;
             /** Format: date-time */
             lastSeen: string;
@@ -969,6 +971,7 @@ export interface components {
             version: string;
         };
         EditEdgeBody: {
+            hiddenOnly?: boolean;
             name: string;
             reverse: boolean;
         };
@@ -1829,7 +1832,9 @@ export interface operations {
     };
     getHiding: {
         parameters: {
-            query?: never;
+            query?: {
+                edge?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1858,7 +1863,9 @@ export interface operations {
     };
     hide: {
         parameters: {
-            query?: never;
+            query?: {
+                edge?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1891,7 +1898,9 @@ export interface operations {
     };
     unhide: {
         parameters: {
-            query?: never;
+            query?: {
+                edge?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1918,7 +1927,9 @@ export interface operations {
     };
     checkHiding: {
         parameters: {
-            query?: never;
+            query?: {
+                edge?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1947,7 +1958,9 @@ export interface operations {
     };
     findLeaks: {
         parameters: {
-            query?: never;
+            query?: {
+                edge?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;

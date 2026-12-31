@@ -34,16 +34,17 @@ type command struct {
 }
 
 var commands = map[string]command{
-	"install":     {run: install, root: true, help: "install from an unpacked release, or repair an installation"},
-	"join":        {run: join, root: true, help: "join this server to a server abroad"},
-	"status":      {run: status, root: true, help: "show what runs"},
-	"update":      {run: update, root: true, help: "update to the newest version, or from --file"},
-	"rollback":    {run: rollback, root: true, help: "return to the version before the last update"},
-	"reset-admin": {run: resetAdmin, root: true, help: "make a new username and password"},
-	"backup":      {run: makeBackup, root: true, help: "write an encrypted backup"},
-	"restore":     {run: restore, root: true, help: "replace everything with a backup"},
-	"uninstall":   {run: uninstall, root: true, help: "remove Rozaneh and its data"},
-	"version":     {run: version, help: "print the version"},
+	"install":        {run: install, root: true, help: "install from an unpacked release, or repair an installation"},
+	"join":           {run: join, root: true, help: "join this server to a server abroad"},
+	"status":         {run: status, root: true, help: "show what runs, the address of the panel and the username"},
+	"update":         {run: update, root: true, help: "update to the newest version, or from --file"},
+	"rollback":       {run: rollback, root: true, help: "return to the version before the last update"},
+	"reset-admin":    {run: resetAdmin, root: true, help: "make a new username and password"},
+	"reset-password": {run: resetPassword, root: true, help: "make a new password and keep the username"},
+	"backup":         {run: makeBackup, root: true, help: "write an encrypted backup"},
+	"restore":        {run: restore, root: true, help: "replace everything with a backup"},
+	"uninstall":      {run: uninstall, root: true, help: "remove Rozaneh and its data"},
+	"version":        {run: version, help: "print the version"},
 
 	"panel":             {run: runPanel, internal: true},
 	"agent":             {run: runAgent, internal: true},
@@ -55,7 +56,7 @@ var commands = map[string]command{
 	openvpn.AuthCommand: {run: openVPNAuth, internal: true},
 }
 
-var order = []string{"install", "join", "status", "update", "rollback", "reset-admin", "backup", "restore", "uninstall", "version"}
+var order = []string{"install", "join", "status", "update", "rollback", "reset-password", "reset-admin", "backup", "restore", "uninstall", "version"}
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -63,6 +64,8 @@ func main() {
 	stop()
 	switch {
 	case err == nil:
+	case errors.Is(err, context.Canceled):
+		os.Exit(130)
 	case errors.Is(err, flag.ErrHelp):
 		os.Exit(2)
 	default:
@@ -98,6 +101,12 @@ var (
 
 func dispatch(ctx context.Context, args []string) error {
 	if len(args) == 0 {
+		if atTerminal() && system.Present() {
+			if os.Geteuid() != 0 {
+				return errRoot
+			}
+			return menu(ctx)
+		}
 		usage()
 		return flag.ErrHelp
 	}
@@ -115,7 +124,7 @@ func dispatch(ctx context.Context, args []string) error {
 func usage() {
 	fmt.Fprintln(os.Stderr, "rozaneh <command> [options]")
 	for _, name := range order {
-		fmt.Fprintf(os.Stderr, "  %-12s %s\n", name, commands[name].help)
+		fmt.Fprintf(os.Stderr, "  %-14s %s\n", name, commands[name].help)
 	}
 }
 

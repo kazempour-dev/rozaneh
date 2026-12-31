@@ -113,7 +113,7 @@ func (a *Agent) Apply(ctx context.Context, wanted Desired) Report {
 		}
 		report.Units = append(report.Units, r)
 	}
-	if err := a.removeOthers(ctx, plans); err != nil {
+	if err := removeOthers(ctx, plans); err != nil {
 		report.Error = err.Error()
 	}
 	if !report.OK() {
@@ -141,6 +141,9 @@ func (a *Agent) prepare(ctx context.Context, wanted Desired, plans []driver.Plan
 		return err
 	}
 	if _, err := run(ctx, rules, "nft", "-f", "-"); err != nil {
+		return err
+	}
+	if err := useBBR(); err != nil {
 		return err
 	}
 	if len(wanted.networks()) > 0 {
@@ -474,9 +477,9 @@ func (a *Agent) restorePlan(ctx context.Context, plan driver.Plan) error {
 	return start(ctx, previous)
 }
 
-func (a *Agent) removeOthers(ctx context.Context, plans []driver.Plan) error {
+func removeOthers(ctx context.Context, plans []driver.Plan) error {
 	entries, err := os.ReadDir(StateDir + "units")
-	if err != nil {
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
 	var errs []error
@@ -506,11 +509,10 @@ func removeUnit(ctx context.Context, name string) error {
 }
 
 // RemoveAll stops and deletes every service. Uninstalling uses it.
-func (a *Agent) RemoveAll(ctx context.Context) error {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-	err := a.removeOthers(ctx, nil)
+func RemoveAll(ctx context.Context) error {
+	err := removeOthers(ctx, nil)
 	_, _ = run(ctx, "", "nft", "delete", "table", "inet", "rozaneh")
+	leaveBBR()
 	return errors.Join(err, os.RemoveAll(forwarding), closeHostFirewall(ctx))
 }
 

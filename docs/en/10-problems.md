@@ -9,7 +9,7 @@
 rozaneh status
 ```
 
-Every line should say `running`. The last line shows the address of the panel.
+Every line should say `running`. The last two lines show the address of the panel and the username. For everything else, such as a new password, run `rozaneh` alone: it opens a menu.
 
 ## Installing
 
@@ -18,7 +18,7 @@ Every line should say `running`. The last line shows the address of the panel.
 | *This needs root* | Run `sudo -i`, then the command again. |
 | *The signature is not valid* | Nothing was installed. Try again. If it stays, do not use this download, and tell the project. |
 | *The package servers of the system could not be reached* | The internet of the server is slow or closed. Wait and run the command again, or use the [offline bundle](02-install.md). |
-| *Rozaneh needs Ubuntu 22.04, Ubuntu 24.04 or Debian 12* | Install one of these systems in the panel of the company. This deletes the server. |
+| *Rozaneh needs Ubuntu 22.04, 24.04 or 26.04, or Debian 12* | Install one of these systems in the panel of the company. This deletes the server. |
 | *The public address of this server could not be found* | Add `--address` and the address. |
 
 ## The panel does not open

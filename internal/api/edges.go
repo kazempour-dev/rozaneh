@@ -28,6 +28,9 @@ type Edge struct {
 	Version  string    `json:"version"`
 	Problem  string    `json:"problem,omitempty"`
 	Paths    []Path    `json:"paths"`
+	// Domain is the edge's own name behind a CDN.
+	Domain     string `json:"domain,omitempty"`
+	HiddenOnly bool   `json:"hiddenOnly"`
 }
 
 // Path is one window of the wall.
@@ -73,7 +76,10 @@ func showEdge(e core.Edge, now time.Time) Edge {
 	report := e.ParseReport()
 	shown := Edge{
 		ID: e.ID, Name: e.Name, Address: e.Address.String(), Online: e.Online(now), Reverse: e.Reverse, LastSeen: e.LastSeen,
-		Version: report.Version, Problem: report.Problem, Paths: []Path{},
+		Version: report.Version, Problem: report.Problem, Paths: []Path{}, HiddenOnly: e.HiddenOnly,
+	}
+	if e.Hidden != nil {
+		shown.Domain = e.Hidden.Domain
 	}
 	for _, p := range report.Paths {
 		path := Path{ID: tunnel.Kind(p.Name), RTT: p.Quality.RTT.Milliseconds(), Loss: int64(p.Quality.Loss + 0.5), Cause: p.Cause}
@@ -111,6 +117,8 @@ type (
 		Body struct {
 			Name    string `json:"name" minLength:"1" maxLength:"40"`
 			Reverse bool   `json:"reverse"`
+			// HiddenOnly needs a domain of the edge. Without it, nothing changes.
+			HiddenOnly *bool `json:"hiddenOnly,omitempty"`
 		}
 	}
 	replyCode struct {
@@ -128,7 +136,10 @@ func (a *API) edgeOperations(h huma.API) {
 	register(h, admin, http.MethodPut, "/edges/{id}", "editEdge", func(ctx context.Context, in *editEdge) (*none, error) {
 		return a.done(ctx, "edgeEdit", in.Body.Name, a.Core.ChangeEdge(ctx, in.ID, func(e *core.Edge) error {
 			e.Name, e.Reverse = in.Body.Name, in.Body.Reverse
-			return nil
+			if in.Body.HiddenOnly == nil {
+				return nil
+			}
+			return e.SetHiddenOnly(*in.Body.HiddenOnly)
 		}))
 	})
 	register(h, admin, http.MethodDelete, "/edges/{id}", "removeEdge", func(ctx context.Context, in *ByID) (*none, error) {

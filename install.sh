@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installs Rozaneh on Ubuntu 22.04, Ubuntu 24.04 or Debian 12.
+# Installs Rozaneh on Ubuntu 22.04, 24.04 or 26.04, or Debian 12.
 #
 #   bash <(curl -fsSL https://raw.githubusercontent.com/kazempour-dev/rozaneh/main/install.sh)
 #

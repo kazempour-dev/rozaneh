@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -12,17 +13,21 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/api"
 	"github.com/kazempour-dev/rozaneh/internal/core"
+	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
+	"github.com/kazempour-dev/rozaneh/internal/edge"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 )
 
 const hiddenDomain = "www.hidden1.bench"
 
-func (p *panel) hide(domain, token string) *api.Problem {
+// hide puts this server behind a domain, or the server in Iran with that ID.
+func (p *panel) hide(edge, domain, token string) *api.Problem {
 	p.t.Helper()
-	p.do("POST", "/hiding", map[string]string{"domain": domain, "token": token}, nil)
+	of := "/hiding?edge=" + edge
+	p.do("POST", of, map[string]string{"domain": domain, "token": token}, nil)
 	var state api.Hiding
 	eventually(p.t, 3*time.Minute, "hiding ends", func() error {
-		if err := p.try("GET", "/hiding", nil, &state); err != nil {
+		if err := p.try("GET", of, nil, &state); err != nil {
 			return err
 		}
 		if state.Running {
@@ -65,14 +70,14 @@ func TestHiding(t *testing.T) {
 	p := installServer(t, exit, fromMirror, "")
 	p.setUp()
 
-	if problem := p.hide(hiddenDomain, "wrong-token"); problem == nil || problem.Code != "cloudflareToken" {
+	if problem := p.hide("", hiddenDomain, "wrong-token"); problem == nil || problem.Code != "cloudflareToken" {
 		t.Errorf("a wrong token: %v", problem)
 	}
-	if problem := p.hide("www.elsewhere.bench", "bench-token"); problem == nil || problem.Code != "cloudflareZone" {
+	if problem := p.hide("", "www.elsewhere.bench", "bench-token"); problem == nil || problem.Code != "cloudflareZone" {
 		t.Errorf("a domain of somebody else: %v", problem)
 	}
 	start := time.Now()
-	if problem := p.hide(hiddenDomain, "bench-token"); problem != nil {
+	if problem := p.hide("", hiddenDomain, "bench-token"); problem != nil {
 		t.Fatalf("hiding: %v", problem)
 	}
 	t.Logf("hidden after %s", time.Since(start).Round(time.Second))
@@ -136,5 +141,110 @@ func TestHiding(t *testing.T) {
 	p.healthy()
 	xrayClient(t, client, p.profile(u.ID, model.Reality, "").Text)
 	must(t, client, "directly after leaving the CDN", socks, exitAddr)
+	client.disconnect()
+}
+
+// TestHiddenEdge gives the server in Iran a domain of its own, connects through
+// it, and then looks for its address and for ways around the CDN.
+func TestHiddenEdge(t *testing.T) {
+	const domain = "iran.hidden1.bench"
+	p, world, u := server(t, "noble")
+	iran := bootEdge(t, "edge", "resolute", edgeAddr)
+	client := boot(t, "client", "tools", "iran", clientAddr)
+	iran.sh("set -o pipefail; " + asRoot(p.invite().Command))
+	p.waitForPaths(t, edgeAddr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.Hysteria2)
+	e, err := p.edge(edgeAddr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if problem := p.hide(e.ID, domain, "bench-token"); problem != nil {
+		t.Fatalf("hiding: %v", problem)
+	}
+	p.healthy()
+
+	only := func(on bool) {
+		p.do("PUT", "/edges/"+e.ID, map[string]any{"name": e.Name, "reverse": false, "hiddenOnly": on}, nil)
+	}
+	shown := func(what string) (found []string) {
+		for _, x := range p.links(u.ID).Profiles {
+			if strings.Contains(x.Text+x.Address, what) {
+				found = append(found, x.Text)
+			}
+		}
+		return found
+	}
+	if len(shown(edgeAddr)) == 0 {
+		t.Error("the open ways through Iran are gone before anybody closed them")
+	}
+	only(true)
+	if left := shown(edgeAddr); len(left) > 0 {
+		t.Errorf("links still show the address of the server in Iran: %v", left)
+	}
+	links := shown("@" + domain)
+	if len(links) != 2 {
+		t.Fatalf("links behind the domain: %v", links)
+	}
+
+	// Only the CDN and the server in Iran can help this client.
+	rule(t, clientOnlyEdge)
+	defer clearRules(t)
+	for _, link := range links {
+		xrayClient(t, client, link)
+		must(t, client, strings.Split(link, ":")[0]+" through the CDN and Iran", socks, exitAddr)
+		client.disconnect()
+	}
+
+	var memory []edge.Membership
+	if err := json.Unmarshal([]byte(iran.read("/var/lib/rozaneh/edge.json")), &memory); err != nil {
+		t.Fatal(err)
+	}
+	config := memory[0].Config.Desired
+	allowed := []int{int(memory[0].Listen)}
+	for _, x := range config.Tunnels {
+		if x.Kind == tunnel.Rathole {
+			allowed = append(allowed, int(x.Port))
+		}
+	}
+	var found []int
+	eventually(t, 30*time.Second, "the open ways close", func() error {
+		found = openPorts(client, edgeAddr)
+		for _, port := range found {
+			if !slices.Contains(allowed, port) {
+				return fmt.Errorf("strangers reach %v, not only %v", found, allowed)
+			}
+		}
+		return nil
+	})
+	t.Logf("open to strangers on the server in Iran: %v", found)
+
+	if len(config.CDNPorts) != 3 {
+		t.Fatalf("ports behind the CDN: %v", config.CDNPorts)
+	}
+	clearRules(t)
+	for _, address := range []string{edgeAddr, exitAddr} {
+		for _, port := range config.CDNPorts {
+			at := fmt.Sprintf("%s:%d", domain, port)
+			if out, err := client.try("curl -sk --max-time 4 --resolve " + at + ":" + address + " https://" + at + "/"); err == nil {
+				t.Errorf("%s answers around the CDN on port %d: %s", address, port, out)
+			}
+		}
+	}
+	if out, _ := iran.try("find /var/lib/rozaneh* /etc/rozaneh* /run/rozaneh* -type f -exec grep -l -e bench-token -e " + domain + " {} +"); strings.TrimSpace(out) != "" {
+		t.Errorf("the server in Iran knows the token or its domain: %s", out)
+	}
+
+	addRecord(t, world, "A", "mail.hidden1.bench", edgeAddr)
+	var leaks []struct{ Name string }
+	p.do("GET", "/hiding/leaks?edge="+e.ID, nil, &leaks)
+	if len(leaks) != 1 || leaks[0].Name != "mail.hidden1.bench" {
+		t.Errorf("records that show the address: %v", leaks)
+	}
+	p.do("DELETE", "/hiding?edge="+e.ID, nil, nil)
+	if len(shown("@"+domain)) > 0 || len(shown(edgeAddr)) == 0 {
+		t.Error("the links do not follow after leaving the CDN")
+	}
+	rule(t, clientOnlyEdge)
+	xrayClient(t, client, p.profile(u.ID, model.Reality, "Iran").Text)
+	eventually(t, 30*time.Second, "the open way through Iran after leaving the CDN", func() error { return smallPage(client) })
 	client.disconnect()
 }

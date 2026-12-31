@@ -20,7 +20,7 @@ type Rules struct {
 	Confined []string
 	// LocalPorts are the loopback ports that confined users need.
 	LocalPorts []uint16
-	// CDNPorts accept connections from CDNRanges only.
+	// CDNPorts accept connections from CDNRanges and from this server only.
 	CDNPorts  []uint16
 	CDNRanges []netip.Prefix
 }
@@ -28,7 +28,7 @@ type Rules struct {
 // Table is the name of the nftables table.
 const Table = "rozaneh"
 
-// SSH and the web ports that a mistake must never close.
+// untouchable is SSH, which a mistake must never close.
 var untouchable = []uint16{22}
 
 // Validate refuses rules that could lock the owner out.
@@ -37,9 +37,6 @@ func (r Rules) Validate() error {
 		if p == 0 || slices.Contains(untouchable, p) {
 			return errors.New("this port cannot be limited to a CDN")
 		}
-	}
-	if len(r.CDNPorts) > 0 && len(r.CDNRanges) < 2 {
-		return errors.New("the address ranges of the CDN are missing")
 	}
 	for _, p := range r.CDNRanges {
 		if !p.IsValid() || p.Bits() < 8 {
@@ -61,10 +58,20 @@ table inet rozaneh {
 		iifname "rz*" drop
 {{- if .CDNPorts}}
 		iif lo accept
-		tcp dport { {{range .CDNPorts}}{{.}}, {{end}}} ip saddr != { {{v4 .CDNRanges}} } drop
-		tcp dport { {{range .CDNPorts}}{{.}}, {{end}}} meta nfproto ipv6 {{with v6 .CDNRanges}}ip6 saddr != { {{.}} } {{end}}drop
+		tcp dport { {{range .CDNPorts}}{{.}}, {{end}}} jump cdn
 {{- end}}
 	}
+{{- if .CDNPorts}}
+	chain cdn {
+{{- with v4 .CDNRanges}}
+		ip saddr { {{.}} } accept
+{{- end}}
+{{- with v6 .CDNRanges}}
+		ip6 saddr { {{.}} } accept
+{{- end}}
+		drop
+	}
+{{- end}}
 	chain forward {
 		type filter hook forward priority filter - 5; policy accept;
 		iifname "rz*" oifname "rz*" drop
@@ -110,10 +117,18 @@ func (r Rules) Render() (string, error) {
 	return b.String(), err
 }
 
+// join lists the ranges of one family. nft refuses ranges that overlap, so those inside another one are left out.
 func join(list []netip.Prefix, v4 bool) string {
 	var texts []string
-	for _, p := range list {
-		if p.Addr().Is4() == v4 {
+	for i, p := range list {
+		inside := func(j int, q netip.Prefix) bool {
+			return q.Overlaps(p) && (q.Bits() < p.Bits() || (q.Bits() == p.Bits() && j < i))
+		}
+		covered := false
+		for j, q := range list {
+			covered = covered || inside(j, q)
+		}
+		if p.Addr().Is4() == v4 && !covered {
 			texts = append(texts, p.Masked().String())
 		}
 	}

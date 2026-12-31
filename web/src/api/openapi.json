@@ -444,6 +444,12 @@
           "address": {
             "type": "string"
           },
+          "domain": {
+            "type": "string"
+          },
+          "hiddenOnly": {
+            "type": "boolean"
+          },
           "id": {
             "type": "string"
           },
@@ -484,13 +490,17 @@
           "reverse",
           "lastSeen",
           "version",
-          "paths"
+          "paths",
+          "hiddenOnly"
         ],
         "type": "object"
       },
       "EditEdgeBody": {
         "additionalProperties": false,
         "properties": {
+          "hiddenOnly": {
+            "type": "boolean"
+          },
           "name": {
             "maxLength": 40,
             "minLength": 1,
@@ -2277,6 +2287,17 @@
     "/hiding": {
       "delete": {
         "operationId": "unhide",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "edge",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "204": {
             "description": "No Content"
@@ -2295,6 +2316,17 @@
       },
       "get": {
         "operationId": "getHiding",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "edge",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2320,6 +2352,17 @@
       },
       "post": {
         "operationId": "hide",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "edge",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -2357,6 +2400,17 @@
     "/hiding/check": {
       "post": {
         "operationId": "checkHiding",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "edge",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -2384,6 +2438,17 @@
     "/hiding/leaks": {
       "get": {
         "operationId": "findLeaks",
+        "parameters": [
+          {
+            "explode": false,
+            "in": "query",
+            "name": "edge",
+            "schema": {
+              "maxLength": 40,
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {

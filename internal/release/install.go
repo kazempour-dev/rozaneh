@@ -249,10 +249,13 @@ func fetchAndPlace(ctx context.Context, s Source, version string) error {
 func switchTo(ctx context.Context, version string, host Host) error {
 	old, earlier := Current(), Previous()
 	note(Switching, version, nil)
-	err := host.Snapshot(ctx)
-	if err == nil {
-		err = Activate(version)
+	if err := host.Snapshot(ctx); err != nil {
+		// Half a copy must never replace the database, which nothing has touched yet.
+		err = errors.Join(err, host.Restart(ctx), clean())
+		note(Failed, version, err)
+		return err
 	}
+	err := Activate(version)
 	if err == nil {
 		err = errors.Join(host.Restart(ctx), host.Healthy(ctx))
 	}

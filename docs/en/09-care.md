@@ -63,7 +63,7 @@ rozaneh update
 ```
 
 ```text
-Version 0.1.1 runs now.
+Version 0.1.2 runs now.
 ```
 
 The signature is checked first. The services stop for a few seconds. If the new version does not run well, the old one comes back by itself. To go back by hand:
@@ -79,6 +79,8 @@ A server in Iran gets the new version from your server abroad: make a new comman
 Rozaneh looks at GitHub for a new version every 12 hours. It sends nothing about you, and you can turn it off in *Settings*. Install the updates of the system too: `apt-get update && apt-get -y upgrade`.
 
 ## Uninstall
+
+Run this on the server, or choose *Uninstall Rozaneh* in the menu that `rozaneh` opens. It also works on a server in Iran, and after an installation that did not finish.
 
 ```bash
 rozaneh uninstall

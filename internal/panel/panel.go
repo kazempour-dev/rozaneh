@@ -92,13 +92,13 @@ func Run(ctx context.Context, dir string, config core.Config, helper core.Agent)
 // quiet drops the messages of the HTTP server, because they name client addresses.
 var quiet = log.New(io.Discard, "", 0)
 
-func newServer(h http.Handler, certificate func() (certs.Pair, error), s *Server) *http.Server {
+func newServer(h http.Handler, certificate func(name string) (certs.Pair, error), s *Server) *http.Server {
 	server := &http.Server{
 		Handler: h, ErrorLog: quiet, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 32 << 10,
 	}
 	if certificate != nil {
-		server.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(*tls.ClientHelloInfo) (*tls.Certificate, error) {
-			pair, err := certificate()
+		server.TLSConfig = &tls.Config{MinVersion: tls.VersionTLS12, GetCertificate: func(hello *tls.ClientHelloInfo) (*tls.Certificate, error) {
+			pair, err := certificate(hello.ServerName)
 			if err != nil {
 				return nil, err
 			}
@@ -145,7 +145,7 @@ func serve(ctx context.Context, server *http.Server, address string) error {
 }
 
 func (s *Server) serveMain(ctx context.Context) error {
-	pair := func() (certs.Pair, error) { return s.core.State().PanelPair, nil }
+	pair := func(string) (certs.Pair, error) { return s.core.State().PanelPair, nil }
 	return serve(ctx, newServer(http.HandlerFunc(s.main), pair, s), net.JoinHostPort(s.core.Config.Bind, strconv.Itoa(int(s.core.Config.Listen))))
 }
 
@@ -158,14 +158,8 @@ func (s *Server) serveFallback(ctx context.Context) error {
 	return serve(ctx, server, net.JoinHostPort("127.0.0.1", strconv.Itoa(int(s.core.FallbackPort()))))
 }
 
-// servePages runs the listener behind the CDN whenever there is a hidden domain.
+// servePages runs the listener behind the CDN whenever there is a domain for it.
 func (s *Server) servePages(ctx context.Context) {
-	pair := func() (certs.Pair, error) {
-		if h := s.core.State().Hidden; h != nil {
-			return h.Certificate, nil
-		}
-		return certs.Pair{}, core.ErrNotHidden
-	}
 	var stop context.CancelFunc
 	open := uint16(0)
 	for {
@@ -177,7 +171,7 @@ func (s *Server) servePages(ctx context.Context) {
 			if port != 0 {
 				var serving context.Context
 				serving, stop = context.WithCancel(ctx)
-				go s.keepPages(serving, port, pair)
+				go s.keepPages(serving, port)
 			}
 		}
 		select {
@@ -191,9 +185,9 @@ func (s *Server) servePages(ctx context.Context) {
 	}
 }
 
-func (s *Server) keepPages(ctx context.Context, port uint16, pair func() (certs.Pair, error)) {
+func (s *Server) keepPages(ctx context.Context, port uint16) {
 	for ctx.Err() == nil {
-		_ = serve(ctx, newServer(http.HandlerFunc(s.behindCDN), pair, s), net.JoinHostPort(s.core.Config.Bind, strconv.Itoa(int(port))))
+		_ = serve(ctx, newServer(http.HandlerFunc(s.behindCDN), s.core.PagePair, s), net.JoinHostPort(s.core.Config.Bind, strconv.Itoa(int(port))))
 		select {
 		case <-ctx.Done():
 		case <-time.After(time.Second):

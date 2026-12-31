@@ -6,7 +6,7 @@
 #   bench/vm.sh sh   <name> <command...>                 run a command as root in it
 #   bench/vm.sh down <name>                              stop it and delete its disk
 #
-# Images: jammy, noble (Ubuntu 22.04, 24.04) and bookworm (Debian 12).
+# Images: jammy, noble, resolute (Ubuntu 22.04, 24.04, 26.04) and bookworm (Debian 12).
 set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -17,6 +17,7 @@ image_url() {
   case $1 in
     jammy) echo https://cloud-images.ubuntu.com/jammy/current/jammy-server-cloudimg-amd64.img ;;
     noble) echo https://cloud-images.ubuntu.com/noble/current/noble-server-cloudimg-amd64.img ;;
+    resolute) echo https://cloud-images.ubuntu.com/resolute/current/resolute-server-cloudimg-amd64.img ;;
     bookworm) echo https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-genericcloud-amd64.qcow2 ;;
     *) echo "unknown image: $1" >&2; exit 2 ;;
   esac

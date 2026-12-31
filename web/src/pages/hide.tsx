@@ -11,22 +11,26 @@ import { Steps, type StepState } from "../ui/progress";
 import { Words } from "../ui/terms";
 import { CheckField } from "./settings-editor";
 
-export function HidePage() {
+/** Whose domain is meant: that of a server in Iran, or of the server abroad without one. */
+const of = (edge?: string) => ({ params: { query: edge ? { edge } : {} } });
+
+export function HidePage({ edge }: { edge?: string }) {
   const { t } = useSpeech();
-  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/hiding")), []), 2500);
+  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/hiding", of(edge))), [edge]), 2500);
   const [again, setAgain] = useState(false);
   const hidden = data?.domain && !data.running && !data.error;
   return (
-    <Flow title={t("hide")} intro={t("hide.text")} guide="hiding">
+    <Flow title={t(edge ? "hide.edge" : "hide")} intro={t(edge ? "hide.edge.text" : "hide.text")} guide="hiding">
       {!data ? (
         <Waiting error={error} retry={reload} />
       ) : (
         <div className="columns">
           <div className="stack wide">
-            {(data.running || data.error) && <Progress state={data} />}
-            {hidden && !again && <Hidden state={data} reload={reload} change={() => setAgain(true)} />}
+            {(data.running || data.error) && <Progress state={data} edge={edge} />}
+            {hidden && !again && <Hidden state={data} edge={edge} reload={reload} change={() => setAgain(true)} />}
             {!data.running && (!hidden || again) && (
               <HideForm
+                edge={edge}
                 done={async () => {
                   setAgain(false);
                   await reload();
@@ -34,14 +38,14 @@ export function HidePage() {
               />
             )}
           </div>
-          <Which hiddenOnly={data.hiddenOnly} />
+          <Which hiddenOnly={data.hiddenOnly} edge={edge} />
         </div>
       )}
     </Flow>
   );
 }
 
-function HideForm({ done }: { done: () => Promise<void> }) {
+function HideForm({ edge, done }: { edge?: string; done: () => Promise<void> }) {
   const { t } = useSpeech();
   const id = useId();
   const [byHand, setByHand] = useState(false);
@@ -50,7 +54,7 @@ function HideForm({ done }: { done: () => Promise<void> }) {
   const [ranges, setRanges] = useState("");
   const submit = async () => {
     const body = byHand ? { domain, ranges: ranges.split(/[\s,]+/).filter(Boolean) } : { domain, token };
-    await ask(api.POST("/hiding", { body }));
+    await ask(api.POST("/hiding", { ...of(edge), body }));
     await done();
   };
   return (
@@ -61,6 +65,7 @@ function HideForm({ done }: { done: () => Promise<void> }) {
             <p>
               <Words k="hide.cdnSees" />
             </p>
+            {edge && <p>{t("hide.edge.shutdown")}</p>}
           </div>
           <fieldset>
             <legend>{t("hide.which")}</legend>
@@ -99,9 +104,9 @@ function HideForm({ done }: { done: () => Promise<void> }) {
             <>
               <div className="field">
                 <label htmlFor={`${id}-token`}>{t("hide.token")}</label>
-                <Secret id={`${id}-token`} required autoComplete="off" aria-describedby={`${id}-token-help`} value={token} onChange={setToken} />
+                <Secret id={`${id}-token`} required={!edge} autoComplete="off" aria-describedby={`${id}-token-help`} value={token} onChange={setToken} />
                 <p className="help" id={`${id}-token-help`}>
-                  <Words k="hide.token.help" />
+                  <Words k="hide.token.help" /> {edge && t("hide.edge.token")}
                 </p>
               </div>
               <details>
@@ -122,7 +127,7 @@ function HideForm({ done }: { done: () => Promise<void> }) {
             </>
           )}
           <button type="submit" className="button main big" disabled={busy}>
-            {t("hide")}
+            {t(edge ? "hide.edge" : "hide")}
           </button>
         </>
       )}
@@ -132,7 +137,7 @@ function HideForm({ done }: { done: () => Promise<void> }) {
 
 const order = ["record", "certificate", "services", "route"] as const;
 
-function Progress({ state }: { state: Hiding }) {
+function Progress({ state, edge }: { state: Hiding; edge?: string }) {
   const { t, known } = useSpeech();
   const at = order.findIndex((s) => s === state.step);
   const look = (i: number): StepState => (i < at ? "done" : i > at ? "waiting" : state.running ? "running" : "failed");
@@ -147,20 +152,26 @@ function Progress({ state }: { state: Hiding }) {
             <summary>{t("problems")}</summary>
             <code className="ltr">{state.error.detail}</code>
           </details>
-          {state.domain && <Act run={() => ask(api.POST("/hiding/check"))}>{t("hide.check")}</Act>}
+          {state.domain && <Act run={() => ask(api.POST("/hiding/check", of(edge)))}>{t("hide.check")}</Act>}
         </div>
       )}
     </Card>
   );
 }
 
-function Hidden({ state, reload, change }: { state: Hiding; reload: () => Promise<void>; change: () => void }) {
+function Hidden({ state, edge, reload, change }: { state: Hiding; edge?: string; reload: () => Promise<void>; change: () => void }) {
   const { t } = useSpeech();
   const { say } = useNotices();
   const [leaks, setLeaks] = useState<Schemas["Leak"][]>();
   const [stopping, setStopping] = useState(false);
   const [asking, setAsking] = useState<boolean>();
   const setOnly = async (hiddenOnly: boolean) => {
+    if (edge) {
+      const known = list(await ask(api.GET("/edges"))).find((e) => e.id === edge);
+      if (known) await ask(api.PUT("/edges/{id}", { params: { path: { id: edge } }, body: { name: known.name, reverse: known.reverse, hiddenOnly } }));
+      say("saved");
+      return reload();
+    }
     const { services, ports, realityTarget, weights, shutdownRate } = await ask(api.GET("/settings"));
     await ask(api.PUT("/settings", { body: { services, ports, realityTarget, weights, shutdownRate, hiddenOnly } }));
     say("saved");
@@ -173,10 +184,11 @@ function Hidden({ state, reload, change }: { state: Hiding; reload: () => Promis
           <code className="ltr">{state.domain}</code>
         </p>
         <p>{t("hide.is.text")}</p>
-        <CheckField label="hiddenOnly" help="hiddenOnly.help" checked={state.hiddenOnly} set={setAsking} />
+        {edge && !state.hiddenOnly && <p className="note">{t("hide.edge.stillSeen")}</p>}
+        <CheckField label="hiddenOnly" help={edge ? "hiddenOnly.edge.help" : "hiddenOnly.help"} checked={state.hiddenOnly} set={setAsking} />
         <div className="row">
-          <Act run={() => ask(api.POST("/hiding/check")).then(reload)}>{t("hide.check")}</Act>
-          {!state.manual && <Act run={async () => setLeaks(list(await ask(api.GET("/hiding/leaks"))))}>{t("leaks")}</Act>}
+          <Act run={() => ask(api.POST("/hiding/check", of(edge))).then(reload)}>{t("hide.check")}</Act>
+          {!state.manual && <Act run={async () => setLeaks(list(await ask(api.GET("/hiding/leaks", of(edge)))))}>{t("leaks")}</Act>}
           <button type="button" className="button" onClick={change}>
             {t("hide.change")}
           </button>
@@ -202,7 +214,7 @@ function Hidden({ state, reload, change }: { state: Hiding; reload: () => Promis
       </Card>
       {asking !== undefined && (
         <Ask title={t(asking ? "hiddenOnly.on.ask" : "hiddenOnly.off.ask")} yes={asking ? "turnOn" : "turnOff"} danger={asking} close={() => setAsking(undefined)} run={() => setOnly(asking)}>
-          <p>{t(asking ? "hiddenOnly.on.text" : "hiddenOnly.off.text")}</p>
+          <p>{t(!asking ? "hiddenOnly.off.text" : edge ? "hiddenOnly.edge.on.text" : "hiddenOnly.on.text")}</p>
         </Ask>
       )}
       {stopping && (
@@ -212,11 +224,11 @@ function Hidden({ state, reload, change }: { state: Hiding; reload: () => Promis
           danger
           close={() => setStopping(false)}
           run={async () => {
-            await ask(api.DELETE("/hiding"));
+            await ask(api.DELETE("/hiding", of(edge)));
             await reload();
           }}
         >
-          <p>{t("hide.stop.text")}</p>
+          <p>{t(edge ? "hide.edge.stop.text" : "hide.stop.text")}</p>
         </Ask>
       )}
     </>
@@ -231,7 +243,7 @@ const rows: [string, boolean][] = [
   ["OpenVPN, OpenConnect", false],
 ];
 
-function Which({ hiddenOnly }: { hiddenOnly: boolean }) {
+function Which({ hiddenOnly, edge }: { hiddenOnly: boolean; edge?: string }) {
   const { t } = useSpeech();
   const word = (hidden: boolean): Key => (hidden ? "hide.hidden" : hiddenOnly ? "service.closed" : "hide.seen");
   return (
@@ -244,14 +256,16 @@ function Which({ hiddenOnly }: { hiddenOnly: boolean }) {
               <strong className={hidden ? "good" : hiddenOnly ? "soft" : "bad"}>{t(word(hidden))}</strong>
             </li>
           ))}
-          <li>
-            <span>{t("service.dns")}</span>
-            <strong className={hiddenOnly ? "soft" : "bad"}>{t(word(false))}</strong>
-          </li>
+          {!edge && (
+            <li>
+              <span>{t("service.dns")}</span>
+              <strong className={hiddenOnly ? "soft" : "bad"}>{t(word(false))}</strong>
+            </li>
+          )}
         </ul>
       </Card>
       <div className="note">
-        <p>{t("hide.second")}</p>
+        <p>{t(edge ? "hide.edge.second" : "hide.second")}</p>
         <a href={to("help", "hiding")}>{t("guide.open")}</a>
       </div>
     </div>

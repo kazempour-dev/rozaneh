@@ -2,6 +2,7 @@ package release
 
 import (
 	"bytes"
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -155,5 +156,25 @@ func TestServicesCanRunFilesUnpackedWithStrictUmask(t *testing.T) {
 		if info, err := os.Stat(path); err != nil || info.Mode().Perm() != want {
 			t.Errorf("%s: %v %v, want %v", path, info.Mode().Perm(), err, want)
 		}
+	}
+}
+
+// fullDisk is a server that cannot copy its database.
+type fullDisk struct{ restarted, recovered bool }
+
+var errFull = errors.New("no space left")
+
+func (h *fullDisk) Restart(context.Context) error  { h.restarted = true; return nil }
+func (h *fullDisk) Healthy(context.Context) error  { return nil }
+func (h *fullDisk) Snapshot(context.Context) error { return errFull }
+func (h *fullDisk) Recover(context.Context) error  { h.recovered = true; return nil }
+
+func TestHalfACopyNeverReplacesTheDatabase(t *testing.T) {
+	h := &fullDisk{}
+	if err := switchTo(t.Context(), "9.9.9", h); !errors.Is(err, errFull) {
+		t.Errorf("got %v", err)
+	}
+	if h.recovered || !h.restarted {
+		t.Errorf("recovered %v, restarted %v", h.recovered, h.restarted)
 	}
 }

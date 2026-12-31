@@ -8,6 +8,7 @@ import (
 	"net/netip"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
@@ -32,6 +33,10 @@ type EdgeSecrets struct {
 	Tunnels map[tunnel.Kind]TunnelSecrets
 	// Moved lists public ports that are taken on the edge, with their replacements.
 	Moved map[uint16]uint16
+	// Hidden is the edge's own domain behind a CDN. The edge never learns its token or its key.
+	Hidden *Hidden
+	// HiddenOnly closes every way that shows the address of the edge.
+	HiddenOnly bool
 }
 
 // TunnelSecrets belong to one tunnel of one edge.
@@ -67,6 +72,8 @@ type EdgeReport struct {
 	// Taken lists public ports that another program uses.
 	Taken   []relay.Port `json:"taken"`
 	Problem string       `json:"problem"`
+	// Guards is true when the edge can limit ports to the addresses of a CDN.
+	Guards bool `json:"guards"`
 }
 
 // Edges returns all edges with their secrets.
@@ -218,6 +225,25 @@ func (e Edge) tunnels(s State, onEdge bool) []tunnel.Params {
 	return list
 }
 
+// port returns the public port of a service on the edge.
+func (e Edge) port(s *State, name PortName) uint16 {
+	if moved, ok := e.Moved[s.port(name)]; ok {
+		return moved
+	}
+	return s.port(name)
+}
+
+// relays reports whether the edge offers a service of this server.
+func (e Edge) relays(s *State, r relayed) bool {
+	if r.hidden {
+		return e.behindCDN() && s.behind(r)
+	}
+	return !e.HiddenOnly && s.open(r.service)
+}
+
+// behindCDN reports whether the edge has a domain and can protect the ports behind it.
+func (e Edge) behindCDN() bool { return e.Hidden != nil && e.ParseReport().Guards }
+
 // EdgeConfig computes what an edge has to do.
 func (c *Core) EdgeConfig(ctx context.Context, id string) (EdgeConfig, error) {
 	e, err := c.Edge(ctx, id)
@@ -237,13 +263,15 @@ func (c *Core) EdgeConfig(ctx context.Context, id string) (EdgeConfig, error) {
 		})
 	}
 	for _, r := range relayedServices {
-		if s.open(r.service) {
-			port := s.port(r.port)
-			if moved, ok := e.Moved[port]; ok {
-				port = moved
-			}
-			config.Relay.Ports = append(config.Relay.Ports, relay.Port{Service: r.number, Network: r.network, Port: port})
-			config.Desired.OpenPorts = append(config.Desired.OpenPorts, endpoint(r.network, port))
+		if !e.relays(&s, r) {
+			continue
+		}
+		port := e.port(&s, r.port)
+		config.Relay.Ports = append(config.Relay.Ports, relay.Port{Service: r.number, Network: r.network, Port: port})
+		config.Desired.OpenPorts = append(config.Desired.OpenPorts, endpoint(r.network, port))
+		if r.hidden {
+			config.Desired.CDNPorts = append(config.Desired.CDNPorts, port)
+			config.Desired.CDNRanges = e.Hidden.Ranges
 		}
 	}
 	if e.Control != 0 {
@@ -265,6 +293,7 @@ func (c *Core) resolvers() []string {
 // SaveEdgeReport stores what an edge has measured, and moves ports that are taken there.
 func (c *Core) SaveEdgeReport(ctx context.Context, id string, report EdgeReport) error {
 	now := c.now()
+	report = report.limited()
 	if err := c.Store.SaveReport(ctx, id, now, encode(report)); err != nil {
 		return err
 	}
@@ -291,17 +320,40 @@ func (c *Core) SaveEdgeReport(ctx context.Context, id string, report EdgeReport)
 		for _, taken := range report.Taken {
 			for _, r := range relayedServices {
 				usual := state.port(r.port)
-				current, moved := e.Moved[usual]
-				if !moved {
-					current = usual
-				}
-				if r.number == taken.Service && current == taken.Port {
-					e.Moved[usual] = uint16(10000 + random(22000))
+				if r.number == taken.Service && e.port(&state, r.port) == taken.Port {
+					e.Moved[usual] = e.otherPort(&state, r)
 				}
 			}
 		}
 		return nil
 	})
+}
+
+// otherPort picks a new public port for a service whose port is taken on the edge.
+func (e Edge) otherPort(s *State, r relayed) uint16 {
+	if !r.hidden {
+		return uint16(10000 + random(22000))
+	}
+	free := slices.DeleteFunc(slices.Clone(CDNPorts), func(p uint16) bool {
+		return slices.ContainsFunc(relayedServices, func(x relayed) bool { return x.hidden && e.port(s, x.port) == p })
+	})
+	return free[random(len(free))]
+}
+
+const (
+	maxProblem = 1000
+	maxVersion = 40
+)
+
+// limited keeps what an edge can truly say. An edge that somebody has taken over cannot fill the database.
+func (r EdgeReport) limited() EdgeReport {
+	known := func(name string) bool { return slices.Contains(tunnel.Kinds, tunnel.Kind(name)) }
+	r.Paths = slices.DeleteFunc(slices.Clone(r.Paths), func(p relay.Status) bool { return !known(p.Name) })
+	r.Paths = r.Paths[:min(len(r.Paths), len(tunnel.Kinds))]
+	r.Taken = r.Taken[:min(len(r.Taken), len(relayedServices))]
+	r.Problem = strings.ToValidUTF8(r.Problem[:min(len(r.Problem), maxProblem)], "")
+	r.Version = strings.ToValidUTF8(r.Version[:min(len(r.Version), maxVersion)], "")
+	return r
 }
 
 // ParseReport reads the last report of an edge.

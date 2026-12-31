@@ -79,63 +79,74 @@ func (c *Core) RemovePanelDomain(ctx context.Context) error {
 	return c.Sync(ctx)
 }
 
-// renew obtains certificates again before they end.
+// renewCertificates obtains certificates again before they end. One that fails does not keep the others waiting.
 func (c *Core) renewCertificates(ctx context.Context) error {
+	return errors.Join(c.renewPanel(ctx), c.renewHidden(ctx), c.renewOpenVPN(ctx))
+}
+
+func (c *Core) renewPanel(ctx context.Context) error {
 	state := c.State()
-	now := c.now()
-	if state.PanelPair.Trusted && state.PanelPair.Due(now) {
-		host := state.PanelDomain
-		if host == "" {
-			host = state.Address.String()
-		}
-		pair, err := c.obtain(ctx, host, state.PanelPair, nil)
-		if err != nil {
-			return err
-		}
-		if err := c.change(ctx, func(s *State) error { s.PanelPair = pair; return nil }); err != nil {
-			return err
-		}
-		c.SyncSoon()
+	if !state.PanelPair.Trusted || !state.PanelPair.Due(c.now()) {
+		return nil
 	}
-	if h := state.Hidden; h != nil && !h.Manual && h.Certificate.Due(now) {
-		pair, err := c.obtain(ctx, h.Domain, h.Certificate, &cdn.Challenge{Client: c.cloudflare(h.Token)})
-		if err != nil {
-			return err
-		}
-		err = c.change(ctx, func(s *State) error {
-			if s.Hidden != nil {
-				s.Hidden.Certificate = pair
-			}
-			return nil
-		})
-		if err != nil {
-			return err
-		}
-		c.SyncSoon()
+	pair, err := c.obtain(ctx, state.PanelHost(), state.PanelPair, nil)
+	if err != nil {
+		return err
 	}
-	if state.OpenVPNPair.Due(now) {
-		leaf, err := state.OpenVPNPair.Leaf()
-		if err != nil {
-			return err
-		}
-		pair, err := state.OpenVPNAuthority.Issue(leaf.Subject.CommonName)
-		if err != nil {
-			return err
-		}
-		if err := c.change(ctx, func(s *State) error { s.OpenVPNPair = pair; return nil }); err != nil {
-			return err
-		}
-		c.SyncSoon()
+	err = c.change(ctx, func(s *State) error { s.PanelPair = pair; return nil })
+	c.SyncSoon()
+	return err
+}
+
+func (c *Core) renewHidden(ctx context.Context) error {
+	domains, err := c.hiddenDomains(ctx)
+	if err != nil {
+		return err
 	}
-	return nil
+	var errs []error
+	for host, h := range domains {
+		if !h.Certificate.Due(c.now()) {
+			continue
+		}
+		var pair certs.Pair
+		if h.Manual {
+			pair, err = certs.SelfSigned(h.Domain)
+		} else {
+			pair, err = c.obtain(ctx, h.Domain, h.Certificate, &cdn.Challenge{Client: c.cloudflare(h.Token)})
+		}
+		if err == nil {
+			err = c.changeHidden(ctx, host, func(h *Hidden) { h.Certificate = pair })
+		}
+		errs = append(errs, err)
+	}
+	return errors.Join(errs...)
+}
+
+func (c *Core) renewOpenVPN(ctx context.Context) error {
+	state := c.State()
+	if !state.OpenVPNPair.Due(c.now()) {
+		return nil
+	}
+	leaf, err := state.OpenVPNPair.Leaf()
+	if err != nil {
+		return err
+	}
+	pair, err := state.OpenVPNAuthority.Issue(leaf.Subject.CommonName)
+	if err != nil {
+		return err
+	}
+	err = c.change(ctx, func(s *State) error { s.OpenVPNPair = pair; return nil })
+	c.SyncSoon()
+	return err
 }
 
 // Maintain renews certificates and address ranges until the context ends.
 func (c *Core) Maintain(ctx context.Context) {
 	for {
-		_ = c.renewCertificates(ctx)
-		_ = c.refreshRanges(ctx)
-		_ = c.followMove(ctx)
+		err := errors.Join(c.renewCertificates(ctx), c.refreshRanges(ctx), c.followMove(ctx))
+		c.watch.Lock()
+		c.watch.upkeep = err
+		c.watch.Unlock()
 		select {
 		case <-ctx.Done():
 			return

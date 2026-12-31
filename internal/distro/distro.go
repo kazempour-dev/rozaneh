@@ -9,10 +9,10 @@ import (
 )
 
 // Supported lists the names of the releases.
-var Supported = []string{"jammy", "noble", "bookworm"}
+var Supported = []string{"jammy", "noble", "resolute", "bookworm"}
 
 // ErrUnsupported is returned on every other system.
-var ErrUnsupported = errors.New("this needs Ubuntu 22.04, Ubuntu 24.04 or Debian 12 with systemd")
+var ErrUnsupported = errors.New("this needs Ubuntu 22.04, 24.04 or 26.04, or Debian 12, with systemd")
 
 // Codename returns the name of this system's release.
 func Codename() (string, error) {

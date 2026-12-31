@@ -29,7 +29,7 @@ bench/vm.sh sh e2e 'bash /mnt/share/rootfs.sh /mnt/share/rootfs >/dev/null'
 cp tools/packages.sh "$share/"
 # The packages for offline installations come from systems with all updates, and are installed on systems without them.
 # shellcheck disable=SC2016 # The variables belong to the machine.
-bench/vm.sh sh e2e 'for name in jammy noble bookworm; do
+bench/vm.sh sh e2e 'for name in jammy noble resolute bookworm; do
 	mkdir -p /var/bench/base/$name
 	[ -d /var/bench/base/$name/usr ] || tar --zstd -xf /mnt/share/rootfs/$name.tar.zst -C /var/bench/base/$name
 	systemd-nspawn --quiet --volatile=overlay --directory=/var/bench/base/$name --bind=/mnt/share:/share --resolv-conf=replace-uplink \

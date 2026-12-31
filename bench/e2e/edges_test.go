@@ -139,6 +139,11 @@ func TestOnlineEdge(t *testing.T) {
 	iran.sh("set -o pipefail; " + asRoot(invitation.Command))
 	p.waitForPaths(t, edgeAddr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.Hysteria2)
 	t.Logf("joined after %s", time.Since(start).Round(time.Second))
+	for _, m := range []machine{p.machine, iran} {
+		if method := strings.TrimSpace(m.sh("cat /proc/sys/net/ipv4/tcp_congestion_control")); method != "bbr" {
+			t.Errorf("%s sends with %s", m.name, method)
+		}
+	}
 	other := bootEdge(t, "edge2", "noble", edge2Addr)
 	refused(t, other, "a used code", asRoot(invitation.Command))
 	expired := p.invite()

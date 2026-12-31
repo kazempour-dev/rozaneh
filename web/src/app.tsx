@@ -60,7 +60,7 @@ function Screen({ session }: { session: Session }) {
   if (!session.signedIn) return <SignInPage session={session} />;
   if (!session.ready) return <SetupPage />;
   if (first === "join") return <JoinPage />;
-  if (first === "hide") return <HidePage />;
+  if (first === "hide") return <HidePage key={second} edge={second} />;
   if (first === "users" && second === "new") return <NewUserPage />;
 
   const current = (menu as readonly string[]).includes(first) ? first : first === "more" ? "more" : "";

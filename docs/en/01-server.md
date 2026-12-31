@@ -11,7 +11,7 @@ A server is a computer that you rent by the month. It has no screen: you give it
 | Processors (vCPU) | 1 | 2 |
 | Memory (RAM) | 1 GB | 2 to 4 GB |
 | Disk | 10 GB | 20 GB |
-| System | Ubuntu 24.04, Ubuntu 22.04 or Debian 12 | Ubuntu 24.04 |
+| System | Ubuntu 26.04, 24.04 or 22.04, or Debian 12 | Ubuntu 24.04 |
 
 - **Country:** outside Iran. Countries nearer to Iran usually answer faster.
 - **Kind:** a VPS ("virtual private server"), sometimes called a "cloud server". Not "web hosting".

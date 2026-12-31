@@ -180,3 +180,51 @@ func TestProbeMeasures(t *testing.T) {
 		t.Error("a stranger can probe")
 	}
 }
+
+// One lost packet must not cut off everybody, but a dead path must let go of its connections.
+func TestDoubtKeepsConnections(t *testing.T) {
+	token := NewToken()
+	entry, stop := ingress(t, &IngressConfig{Tokens: []Token{token}, Targets: map[uint16]Target{16: {Network: "tcp", Address: echoServer(t)}}})
+	port := freePort(t, "tcp")
+	r := New()
+	if err := r.Apply(t.Context(), Config{
+		Token: token, Weights: score.DefaultWeights, Ports: []Port{{16, "tcp", port}}, Paths: []Path{{Name: "a", Entry: entry}},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := net.Dial("tcp", fmt.Sprintf("127.0.0.1:%d", port))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	echo := func() error {
+		_ = conn.SetDeadline(time.Now().Add(10 * time.Second))
+		if _, err := conn.Write([]byte("x")); err != nil {
+			return err
+		}
+		_, err := io.ReadFull(conn, make([]byte, 1))
+		return err
+	}
+	if err := echo(); err != nil {
+		t.Fatal(err)
+	}
+	r.failed("a")
+	for deadline := time.Now().Add(5 * time.Second); !r.Status()[0].Quality.Alive; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no measurement followed the doubt")
+		}
+	}
+	if err := echo(); err != nil {
+		t.Fatalf("a doubt cut the connection: %v", err)
+	}
+	stop()
+	r.failed("a")
+	if err := echo(); err == nil {
+		if err = echo(); err == nil {
+			_, err = conn.Read(make([]byte, 1))
+		}
+		if !errors.Is(err, io.EOF) {
+			t.Fatalf("the dead path keeps its connection: %v", err)
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
 	"github.com/kazempour-dev/rozaneh/internal/model"
+	"github.com/kazempour-dev/rozaneh/internal/relay"
 	"github.com/kazempour-dev/rozaneh/internal/release"
 	"github.com/kazempour-dev/rozaneh/internal/secret"
 	"github.com/kazempour-dev/rozaneh/internal/store"
@@ -291,5 +292,130 @@ func TestNewAddressIsNoticed(t *testing.T) {
 	must(t, next.DismissMove(t.Context()))
 	if next.State().Moved != nil {
 		t.Fatal("the note stays")
+	}
+}
+
+// hiddenEdge adds an edge with a domain of its own.
+func hiddenEdge(t *testing.T, c *Core, report EdgeReport) Edge {
+	t.Helper()
+	e, err := c.AddEdge(t.Context(), "edge", EdgeSecrets{Address: netip.MustParseAddr("198.51.100.20")})
+	must(t, err)
+	pair := c.State().ServicePair
+	must(t, c.ChangeEdge(t.Context(), e.ID, func(e *Edge) error {
+		e.Hidden = &Hidden{Domain: "iran.example.com", Token: "a-secret-token", Ranges: []netip.Prefix{netip.MustParsePrefix("192.0.2.0/24")}, Certificate: pair}
+		return nil
+	}))
+	must(t, c.SaveEdgeReport(t.Context(), e.ID, report))
+	must(t, c.Sync(t.Context()))
+	e, err = c.Edge(t.Context(), e.ID)
+	must(t, err)
+	return e
+}
+
+func hiddenPorts(c EdgeConfig) []uint16 {
+	var ports []uint16
+	for _, p := range c.Relay.Ports {
+		if slices.Contains(c.Desired.CDNPorts, p.Port) {
+			ports = append(ports, p.Port)
+		}
+	}
+	return ports
+}
+
+func TestEdgeBehindItsOwnDomain(t *testing.T) {
+	c, h, _ := start(t)
+	ctx := t.Context()
+	u := add(t, c, UserInput{Nickname: "a"})
+	e := hiddenEdge(t, c, EdgeReport{Guards: true})
+
+	sent, err := c.EdgeConfig(ctx, e.ID)
+	must(t, err)
+	if len(hiddenPorts(sent)) != 3 || !slices.Equal(sent.Desired.CDNRanges, e.Hidden.Ranges) {
+		t.Fatalf("the edge limits %v to %v", sent.Desired.CDNPorts, sent.Desired.CDNRanges)
+	}
+	text, err := json.Marshal(sent)
+	must(t, err)
+	if strings.Contains(string(text), "a-secret-token") || strings.Contains(string(text), string(encode(e.Hidden.Certificate.Key))) {
+		t.Fatal("the edge learns the token or the key of its domain")
+	}
+	if d := h.desired; len(d.CDNPorts) != 3 || len(d.CDNRanges) != 0 || d.Xray.XHTTPHidden == nil {
+		t.Fatalf("this server opens %v to %v", d.CDNPorts, d.CDNRanges)
+	}
+	if pair, err := c.PagePair("iran.example.com"); err != nil || pair != e.Hidden.Certificate || c.PagePort() == 0 {
+		t.Fatalf("the pages do not answer for the domain: %v", err)
+	}
+
+	shows := func() (domain, address bool) {
+		profiles, err := c.Profiles(ctx, u)
+		must(t, err)
+		for _, p := range profiles {
+			domain = domain || strings.Contains(p.Text, "@iran.example.com:")
+			address = address || strings.Contains(p.Text, "198.51.100.20")
+		}
+		return domain, address
+	}
+	if domain, address := shows(); !domain || !address {
+		t.Fatalf("links with the domain: %v, with the address: %v", domain, address)
+	}
+	must(t, c.ChangeEdge(ctx, e.ID, func(e *Edge) error { return e.SetHiddenOnly(true) }))
+	if domain, address := shows(); !domain || address {
+		t.Fatalf("hidden only: links with the domain: %v, with the address: %v", domain, address)
+	}
+	sent, err = c.EdgeConfig(ctx, e.ID)
+	must(t, err)
+	if len(sent.Relay.Ports) != 3 || len(hiddenPorts(sent)) != 3 {
+		t.Fatalf("a hidden edge opens %v", sent.Relay.Ports)
+	}
+
+	must(t, c.Unhide(ctx, Host(e.ID)))
+	if domain, address := shows(); domain || !address {
+		t.Fatalf("after leaving: links with the domain: %v, with the address: %v", domain, address)
+	}
+	if err := c.ChangeEdge(ctx, e.ID, func(e *Edge) error { return e.SetHiddenOnly(true) }); !errors.Is(err, ErrNotHidden) {
+		t.Fatalf("hidden only without a domain: %v", err)
+	}
+}
+
+// An edge of an older version would open the ports to everybody.
+func TestOldEdgeGetsNoHiddenPorts(t *testing.T) {
+	c, _, _ := start(t)
+	e := hiddenEdge(t, c, EdgeReport{Version: "0.1.0"})
+	sent, err := c.EdgeConfig(t.Context(), e.ID)
+	must(t, err)
+	if len(hiddenPorts(sent)) != 0 || len(sent.Relay.Ports) == 0 {
+		t.Fatalf("an old edge opens %v and limits %v", sent.Relay.Ports, sent.Desired.CDNPorts)
+	}
+	none := func(HideStep) {}
+	if err := c.Hide(t.Context(), Host(e.ID), "www.example.com", "token", none); !errors.Is(err, ErrOldEdge) {
+		t.Fatalf("hiding an old edge: %v", err)
+	}
+	if err := c.Hide(t.Context(), Here, "iran.example.com", "token", none); !errors.Is(err, ErrDomain) {
+		t.Fatalf("one domain for two servers: %v", err)
+	}
+}
+
+func TestHiddenPortMovesWithinTheCDN(t *testing.T) {
+	c, _, _ := start(t)
+	e := hiddenEdge(t, c, EdgeReport{Guards: true})
+	before, err := c.EdgeConfig(t.Context(), e.ID)
+	must(t, err)
+	taken := before.Relay.Ports[len(before.Relay.Ports)-1]
+	must(t, c.SaveEdgeReport(t.Context(), e.ID, EdgeReport{Guards: true, Taken: []relay.Port{taken}}))
+	after, err := c.EdgeConfig(t.Context(), e.ID)
+	must(t, err)
+	moved := after.Relay.Ports[len(after.Relay.Ports)-1]
+	if moved.Service != taken.Service || moved.Port == taken.Port || !slices.Contains(CDNPorts, moved.Port) || len(hiddenPorts(after)) != 3 {
+		t.Fatalf("port %d moved to %d", taken.Port, moved.Port)
+	}
+}
+
+func TestReportOfAnEdgeIsLimited(t *testing.T) {
+	c, _, _ := start(t)
+	e := hiddenEdge(t, c, EdgeReport{
+		Paths:   slices.Repeat([]relay.Status{{Name: "invented"}, {Name: "gost"}}, 5000),
+		Problem: strings.Repeat("ش", 1<<20), Version: strings.Repeat("9", 1<<20),
+	})
+	if r := e.ParseReport(); len(r.Paths) > 5 || r.Paths[0].Name != "gost" || len(e.Report) > 5000 {
+		t.Fatalf("%d paths and %d bytes are stored", len(r.Paths), len(e.Report))
 	}
 }

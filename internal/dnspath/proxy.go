@@ -135,7 +135,6 @@ func (p *proxy) load() error {
 	if err := json.Unmarshal(data, &c); err != nil {
 		return fmt.Errorf("read %s: %w", p.path, err)
 	}
-	p.config.Store(&c)
 	limit, burst := rate.Inf, lightBytes
 	if c.Shutdown && c.BytesPerSecond > 0 {
 		limit = rate.Limit(c.BytesPerSecond)
@@ -154,6 +153,8 @@ func (p *proxy) load() error {
 			a.limiter.SetLimit(limit)
 		}
 	}
+	// Only now, because everybody who may sign in needs an account.
+	p.config.Store(&c)
 	return nil
 }
 

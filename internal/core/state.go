@@ -90,7 +90,7 @@ type DNSDomain struct {
 	DNSTT      string `json:"dnstt"`
 }
 
-// Hidden is the domain behind a CDN.
+// Hidden is a domain behind a CDN that leads to this server or to an edge.
 type Hidden struct {
 	Domain string
 	Zone   string
@@ -98,7 +98,7 @@ type Hidden struct {
 	// Manual is true for a CDN that the owner sets up by hand.
 	Manual bool
 	Ranges []netip.Prefix
-	// Certificate secures the way between the CDN and this server.
+	// Certificate secures the way between the CDN and this server. Edges pass that way on without reading it.
 	Certificate certs.Pair
 }
 

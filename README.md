@@ -14,7 +14,7 @@ Turns a server of your own into several ways to the open internet, for people wh
 
 ## Install
 
-On a clean server abroad with Ubuntu 22.04, Ubuntu 24.04 or Debian 12, as root:
+On a clean server abroad with Ubuntu 22.04, 24.04 or 26.04, or Debian 12, as root:
 
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/kazempour-dev/rozaneh/main/install.sh)
@@ -30,7 +30,8 @@ Never used a server? Start with [Choose a server](docs/en/01-server.md). No inte
 - **Several ways at once.** When one is closed, traffic moves to another by itself. Each way is tested with real data, not only with an open port.
 - **A second server in Iran, if you want.** Joined with one pasted command, even when it cannot reach abroad.
 - **Ready for a shutdown.** A slow path inside DNS for text messages, and a file for every user that opens without internet.
-- **Hidden behind a domain.** Selected services can run behind a CDN.
+- **Hidden behind a domain.** Selected services can run behind a CDN, on the server abroad and on the one in Iran.
+- **Easy to manage, easy to remove.** The command `rozaneh` on the server opens a short menu: the address and username, a new password, backup, update, and uninstalling.
 - **Persian and English**, light and dark, on phones and computers, with a passkey instead of a password.
 
 ![The home page: every window is a way out](docs/images/en-overview.png)
@@ -82,9 +83,9 @@ The panel contains the same guides, so they open without GitHub too.
 
 ## Known limitations
 
-- This is a first release. It was tested in a laboratory with simulated networks: **not from inside Iran, not with the real Cloudflare and not with real phones.**
+- This is an early release. It was tested in a laboratory with simulated networks: **not from inside Iran, not with the real Cloudflare and not with real phones.**
 - When every way is closed, even DNS, nothing works. The DNS path is only for text.
-- Personal pages open directly or behind a CDN, not through the server in Iran.
+- Personal pages do not open through the IP address of the server in Iran, only directly or behind a domain.
 - The number of devices is not exact for people who come through a server in Iran.
 - On the iPhone there is no connection with one tap, and no app for the DNS path.
 - OpenVPN is not in the shutdown kit, because it is easy to block.

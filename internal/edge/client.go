@@ -209,6 +209,8 @@ type Runner struct {
 
 	mu      sync.Mutex
 	problem string
+	// failed is true when the agent did not take the last instructions. The firewall may be missing then.
+	failed bool
 }
 
 // Applier is the local agent.
@@ -228,7 +230,7 @@ func (r *Runner) Run(ctx context.Context) error {
 }
 
 // apply merges what all exits want. The kinds of instructions are checked here
-// too: an exit can order tunnels and open ports, and nothing else.
+// too: an exit can order tunnels, open ports and limit its own ports to a CDN, and nothing else.
 func (r *Runner) apply(ctx context.Context) {
 	r.Memory.mu.Lock()
 	merged := agent.Desired{}
@@ -238,6 +240,8 @@ func (r *Runner) apply(ctx context.Context) {
 		if x.Config != nil {
 			merged.Tunnels = append(merged.Tunnels, x.Config.Desired.Tunnels...)
 			merged.OpenPorts = append(merged.OpenPorts, x.Config.Desired.OpenPorts...)
+			merged.CDNPorts = append(merged.CDNPorts, x.hiddenPorts()...)
+			merged.CDNRanges = append(merged.CDNRanges, x.Config.Desired.CDNRanges...)
 		}
 	}
 	r.Memory.mu.Unlock()
@@ -253,8 +257,21 @@ func (r *Runner) apply(ctx context.Context) {
 		problem = err.Error()
 	}
 	r.mu.Lock()
-	r.problem = problem
+	r.problem, r.failed = problem, err != nil || report.Error != ""
 	r.mu.Unlock()
+}
+
+// hiddenPorts are the ports of this exit that only a CDN may reach.
+func (x *Membership) hiddenPorts() []uint16 {
+	return slices.DeleteFunc(slices.Clone(x.Config.Desired.CDNPorts), func(p uint16) bool {
+		return !slices.ContainsFunc(x.Config.Relay.Ports, func(open relay.Port) bool { return open.Port == p })
+	})
+}
+
+func (r *Runner) unprotected() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.failed
 }
 
 func (r *Runner) follow(ctx context.Context, x *Membership) {
@@ -264,13 +281,17 @@ func (r *Runner) follow(ctx context.Context, x *Membership) {
 	calls := make(chan net.Conn)
 	go x.answer(ctx, calls)
 	for ctx.Err() == nil {
+		if r.unprotected() {
+			r.apply(ctx)
+			taken = r.relay(ctx, path, x)
+		}
 		conn, err := x.connect(ctx, path, calls)
 		if err == nil {
 			client := clientOn(conn)
 			for err == nil && ctx.Err() == nil {
 				var changed bool
 				changed, err = r.exchange(ctx, client, x, path, taken)
-				if changed {
+				if changed || r.unprotected() {
 					r.apply(ctx)
 					taken = r.relay(ctx, path, x)
 				}
@@ -361,7 +382,7 @@ func (r *Runner) exchange(ctx context.Context, client *http.Client, x *Membershi
 	r.mu.Lock()
 	problem := r.problem
 	r.mu.Unlock()
-	request := syncRequest{Revision: x.Revision, Report: core.EdgeReport{Version: r.Version, Paths: path.Status(), Taken: taken, Problem: problem}}
+	request := syncRequest{Revision: x.Revision, Report: core.EdgeReport{Version: r.Version, Paths: path.Status(), Taken: taken, Problem: problem, Guards: true}}
 	var answer syncAnswer
 	if err := call(ctx, client, pathSync, request, &answer); err != nil {
 		return false, err
@@ -380,7 +401,12 @@ func (r *Runner) relay(ctx context.Context, path *relay.Relay, x *Membership) []
 	if x.Config == nil {
 		return nil
 	}
-	return takenPorts(path.Apply(ctx, x.Config.Relay))
+	config := x.Config.Relay
+	if r.unprotected() {
+		hidden := x.hiddenPorts()
+		config.Ports = slices.DeleteFunc(slices.Clone(config.Ports), func(p relay.Port) bool { return slices.Contains(hidden, p.Port) })
+	}
+	return takenPorts(path.Apply(ctx, config))
 }
 
 func takenPorts(err error) []relay.Port {

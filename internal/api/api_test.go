@@ -224,3 +224,19 @@ func TestAuditNamesTheActor(t *testing.T) {
 		t.Fatal("the log holds the name of a user")
 	}
 }
+
+// Every operation about hiding must know which server is meant.
+func TestHidingNamesTheServer(t *testing.T) {
+	c := start(t)
+	c.signIn()
+	body := map[string]any{"domain": "www.example.com", "token": "x"}
+	for _, request := range [][2]string{{"GET", "/hiding"}, {"POST", "/hiding"}, {"POST", "/hiding/check"}, {"DELETE", "/hiding"}, {"GET", "/hiding/leaks"}} {
+		if status, code := c.ask(request[0], request[1]+"?edge=nobody", body, nil); status != http.StatusNotFound || code != "missing" {
+			t.Errorf("%s %s for an unknown server: %d %s", request[0], request[1], status, code)
+		}
+	}
+	var here Hiding
+	if status, _ := c.ask("GET", "/hiding", nil, &here); status != http.StatusOK || here.Running || here.Error != nil || here.Domain != "" {
+		t.Errorf("a request for an edge changed this server: %+v", here)
+	}
+}

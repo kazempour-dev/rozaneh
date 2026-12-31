@@ -37,6 +37,7 @@ build() {
 
 build jammy jammy "$server"
 build noble noble "$server"
+build resolute resolute "$server"
 build bookworm bookworm "$server"
 build tools noble "$tools"
 ls -la "$out"

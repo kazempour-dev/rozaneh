@@ -1,20 +1,16 @@
 package main
 
 import (
-	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
 	"flag"
-	"fmt"
 	"math/rand/v2"
 	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
-
-	"golang.org/x/term"
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
 	"github.com/kazempour-dev/rozaneh/internal/auth"
@@ -187,6 +183,7 @@ func (o installOptions) firstStart(ctx context.Context, config *core.Config, fir
 	console.Value("username", first.name)
 	console.Value("password", first.password)
 	console.Say("installed")
+	console.Say("manage")
 	return nil
 }
 
@@ -222,7 +219,7 @@ func (o installOptions) prepareDatabase(ctx context.Context, config core.Config,
 
 // bringBack loads the backup and returns the panel to the port and path that people know.
 func (o installOptions) bringBack(ctx context.Context, config *core.Config) error {
-	content, err := readBackup(o.backup)
+	content, err := readBackup(ctx, o.backup)
 	if err != nil {
 		return err
 	}
@@ -297,29 +294,13 @@ func printPlace(ctx context.Context) error {
 	})
 }
 
-// askPassword reads from the terminal without showing it, or from a pipe.
-func askPassword() (string, error) {
-	fd := int(os.Stdin.Fd())
-	if !term.IsTerminal(fd) {
-		line, err := bufio.NewReader(os.Stdin).ReadString('\n')
-		if line = strings.TrimSpace(line); line != "" {
-			return line, nil
-		}
-		return "", err
-	}
-	console.Say("backupPassword")
-	data, err := term.ReadPassword(fd)
-	fmt.Println()
-	return string(data), err
-}
-
-func readBackup(path string) (backup.Content, error) {
+func readBackup(ctx context.Context, path string) (backup.Content, error) {
 	file, err := os.Open(path)
 	if err != nil {
 		return backup.Content{}, err
 	}
 	defer file.Close()
-	password, err := askPassword()
+	password, err := askPassword(ctx)
 	if err != nil {
 		return backup.Content{}, err
 	}

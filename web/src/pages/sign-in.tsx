@@ -45,7 +45,7 @@ export function SignInPage({ session }: { session: Session }) {
           )}
         </div>
         <p className="help">
-          {t("signIn.lost")} <code className="ltr">rozaneh reset-admin</code> {t("signIn.lost.after")}
+          {t("signIn.lost")} <code className="ltr">rozaneh reset-password</code> {t("signIn.lost.after")}
         </p>
       </main>
       <DarkWall looks={["lit"]}>{t("wall.motto")}</DarkWall>

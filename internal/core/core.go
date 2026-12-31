@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/netip"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
@@ -72,6 +73,8 @@ type Core struct {
 	// Changed is called after every change that edges must learn about.
 	Changed func()
 	hashes  sync.Map
+	// behind lists the domains behind a CDN since the last Sync.
+	behind atomic.Pointer[[]Hidden]
 }
 
 // watch is what the panel shows about the running services. It lives in memory only.
@@ -79,6 +82,8 @@ type watch struct {
 	sync.Mutex
 	report  agent.Report
 	failure string
+	// upkeep is why the last renewal of certificates and address ranges failed.
+	upkeep  error
 	running map[string]bool
 	devices map[string]int
 	// strikes counts how often in a row a user had too many devices.
@@ -171,7 +176,14 @@ func (c *Core) Sync(ctx context.Context) error {
 			return err
 		}
 	}
+	edges, err := c.Edges(ctx)
+	if err != nil {
+		return err
+	}
 	report, err := c.agent.Apply(ctx, desired)
+	// The firewall protects the pages before they open.
+	domains := state.domains(edges)
+	c.behind.Store(&domains)
 	c.watch.Lock()
 	c.watch.report, c.watch.failure = report, ""
 	if err != nil {
@@ -373,6 +385,9 @@ func (c *Core) Status(ctx context.Context) Status {
 	}
 	if c.watch.failure != "" {
 		result.Problems = append(result.Problems, c.watch.failure)
+	}
+	if c.watch.upkeep != nil {
+		result.Problems = append(result.Problems, c.watch.upkeep.Error())
 	}
 	if err := problems(c.watch.report); err != nil {
 		result.Problems = append(result.Problems, err.Error())

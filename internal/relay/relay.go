@@ -88,6 +88,8 @@ type pathState struct {
 	quality score.Quality
 	cancel  context.CancelFunc
 	conns   map[net.Conn]struct{}
+	// doubt asks for a measurement at once.
+	doubt chan struct{}
 }
 
 // New returns a relay without paths or ports.
@@ -111,8 +113,9 @@ func (r *Relay) Apply(ctx context.Context, c Config) error {
 	for _, p := range c.Paths {
 		if r.paths[p.Name] == nil {
 			probing, cancel := context.WithCancel(ctx)
-			r.paths[p.Name] = &pathState{Path: p, cancel: cancel, conns: map[net.Conn]struct{}{}}
-			go r.probeLoop(probing, p)
+			state := &pathState{Path: p, cancel: cancel, conns: map[net.Conn]struct{}{}, doubt: make(chan struct{}, 1)}
+			r.paths[p.Name] = state
+			go r.probeLoop(probing, p, state.doubt)
 		}
 	}
 	r.choose()
@@ -235,20 +238,22 @@ func (r *Relay) order() []Path {
 	return order
 }
 
+// failed sends new connections elsewhere at once. The connections that already
+// run on the path stay until a measurement confirms that it is dead, because
+// one lost packet must not cut off everybody.
 func (r *Relay) failed(name string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if state := r.paths[name]; state != nil {
-		state.samples.Kill()
-		r.rate(state)
-		r.choose()
+	state := r.paths[name]
+	if state == nil {
+		return
 	}
-}
-
-func (r *Relay) rate(state *pathState) {
+	state.samples.Kill()
 	state.quality = state.samples.Quality(r.config.Weights)
-	if state.quality.Known && !state.quality.Alive {
-		state.closeAll()
+	r.choose()
+	select {
+	case state.doubt <- struct{}{}:
+	default:
 	}
 }
 
@@ -268,7 +273,7 @@ func (r *Relay) choose() {
 	r.chooser.Update(candidates)
 }
 
-func (r *Relay) probeLoop(ctx context.Context, p Path) {
+func (r *Relay) probeLoop(ctx context.Context, p Path, doubt <-chan struct{}) {
 	limit, pause := probeTime, pauseShort
 	if p.LastResort {
 		limit, pause = openTimeSlow, pauseLong
@@ -289,6 +294,7 @@ func (r *Relay) probeLoop(ctx context.Context, p Path) {
 		select {
 		case <-ctx.Done():
 			return
+		case <-doubt:
 		case <-time.After(wait):
 		}
 	}
@@ -318,7 +324,10 @@ func (r *Relay) record(name string, sample score.Sample) {
 		return
 	}
 	state.samples.Add(sample)
-	r.rate(state)
+	state.quality = state.samples.Quality(r.config.Weights)
+	if !state.quality.Alive {
+		state.closeAll()
+	}
 	r.choose()
 	r.evidence.TCPAlive, r.evidence.UDPAlive, r.evidence.DNSAlive = false, false, false
 	for _, s := range r.paths {

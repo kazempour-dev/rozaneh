@@ -51,13 +51,31 @@ func (c *Core) Profiles(ctx context.Context, u model.User) ([]links.Profile, err
 	return links.Build(server, u, peer, offers), nil
 }
 
+func edgeLabel(i int) string { return "Iran " + strconv.Itoa(i+1) }
+
+// hidden lists the domains that lead to a service through a CDN.
+func (s *State) hidden(edges []Edge, name PortName) []links.Hidden {
+	var list []links.Hidden
+	if h := s.Hidden; h != nil {
+		list = append(list, links.Hidden{Domain: h.Domain, Port: s.port(name), Path: s.Paths[name]})
+	}
+	for i, e := range edges {
+		if e.behindCDN() {
+			list = append(list, links.Hidden{Label: edgeLabel(i), Domain: e.Hidden.Domain, Port: e.port(s, name), Path: s.Paths[name]})
+		}
+	}
+	return list
+}
+
 func (s *State) hosts(edges []Edge) []links.Host {
 	var hosts []links.Host
 	for i, e := range edges {
-		hosts = append(hosts, links.Host{Label: "Iran " + strconv.Itoa(i+1), Address: e.Address.String(), Moved: e.Moved})
+		if !e.HiddenOnly {
+			hosts = append(hosts, links.Host{Label: edgeLabel(i), Address: e.Address.String(), Moved: e.Moved})
+		}
 	}
 	direct := links.Host{Address: s.Address.String()}
-	if len(hosts) > 0 {
+	if len(edges) > 0 {
 		direct.Label = "Direct"
 	}
 	return append(hosts, direct)
@@ -89,13 +107,14 @@ func (s *State) links(u model.User, edges []Edge) (links.Server, error) {
 	if s.open(model.Hysteria2) {
 		result.Hysteria2 = links.Port{Port: s.port(PortHysteria2), TLS: tls, Obfuscation: s.Obfuscation}
 	}
-	if h := s.Hidden; h != nil {
-		if s.on(model.XHTTP) {
-			result.XHTTPHidden = &links.Hidden{Domain: h.Domain, Port: s.port(PortXHTTPHidden), Path: s.Paths[PortXHTTPHidden], Encryption: s.Encryption}
+	if s.on(model.XHTTP) {
+		result.XHTTPHidden = s.hidden(edges, PortXHTTPHidden)
+		for i := range result.XHTTPHidden {
+			result.XHTTPHidden[i].Encryption = s.Encryption
 		}
-		if s.on(model.Trojan) {
-			result.TrojanHidden = &links.Hidden{Domain: h.Domain, Port: s.port(PortTrojanHidden), Path: s.Paths[PortTrojanHidden]}
-		}
+	}
+	if s.on(model.Trojan) {
+		result.TrojanHidden = s.hidden(edges, PortTrojanHidden)
 	}
 	if s.open(model.AmneziaWG) {
 		result.AmneziaWG = &awg.Params{Port: s.port(PortAmneziaWG), PrivateKey: s.AWGKey, Obfuscation: s.AWGObfuscation, Network: s.Networks.AmneziaWG}

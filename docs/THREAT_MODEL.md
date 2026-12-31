@@ -8,7 +8,7 @@
 | Users' identity | Edge in Iran seized | The edge holds no names, user list or links, and relays ciphertext | Its memory shows current client addresses. The person who rented it can be traced |
 | Users' traffic | Censor watching the line | Mature encrypted protocols, no own cryptography | Timing and volume can reveal that a tunnel is used |
 | Server address | Active probing | REALITY, fallback site for unknown paths, hosts and passwords; random ports | A determined observer can still classify and block an address |
-| Origin address | Lookup behind a CDN | "Hidden only" mode, firewall for the CDN's ranges, leak check | An address used openly before may be known. The CDN sees users' addresses |
+| Origin address, abroad and in Iran | Lookup behind a CDN | "Hidden only" mode for each server, firewall for the CDN's ranges, leak check | An address used openly before may be known. The CDN sees users' addresses, and a CDN outside Iran closes when the international internet is cut. The host still sees where the server connects |
 | Panel | Password guessing, stolen session, cross-site requests | Argon2id, rate limits, TOTP, passkeys, strict cookies, CSRF check, strict CSP, secret path | An administrator's infected computer |
 | Server | Malicious VPN user | No access to localhost, private networks, metadata or other clients; no SMTP | The server's address is responsible for what users do |
 | Server | Bug in the panel | The panel has no root; the agent accepts typed operations and validates them again | A bug in the agent itself, or a kernel bug |

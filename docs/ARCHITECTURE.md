@@ -56,6 +56,12 @@ Changes of users go to the running cores without a restart where the core allows
 
 A tunnel offers a TCP entry on the edge's loopback interface that ends at the exit's ingress. The relay sends a short header (version, edge token, service number), waits for one byte of confirmation, and then copies bytes. A path that accepts connections but moves no data therefore fails at once, and the next path is tried.
 
+The agent switches both servers to BBR, because the default congestion control nearly stops on a lossy line. Uninstalling restores the earlier setting.
+
+## A domain for the edge
+
+The CDN connects to the edge on ports of its own, and the edge relays them like every other service: TLS still ends at the exit, which also holds the certificate and the token. Services with numbers of their own keep these ways apart from the exit's own domain. The firewall of the edge opens the ports to the ranges of the CDN only. When the agent of the edge cannot set these rules, the edge does not open the ports at all.
+
 ## Pairing
 
 *Online:* the panel shows a command with a single-use code. The edge fetches the script and binaries from the exit itself, over TLS that is either publicly trusted or pinned by the certificate inside the command. Both sides prove knowledge of the code over each other's key, and pin those keys from then on.

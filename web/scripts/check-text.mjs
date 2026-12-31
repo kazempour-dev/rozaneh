@@ -29,7 +29,7 @@ const prefixes = ["term.", "error.", "audit."];
 const spoken = new Set(["alt", "aria-label", "title", "placeholder", "label"]);
 const letters = /\p{L}/u;
 // Names, commands and examples that are the same in every language.
-const sameEverywhere = /^(rozaneh reset-admin|dash\.cloudflare\.com|[\w.-]*example\.(com|net)|192\.0\.2\.0\/24\n2001:db8::\/32)$/;
+const sameEverywhere = /^(rozaneh reset-password|dash\.cloudflare\.com|[\w.-]*example\.(com|net)|192\.0\.2\.0\/24\n2001:db8::\/32)$/;
 
 function visit(node, file) {
   const at = () => `${file.fileName}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1}`;

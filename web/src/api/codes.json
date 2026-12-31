@@ -28,6 +28,7 @@
   "dnsDomain",
   "route",
   "ranges",
+  "oldEdge",
   "bundle",
   "action",
   "noUndo",

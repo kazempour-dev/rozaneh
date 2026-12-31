@@ -1,6 +1,6 @@
 # Install Rozaneh
 
-You need a clean server abroad with Ubuntu 22.04, Ubuntu 24.04 or Debian 12, and you are connected to it: see [Choose a server](01-server.md).
+You need a clean server abroad with Ubuntu 22.04, 24.04 or 26.04, or Debian 12, and you are connected to it: see [Choose a server](01-server.md).
 
 ## With internet
 
@@ -17,8 +17,8 @@ The script downloads the release, checks its signature and the checksum of every
 Every message is shown in Persian and in English. At the end you see this, with your own values, and a QR code of the address:
 
 ```text
-Downloading version 0.1.0 and checking its signature...
-Installing version 0.1.0...
+Downloading version 0.1.1 and checking its signature...
+Installing version 0.1.1...
 Asking for a trusted certificate for the address of this server...
   Address: https://203.0.113.10:41533/k3v9example2/
   Username: ••••••••
@@ -27,6 +27,28 @@ Rozaneh is ready. Open this address in your browser. This password is shown only
 ```
 
 **Save the address, the username and the password now**, best in a password manager. The address is part of the secret: without its last part, visitors see an ordinary site.
+
+### Later, on the server
+
+This one command opens a small menu in the terminal:
+
+```bash
+rozaneh
+```
+
+```text
+Rozaneh: type a number and press Enter
+  1) Status, address of the panel and username
+  2) New password
+  3) New username and password
+  4) Make a backup
+  5) Update
+  6) Return to the earlier version
+  7) Uninstall Rozaneh
+  0) Leave
+```
+
+If you are not root, put `sudo` before it. The password is stored only as a hash, so nobody can show it again, not even this menu. It makes a new one instead, and your users and settings stay as they are.
 
 ### If a fingerprint is shown
 
@@ -46,32 +68,32 @@ Next: [First setup and signing in](03-setup.md)
 
 When the server cannot reach GitHub, use the offline bundle. It is one file with everything inside.
 
-1. On a computer with internet, open the [releases page](https://github.com/kazempour-dev/rozaneh/releases) and download two files: `rozaneh-0.1.0-offline-linux-amd64.tar.gz` and `SHA256SUMS`. If the server has an ARM processor (`uname -m` prints `aarch64`), take `arm64` instead of `amd64`.
+1. On a computer with internet, open the [releases page](https://github.com/kazempour-dev/rozaneh/releases) and download two files: `rozaneh-0.1.1-offline-linux-amd64.tar.gz` and `SHA256SUMS`. If the server has an ARM processor (`uname -m` prints `aarch64`), take `arm64` instead of `amd64`.
 2. Compare the checksum of the file with its line in `SHA256SUMS`. They must be the same.
 
    Windows (PowerShell):
 
    ```powershell
-   Get-FileHash rozaneh-0.1.0-offline-linux-amd64.tar.gz
+   Get-FileHash rozaneh-0.1.1-offline-linux-amd64.tar.gz
    ```
 
    macOS and Linux:
 
    ```bash
-   shasum -a 256 rozaneh-0.1.0-offline-linux-amd64.tar.gz
+   shasum -a 256 rozaneh-0.1.1-offline-linux-amd64.tar.gz
    ```
 
 3. Copy the file to the server, from your own computer:
 
    ```bash
-   scp rozaneh-0.1.0-offline-linux-amd64.tar.gz root@203.0.113.10:/root/
+   scp rozaneh-0.1.1-offline-linux-amd64.tar.gz root@203.0.113.10:/root/
    ```
 
 4. On the server, unpack it and start the installation:
 
    ```bash
    mkdir -p /root/rozaneh-setup
-   tar -xzf /root/rozaneh-0.1.0-offline-linux-amd64.tar.gz -C /root/rozaneh-setup --strip-components=1
+   tar -xzf /root/rozaneh-0.1.1-offline-linux-amd64.tar.gz -C /root/rozaneh-setup --strip-components=1
    bash /root/rozaneh-setup/install.sh
    ```
 
@@ -83,7 +105,7 @@ The checksum shows that the file is not damaged. The signature shows that it rea
 
 ```bash
 cosign verify-blob --bundle SHA256SUMS.sigstore.json \
-  --certificate-identity https://github.com/kazempour-dev/rozaneh/.github/workflows/release.yml@refs/tags/v0.1.0 \
+  --certificate-identity https://github.com/kazempour-dev/rozaneh/.github/workflows/release.yml@refs/tags/v0.1.1 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com \
   SHA256SUMS
 ```

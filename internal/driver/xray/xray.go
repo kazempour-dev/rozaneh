@@ -81,9 +81,10 @@ type Certificate struct {
 
 // Hidden is a service behind a CDN.
 type Hidden struct {
-	Port        uint16      `json:"port"`
-	Path        string      `json:"path"`
-	Certificate Certificate `json:"certificate"`
+	Port uint16 `json:"port"`
+	Path string `json:"path"`
+	// Certificates has one entry for each domain. The name that a client asks for decides.
+	Certificates []Certificate `json:"certificates"`
 	// Decryption is the server part of VLESS Encryption. Trojan has none.
 	Decryption string `json:"decryption,omitempty"`
 }
@@ -115,7 +116,13 @@ func (p Params) Validate() error {
 	}
 	for _, h := range []*Hidden{p.XHTTPHidden, p.TrojanHidden} {
 		if h != nil {
-			errs = append(errs, driver.CheckPort(h.Port), driver.CheckPath(h.Path), h.Certificate.validate())
+			errs = append(errs, driver.CheckPort(h.Port), driver.CheckPath(h.Path))
+			if len(h.Certificates) == 0 {
+				errs = append(errs, errors.New("certificate or key missing"))
+			}
+			for _, c := range h.Certificates {
+				errs = append(errs, c.validate())
+			}
 		}
 	}
 	if p.XHTTPHidden != nil && p.XHTTPHidden.Decryption == "" {
@@ -231,20 +238,20 @@ func (p Params) inbounds() []inbound {
 	}
 	if h := p.XHTTPHidden; h != nil {
 		add(TagXHTTPHidden, "vless", h.Port, settings{Decryption: h.Decryption},
-			streamSettings{Method: "xhttp", Security: "tls", TLS: h.Certificate.settings("h2", "http/1.1"), XHTTP: &pathSettings{h.Path}})
+			streamSettings{Method: "xhttp", Security: "tls", TLS: tlsFor(h.Certificates, "h2", "http/1.1"), XHTTP: &pathSettings{h.Path}})
 	}
 	if t := p.Trojan; t != nil {
 		add(TagTrojan, "trojan", t.Port, settings{Fallbacks: []fallback{{Dest: driver.Local(p.FallbackPort).String()}}},
-			streamSettings{Method: "raw", Security: "tls", TLS: t.Certificate.settings("h2", "http/1.1")})
+			streamSettings{Method: "raw", Security: "tls", TLS: tlsFor([]Certificate{t.Certificate}, "h2", "http/1.1")})
 	}
 	if h := p.TrojanHidden; h != nil {
 		add(TagTrojanWS, "trojan", h.Port, settings{},
-			streamSettings{Method: "websocket", Security: "tls", TLS: h.Certificate.settings("http/1.1"), WebSocket: &pathSettings{h.Path}})
+			streamSettings{Method: "websocket", Security: "tls", TLS: tlsFor(h.Certificates, "http/1.1"), WebSocket: &pathSettings{h.Path}})
 	}
 	if h := p.Hysteria2; h != nil {
 		add(TagHysteria2, "hysteria", h.Port, settings{Version: 2},
 			streamSettings{
-				Method: "hysteria", Security: "tls", TLS: h.Certificate.settings("h3"),
+				Method: "hysteria", Security: "tls", TLS: tlsFor([]Certificate{h.Certificate}, "h3"),
 				Hysteria:  &hysteriaSettings{Version: 2, Masquerade: masquerade{Type: "proxy", URL: "http://" + driver.Local(p.FallbackPort).String()}},
 				FinalMask: &finalMask{UDP: []mask{{Type: "salamander", Settings: maskSettings{h.Obfuscation}}}},
 			})
@@ -279,8 +286,12 @@ func (k RealityKeys) settings() *realitySettings {
 	return &realitySettings{Target: k.Target, ServerNames: []string{host}, PrivateKey: k.PrivateKey, ShortIDs: []string{k.ShortID}}
 }
 
-func (c Certificate) settings(alpn ...string) *tlsSettings {
-	return &tlsSettings{ALPN: alpn, MinVersion: "1.2", Certificates: []certificate{{Certificate: lines(c.Chain), Key: lines(c.Key)}}}
+func tlsFor(list []Certificate, alpn ...string) *tlsSettings {
+	s := &tlsSettings{ALPN: alpn, MinVersion: "1.2"}
+	for _, c := range list {
+		s.Certificates = append(s.Certificates, certificate{Certificate: lines(c.Chain), Key: lines(c.Key)})
+	}
+	return s
 }
 
 func lines(pem string) []string { return strings.Split(strings.TrimSpace(pem), "\n") }

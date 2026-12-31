@@ -206,7 +206,7 @@ func addEdge(ctx context.Context, c *core.Core, s *store.Store) error {
 			}
 		}
 	}
-	report := core.EdgeReport{Version: release.Version, Paths: paths(0)}
+	report := core.EdgeReport{Version: release.Version, Paths: paths(0), Guards: true}
 	if err := c.SaveEdgeReport(ctx, e.ID, report); err != nil {
 		return err
 	}

@@ -5,6 +5,7 @@ import (
 	"net"
 	"strconv"
 
+	"github.com/kazempour-dev/rozaneh/internal/certs"
 	"github.com/kazempour-dev/rozaneh/internal/connect"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 	"github.com/kazempour-dev/rozaneh/internal/release"
@@ -45,13 +46,27 @@ func (c *Core) PageAddress(u model.User) string {
 	return c.PanelOrigin() + "/" + u.Credentials.LinkToken + "/"
 }
 
-// PagePort is where the CDN fetches personal pages, or 0 without a hidden domain.
+// PagePort is where CDNs fetch personal pages, or 0 without a domain behind one.
 func (c *Core) PagePort() uint16 {
-	s := c.State()
-	if s.Hidden == nil {
+	if domains := c.behind.Load(); domains == nil || len(*domains) == 0 {
 		return 0
 	}
+	s := c.State()
 	return s.port(PortPageHidden)
+}
+
+// PagePair returns the certificate for one of the domains behind a CDN.
+func (c *Core) PagePair(domain string) (certs.Pair, error) {
+	domains := c.behind.Load()
+	if domains == nil || len(*domains) == 0 {
+		return certs.Pair{}, ErrNotHidden
+	}
+	for _, h := range *domains {
+		if h.Domain == domain {
+			return h.Certificate, nil
+		}
+	}
+	return (*domains)[0].Certificate, nil
 }
 
 // ConnectPage implements connect.Source.

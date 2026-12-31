@@ -1,3 +1,16 @@
+# Security review before 0.1.1
+
+A second review by the project itself, on 2026-12-31. Nobody from outside has looked at the code yet. It covered the code that 0.1.1 adds and, again, all packages of 0.1.0.
+
+| Severity | Problem | Repair |
+|---|---|---|
+| High | An update copies the database first. If that copy failed, for example on a full disk, going back put the incomplete copy in place of the good database | The update stops before anything changes, and the database is not touched. A test covers it |
+| Medium | A failed connection cut all running connections of a path between the servers | They stay until a probe confirms the failure |
+| Low | In the instant when a user was added, that user's sign-in could stop the proxy of the DNS path | The account exists before the sign-in is allowed. A test covers it |
+| Low | One failed certificate renewal kept the others from running | Each renews by itself, and the overview shows the failure |
+
+Accepted: an edge handles 16 pairing attempts at a time, so strangers can delay a pairing. An owner who enters the ranges of a CDN by hand can enter ones that are too wide.
+
 # Security review before 0.1.0
 
 A review by the project itself, on 2026-12-30. Nobody from outside has looked at the code yet.

@@ -18,7 +18,7 @@ Short records of choices that the brief left open, newest last.
 14. **Lasting certificate for services.** Trojan, Hysteria 2 and OpenConnect use a self-signed certificate with a random neutral name, which generated links pin. When the panel has a domain with a trusted certificate, they use that one.
 15. **The reply code carries the edge's public key**, not only its hash. The exit then verifies the edge with ordinary TLS validation against exactly this key, without any switched-off check.
 16. **One long request keeps edges up to date.** An edge asks for its configuration over mutual TLS and the exit holds the answer until something changes. When the exit dials, the same protocol runs over the reversed connection. Every edge also listens, so an exit that has moved can call its edges.
-17. **Connect pages are not offered through edges**, because the certificate would not match and the edge would see the page address.
+17. **Connect pages are not offered under the address of an edge**, because the certificate would not match and the edge would see the page address.
 18. **Backup format.** The database tables stay sealed, and age encrypts them together with the master key under a password. The same file fits SQLite and PostgreSQL.
 19. **The newest version is read from the file `VERSION` on the main branch**, because GitHub's "latest" ignores pre-releases.
 20. **Own mirrors sign with their own ECDSA key.** Official releases are checked with cosign against the identity of the release workflow. An owner of a mirror cannot have that identity, so the installer takes the mirror's public key.
@@ -30,3 +30,7 @@ Short records of choices that the brief left open, newest last.
 26. **Pictures come from the demo.** `make pictures` runs the real panel with invented users, so pictures never show a real server and can be renewed at any time.
 27. **A release is installed before it is published.** The release workflow installs its own files on clean systems of every kind, for both processors, and publishes only when that works.
 28. **The offline bundle is a package source with every dependency.** At first it held only the packages that the system of the build lacked, and the first run of the release workflow failed: a server with older libraries needs more. Now apt takes from the bundle what the server lacks. It costs about 15 MB for each distribution.
+29. **The edge's domain is served by the exit.** Token, certificate and key stay abroad, and the edge relays ciphertext as before. A seized edge gives away the name of the domain, but no key. This also relaxes decision 17: a personal page can pass through an edge behind its own domain, because the certificate then matches and the edge cannot read the page address.
+30. **BBR on both servers.** In a virtual machine with 100 ms of delay and 3 % loss, one connection moved 1 Mbit/s with cubic and 58 Mbit/s with BBR. It is part of the kernels of all supported systems and needs no other program.
+31. **A failed connection raises a doubt, not an alarm.** New connections leave the path at once; running ones are cut only when an immediate probe confirms the failure.
+32. **A menu instead of more commands.** `rozaneh` alone opens it at a terminal. The password itself cannot be shown again, because only its Argon2id hash is stored, so the menu makes a new one.

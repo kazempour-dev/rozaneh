@@ -58,8 +58,9 @@ Without a passkey, turn on one-time codes: a thief then needs your password *and
 | What is lost | What to do |
 |---|---|
 | The password, or the phone with the codes | On the sign-in page, choose *Sign in with a recovery code*. |
+| The password | Connect to the server and run `rozaneh reset-password`. The username stays the same; all other sign-ins, passkeys and codes end. |
 | Everything | Connect to the server and run `rozaneh reset-admin`. It shows a new username and password, and ends all other sign-ins, passkeys and codes. Your users are not affected. |
-| The address of the panel | Connect to the server and run `rozaneh status`. The last line shows it. |
+| The address of the panel | Connect to the server and run `rozaneh status`. The last two lines show the address and your username. |
 
 After several wrong passwords, the panel makes you wait for a few minutes.
 

@@ -19,7 +19,7 @@ jobs:
         with: { persist-credentials: false }
       # What a clean server of each system needs for an installation without internet.
       - run: |
-          for image in ubuntu:22.04 ubuntu:24.04 debian:12; do
+          for image in ubuntu:22.04 ubuntu:24.04 ubuntu:26.04 debian:12; do
             docker run --rm -v "$PWD:/work" -w /work "$image" bash tools/packages.sh packages
           done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

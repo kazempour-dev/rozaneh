@@ -70,6 +70,7 @@ type Hiding struct {
 
 type hideJob struct {
 	sync.Mutex
+	host    core.Host
 	running bool
 	step    core.HideStep
 	err     *Problem
@@ -99,10 +100,16 @@ type (
 	byDomain struct {
 		Domain string `path:"domain" maxLength:"260"`
 	}
+	// OfHost says whose domain is meant: that of an edge, or of this server without one.
+	OfHost struct {
+		Edge core.Host `query:"edge" maxLength:"40"`
+	}
 	inputHiding struct {
+		OfHost
 		Body struct {
 			Domain string `json:"domain" maxLength:"260"`
-			// Token belongs to Cloudflare. Without it, Ranges must name the addresses of another CDN.
+			// Token belongs to Cloudflare. Without it, Ranges names the addresses of another CDN.
+			// Without both, an edge uses the token of this server's own domain.
 			Token  string         `json:"token,omitempty" maxLength:"200"`
 			Ranges []netip.Prefix `json:"ranges,omitempty" maxItems:"1000"`
 		}
@@ -208,26 +215,41 @@ func (a *API) dnsOperations(h huma.API) {
 	})
 }
 
-func (a *API) hidingState() Hiding {
+func (a *API) hidingState(ctx context.Context, host core.Host) (Hiding, error) {
 	s := a.Core.State()
-	state := Hiding{HiddenOnly: s.Settings.HiddenOnly}
-	if s.Hidden != nil {
-		state.Domain, state.Manual = s.Hidden.Domain, s.Hidden.Manual
+	hidden, only := s.Hidden, s.Settings.HiddenOnly
+	if host != core.Here {
+		e, err := a.Core.Edge(ctx, string(host))
+		if err != nil {
+			return Hiding{}, err
+		}
+		hidden, only = e.Hidden, e.HiddenOnly
+	}
+	state := Hiding{HiddenOnly: only}
+	if hidden != nil {
+		state.Domain, state.Manual = hidden.Domain, hidden.Manual
 	}
 	a.hiding.Lock()
 	defer a.hiding.Unlock()
-	state.Running, state.Step, state.Error = a.hiding.running, a.hiding.step, a.hiding.err
-	return state
+	if a.hiding.host == host {
+		state.Running, state.Step, state.Error = a.hiding.running, a.hiding.step, a.hiding.err
+	}
+	return state, nil
 }
 
 // startHiding runs in the background, because records and certificates take minutes.
-func (a *API) startHiding(ctx context.Context, job func(context.Context, func(core.HideStep)) error) error {
+func (a *API) startHiding(ctx context.Context, host core.Host, job func(context.Context, func(core.HideStep)) error) error {
+	if host != core.Here {
+		if _, err := a.Core.Edge(ctx, string(host)); err != nil {
+			return err
+		}
+	}
 	a.hiding.Lock()
 	defer a.hiding.Unlock()
 	if a.hiding.running {
 		return errRunning
 	}
-	a.hiding.running, a.hiding.err, a.hiding.step = true, nil, core.HideRecord
+	a.hiding.host, a.hiding.running, a.hiding.err, a.hiding.step = host, true, nil, core.HideRecord
 	ctx = context.WithoutCancel(ctx)
 	go func() {
 		err := job(ctx, func(step core.HideStep) {
@@ -246,37 +268,42 @@ func (a *API) startHiding(ctx context.Context, job func(context.Context, func(co
 }
 
 func (a *API) hidingOperations(h huma.API) {
-	register(h, read, http.MethodGet, "/hiding", "getHiding", func(context.Context, *none) (*body[Hiding], error) { return reply(a.hidingState(), nil) })
+	register(h, read, http.MethodGet, "/hiding", "getHiding", func(ctx context.Context, in *OfHost) (*body[Hiding], error) {
+		return reply(a.hidingState(ctx, in.Edge))
+	})
 	register(h, admin, http.MethodPost, "/hiding", "hide", func(ctx context.Context, in *inputHiding) (*body[Hiding], error) {
 		b := in.Body
 		domain, err := core.NormalizeDomain(b.Domain)
 		if err != nil {
 			return nil, err
 		}
-		err = a.startHiding(ctx, func(ctx context.Context, progress func(core.HideStep)) error {
-			if b.Token != "" {
-				return a.Core.Hide(ctx, domain, b.Token, progress)
+		err = a.startHiding(ctx, in.Edge, func(ctx context.Context, progress func(core.HideStep)) error {
+			if len(b.Ranges) > 0 {
+				return a.Core.HideByHand(ctx, in.Edge, domain, b.Ranges, progress)
 			}
-			return a.Core.HideByHand(ctx, domain, b.Ranges, progress)
+			return a.Core.Hide(ctx, in.Edge, domain, b.Token, progress)
 		})
 		if err != nil {
 			return nil, err
 		}
 		a.audit(ctx, "hide", domain)
-		return reply(a.hidingState(), nil)
+		return reply(a.hidingState(ctx, in.Edge))
 	})
-	register(h, admin, http.MethodPost, "/hiding/check", "checkHiding", func(ctx context.Context, _ *none) (*body[Hiding], error) {
-		err := a.startHiding(ctx, func(ctx context.Context, progress func(core.HideStep)) error {
+	register(h, admin, http.MethodPost, "/hiding/check", "checkHiding", func(ctx context.Context, in *OfHost) (*body[Hiding], error) {
+		err := a.startHiding(ctx, in.Edge, func(ctx context.Context, progress func(core.HideStep)) error {
 			progress(core.HideRoute)
-			return a.Core.CheckRoute(ctx)
+			return a.Core.CheckRoute(ctx, in.Edge)
 		})
-		return reply(a.hidingState(), err)
+		if err != nil {
+			return nil, err
+		}
+		return reply(a.hidingState(ctx, in.Edge))
 	})
-	register(h, admin, http.MethodDelete, "/hiding", "unhide", func(ctx context.Context, _ *none) (*none, error) {
-		return a.done(ctx, "unhide", "", a.Core.Unhide(ctx))
+	register(h, admin, http.MethodDelete, "/hiding", "unhide", func(ctx context.Context, in *OfHost) (*none, error) {
+		return a.done(ctx, "unhide", "", a.Core.Unhide(ctx, in.Edge))
 	})
-	register(h, admin, http.MethodGet, "/hiding/leaks", "findLeaks", func(ctx context.Context, _ *none) (*body[[]cdn.Leak], error) {
-		return reply(a.Core.Leaks(ctx))
+	register(h, admin, http.MethodGet, "/hiding/leaks", "findLeaks", func(ctx context.Context, in *OfHost) (*body[[]cdn.Leak], error) {
+		return reply(a.Core.Leaks(ctx, in.Edge))
 	})
 }
 

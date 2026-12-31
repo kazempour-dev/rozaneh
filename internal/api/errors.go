@@ -50,6 +50,7 @@ var known = []struct {
 	{core.ErrDNSDomain, http.StatusUnprocessableEntity, "dnsDomain"},
 	{core.ErrRoute, http.StatusBadGateway, "route"},
 	{core.ErrRanges, http.StatusUnprocessableEntity, "ranges"},
+	{core.ErrOldEdge, http.StatusConflict, "oldEdge"},
 	{core.ErrBundle, http.StatusConflict, "bundle"},
 	{core.ErrAction, http.StatusUnprocessableEntity, "action"},
 	{core.ErrNoUndo, http.StatusConflict, "noUndo"},

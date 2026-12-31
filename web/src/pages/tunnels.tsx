@@ -78,6 +78,11 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
         {t("edge.version", { version: edge.version || "-" })}
         {!edge.online && ` · ${t("edge.seen", { when: date(edge.lastSeen, true) })}`}
       </p>
+      {edge.domain && (
+        <p>
+          {t(edge.hiddenOnly ? "edge.domain.only" : "edge.domain")} <code className="ltr">{edge.domain}</code>
+        </p>
+      )}
       {!edge.online && <p>{t("edge.away.text")}</p>}
       <Paths paths={list(edge.paths)} />
       {edge.problem && (
@@ -119,6 +124,9 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
           <button type="button" className="button" onClick={() => setEditing(true)}>
             {t("edit")}
           </button>
+          <a className="button" href={to("hide", edge.id)}>
+            {t(edge.domain ? "edge.domain.manage" : "hide.edge")}
+          </a>
           <button type="button" className="button danger" onClick={() => setRemoving(true)}>
             {t("edge.remove")}
           </button>

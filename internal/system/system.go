@@ -67,6 +67,12 @@ func Current() Role {
 	return None
 }
 
+// Present reports whether anything is installed here, even if the installation did not finish.
+func Present() bool {
+	_, err := os.Stat(release.Root)
+	return err == nil || Current() != None
+}
+
 func (r Role) unit() string { return "rozaneh-" + string(r) }
 
 // Units are the own units of a role.
@@ -225,21 +231,19 @@ func Running(ctx context.Context, name string) bool {
 
 // Uninstall removes everything but the packages of the distribution, whose
 // names it returns.
-func Uninstall(ctx context.Context, role Role) ([]string, error) {
-	_ = run(ctx, "systemctl", "disable", "--now", role.unit())
-	_ = run(ctx, "systemctl", "disable", "--now", AgentUnit)
-	a, err := agent.New()
-	if err != nil {
-		return nil, err
+// One step that fails does not stop the others: nobody should be left with half
+// an installation.
+func Uninstall(ctx context.Context) ([]string, error) {
+	paths := []string{
+		ConfigDir, DataDir, agent.StateDir, agent.LiveDir, "/run/rozaneh-agent", agent.Socket, "/var/cache/rozaneh", release.Command, release.Root,
 	}
-	if err := a.RemoveAll(ctx); err != nil {
-		return nil, err
+	for _, name := range []string{PanelUnit, EdgeUnit, AgentUnit} {
+		_ = run(ctx, "systemctl", "disable", "--now", name)
+		paths = append(paths, unitDir+name+".service")
 	}
 	packages := agent.OwnPackages()
-	for _, path := range []string{
-		unitDir + role.unit() + ".service", unitDir + AgentUnit + ".service", ConfigDir, DataDir, agent.StateDir, agent.LiveDir,
-		"/run/rozaneh-agent", agent.Socket, "/var/cache/rozaneh", release.Command, release.Root,
-	} {
+	err := agent.RemoveAll(ctx)
+	for _, path := range paths {
 		err = errors.Join(err, os.RemoveAll(path))
 	}
 	for _, name := range append([]string{account}, agent.SystemUsers...) {

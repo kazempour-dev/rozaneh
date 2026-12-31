@@ -7,13 +7,13 @@ import (
 	"encoding/json"
 	"net"
 	"net/netip"
-	"os"
-	"strings"
+	"slices"
 
 	"github.com/GehirnInc/crypt/sha256_crypt"
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
 	"github.com/kazempour-dev/rozaneh/internal/certs"
+	"github.com/kazempour-dev/rozaneh/internal/distro"
 	"github.com/kazempour-dev/rozaneh/internal/dnspath"
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
@@ -72,7 +72,7 @@ func (c *Core) desired(ctx context.Context, s State) (agent.Desired, string, err
 		}
 	}
 	d := agent.Desired{OpenPorts: c.panelPorts()}
-	d.Xray = s.xray(live, users)
+	d.Xray = s.xray(live, users, edges)
 	if s.open(model.AmneziaWG) {
 		if d.AmneziaWG, err = s.amnezia(users[model.AmneziaWG]); err != nil {
 			return d, "", err
@@ -89,15 +89,16 @@ func (c *Core) desired(ctx context.Context, s State) (agent.Desired, string, err
 			return d, "", err
 		}
 	}
-	if s.Hidden != nil {
-		d.CDNRanges = s.Hidden.Ranges
-		d.CDNPorts = []uint16{s.port(PortPageHidden)}
-		d.OpenPorts = append(d.OpenPorts, endpoint("tcp", s.port(PortPageHidden)))
-		if s.on(model.XHTTP) {
-			d.CDNPorts = append(d.CDNPorts, s.port(PortXHTTPHidden))
+	if len(s.domains(edges)) > 0 {
+		for _, r := range relayedServices {
+			if r.hidden && s.behind(r) {
+				d.CDNPorts = append(d.CDNPorts, s.port(r.port))
+			}
 		}
-		if s.on(model.Trojan) {
-			d.CDNPorts = append(d.CDNPorts, s.port(PortTrojanHidden))
+		// Without a domain of this server, only the tunnels lead to these ports.
+		if s.Hidden != nil {
+			d.CDNRanges = s.Hidden.Ranges
+			d.OpenPorts = append(d.OpenPorts, endpoint("tcp", s.port(PortPageHidden)))
 		}
 	}
 	if len(edges) > 0 {
@@ -114,7 +115,21 @@ func (s *State) reality(shortID string) xray.RealityKeys {
 	return xray.RealityKeys{Target: s.Settings.RealityTarget, PrivateKey: s.Reality.Private, ShortID: shortID}
 }
 
-func (s *State) xray(live []model.User, users usersWith) *xray.Params {
+// domains lists the domains behind a CDN that end at this server, with its own first.
+func (s *State) domains(edges []Edge) []Hidden {
+	var list []Hidden
+	if s.Hidden != nil {
+		list = append(list, *s.Hidden)
+	}
+	for _, e := range edges {
+		if e.Hidden != nil {
+			list = append(list, *e.Hidden)
+		}
+	}
+	return list
+}
+
+func (s *State) xray(live []model.User, users usersWith, edges []Edge) *xray.Params {
 	p := xray.Params{APIPort: s.Local.API, FallbackPort: s.Local.Fallback}
 	identity, _ := s.identity()
 	certificate := xray.Certificate{Chain: identity.Chain, Key: identity.Key}
@@ -136,14 +151,17 @@ func (s *State) xray(live []model.User, users usersWith) *xray.Params {
 		p.Hysteria2 = &xray.Hy2{Port: s.port(PortHysteria2), Obfuscation: s.Obfuscation, Certificate: certificate}
 		add(model.Hysteria2, xray.TagHysteria2)
 	}
-	if h := s.Hidden; h != nil {
-		behind := xray.Certificate{Chain: h.Certificate.Chain, Key: h.Certificate.Key}
+	if domains := s.domains(edges); len(domains) > 0 {
+		behind := make([]xray.Certificate, len(domains))
+		for i, h := range domains {
+			behind[i] = xray.Certificate{Chain: h.Certificate.Chain, Key: h.Certificate.Key}
+		}
 		if s.on(model.XHTTP) {
-			p.XHTTPHidden = &xray.Hidden{Port: s.port(PortXHTTPHidden), Path: s.Paths[PortXHTTPHidden], Certificate: behind, Decryption: s.Decryption}
+			p.XHTTPHidden = &xray.Hidden{Port: s.port(PortXHTTPHidden), Path: s.Paths[PortXHTTPHidden], Certificates: behind, Decryption: s.Decryption}
 			add(model.XHTTP, xray.TagXHTTPHidden)
 		}
 		if s.on(model.Trojan) {
-			p.TrojanHidden = &xray.Hidden{Port: s.port(PortTrojanHidden), Path: s.Paths[PortTrojanHidden], Certificate: behind}
+			p.TrojanHidden = &xray.Hidden{Port: s.port(PortTrojanHidden), Path: s.Paths[PortTrojanHidden], Certificates: behind}
 			add(model.Trojan, xray.TagTrojanWS)
 		}
 	}
@@ -211,8 +229,7 @@ func (c *Core) crypt(u model.User) string {
 
 // camouflage returns the secret when the ocserv of this system knows the option.
 func (s *State) camouflage() string {
-	release, err := os.ReadFile("/etc/os-release")
-	if err != nil || !strings.Contains(string(release), "\nVERSION_ID=\"24.04\"") {
+	if name, err := distro.Codename(); err != nil || !slices.Contains([]string{"noble", "resolute"}, name) {
 		return ""
 	}
 	return s.Camouflage
@@ -296,34 +313,45 @@ func (n networks) contain(a netip.Addr) bool {
 
 // relayed is a service that edges offer under their own address.
 type relayed struct {
-	number  uint16
+	number uint16
+	// service is empty for the personal pages.
 	service model.ServiceID
 	network string
 	port    PortName
+	// hidden services are reached through a CDN only.
+	hidden bool
 }
 
 var relayedServices = []relayed{
-	{relay.FirstService, model.Reality, "tcp", PortReality},
-	{relay.FirstService + 1, model.XHTTP, "tcp", PortXHTTP},
-	{relay.FirstService + 2, model.Trojan, "tcp", PortTrojan},
-	{relay.FirstService + 3, model.Hysteria2, "udp", PortHysteria2},
-	{relay.FirstService + 4, model.AmneziaWG, "udp", PortAmneziaWG},
-	{relay.FirstService + 5, model.OpenConnect, "tcp", PortOpenConnect},
-	{relay.FirstService + 6, model.OpenConnect, "udp", PortOpenConnect},
-	{relay.FirstService + 7, model.OpenVPN, "udp", PortOpenVPNUDP},
-	{relay.FirstService + 8, model.OpenVPN, "tcp", PortOpenVPNTCP},
+	{number: relay.FirstService, service: model.Reality, network: "tcp", port: PortReality},
+	{number: relay.FirstService + 1, service: model.XHTTP, network: "tcp", port: PortXHTTP},
+	{number: relay.FirstService + 2, service: model.Trojan, network: "tcp", port: PortTrojan},
+	{number: relay.FirstService + 3, service: model.Hysteria2, network: "udp", port: PortHysteria2},
+	{number: relay.FirstService + 4, service: model.AmneziaWG, network: "udp", port: PortAmneziaWG},
+	{number: relay.FirstService + 5, service: model.OpenConnect, network: "tcp", port: PortOpenConnect},
+	{number: relay.FirstService + 6, service: model.OpenConnect, network: "udp", port: PortOpenConnect},
+	{number: relay.FirstService + 7, service: model.OpenVPN, network: "udp", port: PortOpenVPNUDP},
+	{number: relay.FirstService + 8, service: model.OpenVPN, network: "tcp", port: PortOpenVPNTCP},
+	{number: relay.FirstService + 9, service: model.XHTTP, network: "tcp", port: PortXHTTPHidden, hidden: true},
+	{number: relay.FirstService + 10, service: model.Trojan, network: "tcp", port: PortTrojanHidden, hidden: true},
+	{number: relay.FirstService + 11, network: "tcp", port: PortPageHidden, hidden: true},
 }
+
+// behind reports whether a service runs for the domains behind a CDN.
+func (s *State) behind(r relayed) bool { return r.service == "" || s.on(r.service) }
 
 func (s *State) ingress(edges []Edge) *relay.IngressConfig {
 	c := relay.IngressConfig{
 		Listen:  driver.Local(s.Local.Ingress),
 		Targets: map[uint16]relay.Target{relay.ServiceControl: {Network: "tcp", Address: driver.Local(s.port(PortControl))}},
 	}
+	hidden := false
 	for _, e := range edges {
 		c.Tokens = append(c.Tokens, e.Token)
+		hidden = hidden || e.Hidden != nil
 	}
 	for _, r := range relayedServices {
-		if s.open(r.service) {
+		if (r.hidden && hidden && s.behind(r)) || (!r.hidden && s.open(r.service)) {
 			c.Targets[r.number] = relay.Target{Network: r.network, Address: driver.Local(s.port(r.port))}
 		}
 	}

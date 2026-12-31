@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.1.1
+
+- A server in Iran can have a domain behind a CDN too, so that links do not show its address. With "Hidden only", every other way through that server closes
+- Ubuntu 26.04
+- The command `rozaneh` opens a menu on the server: status with address and username, a new password, backup, update, going back, and uninstalling. `rozaneh reset-password` is new
+- Uninstalling also works after an installation that stopped halfway
+- Between the servers, BBR keeps the speed when data gets lost. Uninstalling brings the earlier setting back
+- A short disturbance of a path no longer cuts connections that still work
+- If the database cannot be copied before an update, for example on a full disk, the update stops and the database stays as it is. Before, half a copy could replace it
+- The DNS path could stop for a moment when a new user connected in the instant of being added
+- Certificates renew independently, and the overview shows a failed renewal
+
+Update the server abroad first, then the server in Iran.
+
 ## 0.1.0
 
 The first release, for testing. Do not rely on it alone.

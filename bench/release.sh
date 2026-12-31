@@ -13,7 +13,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 assets=$(realpath "${1:?folder of the release missing}") version=${2:?version missing}
 shift 2
-[[ $# -gt 0 ]] || set -- jammy noble bookworm
+[[ $# -gt 0 ]] || set -- jammy noble resolute bookworm
 work=${WORK:-/var/bench-release}
 arch=$(dpkg --print-architecture)
 mkdir -p "$work"

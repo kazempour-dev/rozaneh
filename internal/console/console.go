@@ -66,5 +66,15 @@ func ValueText(name, key string, between ...string) {
 	fmt.Fprintf(Out, "  %s / %s: %s%s / %s\n", text(persian, name, nil), text(english, name, nil), middle, text(persian, key, nil), text(english, key, nil))
 }
 
+// Title starts a list of options.
+func Title(key string) {
+	fmt.Fprintf(Out, "\n%s / %s\n", text(persian, key, nil), text(english, key, nil))
+}
+
+// Option prints one line of a list from which people choose by number.
+func Option(number, key string) {
+	fmt.Fprintf(Out, "  %s) %s / %s\n", number, text(persian, key, nil), text(english, key, nil))
+}
+
 // Code prints a long code alone, so that it is easy to copy.
 func Code(code string) { fmt.Fprintf(Out, "\n%s\n\n", code) }

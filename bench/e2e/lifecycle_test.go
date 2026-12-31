@@ -38,7 +38,7 @@ func (p *panel) waitForVersion(want string, state release.State) {
 // TestLifecycle runs through the life of a server on every supported system.
 func TestLifecycle(t *testing.T) {
 	outside(t)
-	for _, system := range []string{"jammy", "noble", "bookworm"} {
+	for _, system := range []string{"jammy", "noble", "resolute", "bookworm"} {
 		t.Run(system, func(t *testing.T) { lifecycle(t, system) })
 	}
 }
@@ -73,7 +73,7 @@ func lifecycle(t *testing.T, system string) {
 	p.waitForVersion("90.0.0", release.Returned)
 	works("after a broken update returned by itself")
 	p.do("POST", "/versions/rollback", nil, nil)
-	p.waitForVersion("0.1.0", release.Done)
+	p.waitForVersion(thisVersion(exit), release.Done)
 	works("after returning to the earlier version")
 
 	exit.sh("echo " + quote(backupWords) + " | rozaneh backup --to /root/all.backup")
@@ -93,7 +93,12 @@ func lifecycle(t *testing.T, system string) {
 	})
 	works("after restoring the backup")
 
-	exit.sh("rozaneh uninstall --yes")
+	inBackup := p.password
+	fromTheMenu(t, exit, p)
+	works("after a new password")
+	if out := atTerminal(exit, "7", "yes"); !strings.Contains(out, "are gone from this server") {
+		t.Errorf("uninstalling from the menu:\n%s", out)
+	}
 	if after := exit.sh(traces); after != before {
 		t.Errorf("uninstalling left something.\nbefore:\n%s\nafter:\n%s", before, after)
 	}
@@ -103,7 +108,7 @@ func lifecycle(t *testing.T, system string) {
 	moved.write("/root/all.backup", copied)
 	writeSettings(t, moved)
 	out := moved.sh("echo " + quote(backupWords) + " | " + fromMirror + "--config /root/settings.json --address " + exit2Addr + " --restore /root/all.backup")
-	next := &panel{t: t, machine: moved, url: printed(out, "Address"), username: p.username, password: p.password, fingerprint: printed(out, "Certificate fingerprint")}
+	next := &panel{t: t, machine: moved, url: printed(out, "Address"), username: p.username, password: inBackup, fingerprint: printed(out, "Certificate fingerprint")}
 	if want := strings.Replace(p.url, exitAddr, exit2Addr, 1); next.url != want {
 		t.Errorf("the panel moved to %s, not %s", next.url, want)
 	}
@@ -120,22 +125,49 @@ func lifecycle(t *testing.T, system string) {
 	client.disconnect()
 }
 
+// thisVersion is the version under test.
+func thisVersion(m machine) string { return strings.TrimSpace(m.sh("cat /share/mirror/VERSION")) }
+
+// atTerminal opens the menu as a person does, and types the lines.
+func atTerminal(m machine, lines ...string) string {
+	m.t.Helper()
+	return m.sh("(for line in " + strings.Join(lines, " ") + "; do sleep 2; echo $line; done; sleep 20) | script -qec 'stty cols 400; rozaneh' /dev/null | tr -d '\\r'")
+}
+
+// fromTheMenu looks up the username and makes a new password in the terminal.
+func fromTheMenu(t *testing.T, exit machine, p *panel) {
+	t.Helper()
+	if out := atTerminal(exit, "1", "2", "no", "0"); printed(out, "Address") != p.url || printed(out, "Username") != p.username || printed(out, "Password") != "" {
+		t.Errorf("the status in the menu:\n%s", out)
+	}
+	out := atTerminal(exit, "2", "yes", "0")
+	if printed(out, "Username") != p.username || printed(out, "Password") == p.password || printed(out, "Password") == "" {
+		t.Errorf("the new password:\n%s", out)
+	}
+	if err := p.try("GET", "/users", nil, nil); err == nil {
+		t.Error("an old session outlives the new password")
+	}
+	p.password = printed(out, "Password")
+	p.signIn()
+}
+
 // traces lists what an installation could leave behind.
 const traces = `find /etc/systemd /usr/local/bin /opt /var/lib /etc /run -maxdepth 2 -name '*rozaneh*' 2>/dev/null | sort
 grep -c rozaneh /etc/passwd /etc/group || true
 { nft list tables 2>/dev/null || true; } | grep rozaneh || true
 systemctl list-units --all --plain --no-legend 'rozaneh*' | awk '{print $1}'
 ls /proc/sys/net/ipv4/conf | grep rz || true
-sysctl -n net.ipv4.ip_forward
+sysctl -n net.ipv4.ip_forward net.ipv4.tcp_congestion_control
 `
 
 // TestOfflineInstallation installs every service from one file, on a server without any network.
 func TestOfflineInstallation(t *testing.T) {
 	outside(t)
-	for _, system := range []string{"jammy", "noble", "bookworm"} {
+	for _, system := range []string{"jammy", "noble", "resolute", "bookworm"} {
 		t.Run(system, func(t *testing.T) {
 			exit := boot(t, "exit", system, "abroad", exitAddr)
-			exit.sh("cp /share/mirror/v0.1.0/rozaneh-0.1.0-offline-linux-amd64.tar.gz all.tar.gz; mkdir all; tar -xzf all.tar.gz -C all --strip-components=1; ip route del default; echo nameserver 127.0.0.9 >/etc/resolv.conf")
+			version := thisVersion(exit)
+			exit.sh("cp /share/mirror/v" + version + "/rozaneh-" + version + "-offline-linux-amd64.tar.gz all.tar.gz; mkdir all; tar -xzf all.tar.gz -C all --strip-components=1; ip route del default; echo nameserver 127.0.0.9 >/etc/resolv.conf")
 			p := installServer(t, exit, "bash all/install.sh ", "--self-signed")
 			if p.fingerprint == "" {
 				t.Error("the installer shows no fingerprint of its own certificate")
