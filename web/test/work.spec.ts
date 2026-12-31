@@ -144,7 +144,7 @@ test("hiding shows its progress, its result and what stays visible", async ({ in
   await inspect(page);
 });
 
-test("the server in Iran gets a domain of its own", async ({ inside: page, t }, info) => {
+test("the server in Iran gets a domain of its own", async ({ inside: page, t, language }, info) => {
   await open(page, "tunnels");
   await page.getByRole("link", { name: t("hide.edge"), exact: true }).click();
   await expect(page.getByRole("heading", { name: t("hide.edge"), exact: true })).toBeVisible();
@@ -168,7 +168,7 @@ test("the server in Iran gets a domain of its own", async ({ inside: page, t }, 
   await expect(page.getByRole("heading", { name: t("hide.is") })).toBeVisible();
   expect(asked).toEqual({ edge: page.url().split("/").pop(), body: { domain: "iran.example.com", token: "", hiddenOnly: true } });
   await expect(page.getByText(t("hide.edge.stillSeen"))).toBeVisible();
-  await expect(page.getByText(t("hide.without").split("{n}")[1]?.trim() ?? "")).toBeVisible();
+  await expect(page.getByText(t("hide.without", { n: language === "fa" ? "۲" : "2" }))).toBeVisible();
   await inspect(page);
 });
 
