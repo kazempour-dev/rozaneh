@@ -11,6 +11,7 @@
 - An update checks the free space first, and the old database stays until the new copy is complete. The installation command now updates in the same safe way
 - An update that fails no longer leaves files behind on a full disk
 - Half a backup, for example on a full disk, no longer looks like a good one
+- A server in Iran takes over all settings again after an update. Before, it could miss the new ones
 - Traffic that cannot be stored for a while is no longer lost, and the overview tells about it
 - Xray 26.12.31
 

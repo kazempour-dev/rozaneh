@@ -57,7 +57,29 @@ func OpenMemory(path string) (*Memory, error) {
 	if err != nil {
 		return nil, err
 	}
-	return m, json.Unmarshal(data, &m.list)
+	if err := json.Unmarshal(data, &m.list); err != nil {
+		return nil, err
+	}
+	for _, x := range m.list {
+		if err := x.forgetForeign(); err != nil {
+			return nil, err
+		}
+	}
+	return m, nil
+}
+
+// forgetForeign asks for the configuration again when an earlier version has
+// stored it. That version has left out whatever it did not know, but the exit
+// would believe that this edge has everything.
+func (x *Membership) forgetForeign() error {
+	if x.Config == nil {
+		return nil
+	}
+	revision, err := revisionOf(*x.Config)
+	if err == nil && revision != x.Revision {
+		x.Revision = ""
+	}
+	return err
 }
 
 func (m *Memory) save() error {

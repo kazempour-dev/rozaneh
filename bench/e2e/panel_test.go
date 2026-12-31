@@ -255,6 +255,8 @@ func (p *panel) act(action string, users ...api.User) {
 // without a sign of life counts for a minute, and the panel asks every 20 seconds.
 func (p *panel) waitForNobody(t *testing.T, id string) {
 	t.Helper()
+	// Before the next question, the panel shows an older count.
+	time.Sleep(25 * time.Second)
 	eventually(t, 2*time.Minute, "nobody is connected", func() error {
 		var u api.User
 		if err := p.try("GET", "/users/"+id, nil, &u); err != nil {

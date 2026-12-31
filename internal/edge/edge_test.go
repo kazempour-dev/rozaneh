@@ -12,6 +12,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/agent"
 	"github.com/kazempour-dev/rozaneh/internal/core"
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
+	"github.com/kazempour-dev/rozaneh/internal/relay"
 	"github.com/kazempour-dev/rozaneh/internal/release"
 	"github.com/kazempour-dev/rozaneh/internal/secret"
 	"github.com/kazempour-dev/rozaneh/internal/store"
@@ -188,4 +189,32 @@ func btoi(b bool) int {
 		return 1
 	}
 	return 0
+}
+
+func TestUpdatedEdgeAsksAgain(t *testing.T) {
+	config := core.EdgeConfig{Relay: relay.Config{Devices: true}}
+	revision, err := revisionOf(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "edge.json")
+	reopened := func(config core.EdgeConfig) *Membership {
+		t.Helper()
+		if err := (&Memory{path: path}).add(&Membership{Revision: revision, Config: &config}); err != nil {
+			t.Fatal(err)
+		}
+		m, err := OpenMemory(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m.list[0]
+	}
+	if x := reopened(config); x.Revision != revision {
+		t.Error("a complete configuration is fetched again")
+	}
+	// The earlier version did not know this field.
+	config.Relay.Devices = false
+	if x := reopened(config); x.Revision != "" || x.Config == nil {
+		t.Errorf("an incomplete configuration counts as the newest: %q", x.Revision)
+	}
 }
