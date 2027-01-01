@@ -208,13 +208,17 @@ func TestChosenTunnels(t *testing.T) {
 					c.Port, c.Carrier = uint16(4440+i), carrier
 				}
 			}))
+			// Until the change arrives, the panel still shows the tunnel of the step before.
+			eventually(t, 30*time.Second, "the chosen port", func() error {
+				if out := iran.sh("ss -Hltn"); !strings.Contains(out, ":"+strconv.Itoa(4440+i)+" ") {
+					return fmt.Errorf("the server in Iran listens on\n%s", out)
+				}
+				return nil
+			})
 			lit(t, tunnel.BackPack)
 			xrayClient(t, client, p.profile(u.ID, model.Reality, "Iran").Text)
 			must(t, client, "through BackPack", socks, exitAddr)
 			client.disconnect()
-			if out := iran.sh("ss -Hltn"); !strings.Contains(out, ":"+strconv.Itoa(4440+i)) {
-				t.Errorf("the server in Iran does not listen on the chosen port:\n%s", out)
-			}
 		})
 	}
 	t.Run("BackPack stays in its cage", func(t *testing.T) { caged(t, p, iran) })

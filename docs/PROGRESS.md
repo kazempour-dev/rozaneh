@@ -1,8 +1,18 @@
 # Progress
 
-Updated on 2026-12-31. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
+Updated on 2027-01-01. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
 
 `v0.1.0` is published as a pre-release from commit `3222e09`.
+
+## Version 0.1.6
+
+Names on the links, chosen usernames and passwords, configurations and tunnels by hand, Shadowsocks, BackPack, and a phone view with the same pictures as a computer.
+
+- `make check` and `make web-test` (110 tests): PASS
+- All tests of `make bench`: PASS, in several runs. The bench found one real fault: the server abroad did not open its end of BackPack after the edge had told that it knows it. A review found another: a configuration could take the port of a tunnel. Both are fixed and have unit tests
+- In the first run, tests with a server in Iran failed because the computer went to sleep; they passed when they were repeated. `TestHiddenEdge` did not know the port of BackPack, `TestChosenTunnels` looked before a change had arrived, and `TestLifecycle` signed in to the moved server with a name from after the backup. The tests were corrected and repeated, `TestLifecycle` on Ubuntu 24.04 only; on the other three systems it had passed up to this last step
+- `TestOwnConfigs` moved data with eleven own configurations, each directly and through the server in Iran. `TestChosenTunnels` did it with every look of BackPack, blocked the first tunnel of a manual order, and tried to leave the cage of BackPack
+- By hand in a virtual machine: a server abroad and a server in Iran of 0.1.4, updated one after the other to 0.1.6, and back. The old link worked at every step
 
 ## Version 0.1.5
 

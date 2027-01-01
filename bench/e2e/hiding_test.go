@@ -155,7 +155,7 @@ func TestHiddenEdge(t *testing.T) {
 	iran := bootEdge(t, "edge", "resolute", edgeAddr)
 	client := boot(t, "client", "tools", "iran", clientAddr)
 	iran.sh("set -o pipefail; " + asRoot(p.invite().Command))
-	p.waitForPaths(t, edgeAddr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.Hysteria2)
+	p.waitForPaths(t, edgeAddr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.BackPack, tunnel.Hysteria2)
 	e, err := p.edge(edgeAddr)
 	if err != nil {
 		t.Fatal(err)
@@ -203,7 +203,7 @@ func TestHiddenEdge(t *testing.T) {
 	config := memory[0].Config.Desired
 	allowed := []int{int(memory[0].Listen)}
 	for _, x := range config.Tunnels {
-		if x.Kind == tunnel.Rathole {
+		if x.Kind.ByExit() {
 			allowed = append(allowed, int(x.Port))
 		}
 	}

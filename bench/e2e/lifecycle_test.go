@@ -103,7 +103,7 @@ func lifecycle(t *testing.T, system string) {
 	})
 	works("after restoring the backup")
 
-	inBackup := p.password
+	nameInBackup, inBackup := p.username, p.password
 	fromTheMenu(t, exit, p)
 	works("after a new password")
 	if out := atTerminal(exit, "7", "yes"); !strings.Contains(out, "are gone from this server") {
@@ -118,7 +118,7 @@ func lifecycle(t *testing.T, system string) {
 	moved.write("/root/all.backup", copied)
 	writeSettings(t, moved)
 	out := moved.sh("echo " + quote(backupWords) + " | " + fromMirror + "--config /root/settings.json --address " + exit2Addr + " --restore /root/all.backup")
-	next := &panel{t: t, machine: moved, url: printed(out, "Address"), username: p.username, password: inBackup, fingerprint: printed(out, "Certificate fingerprint")}
+	next := &panel{t: t, machine: moved, url: printed(out, "Address"), username: nameInBackup, password: inBackup, fingerprint: printed(out, "Certificate fingerprint")}
 	if want := strings.Replace(p.url, exitAddr, exit2Addr, 1); next.url != want {
 		t.Errorf("the panel moved to %s, not %s", next.url, want)
 	}
