@@ -43,7 +43,7 @@ func main() {
 	run(func() error { return d.serveDNS("udp") })
 	run(func() error { return d.serveDNS("tcp") })
 	run(func() error { return web(*self+":80", site()).ListenAndServe() })
-	secure := web(*self+":443", route(d.api(), site()))
+	secure := web(*self+":443", route(d.api(), new(telegram).handler(), site()))
 	secure.TLSConfig = &tls.Config{GetCertificate: ca.forName, NextProtos: []string{"h2", "http/1.1"}}
 	run(func() error { return secure.ListenAndServeTLS("", "") })
 	for _, address := range []string{"1.1.1.1", "8.8.8.8", "9.9.9.9"} {
@@ -83,13 +83,16 @@ type zeros struct{}
 
 func (zeros) Read(p []byte) (int, error) { clear(p); return len(p), nil }
 
-func route(api, rest http.Handler) http.Handler {
+func route(api, telegram, rest http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Host == "api.cdn.bench" {
+		switch r.Host {
+		case "api.cdn.bench":
 			api.ServeHTTP(w, r)
-			return
+		case "telegram.bench":
+			telegram.ServeHTTP(w, r)
+		default:
+			rest.ServeHTTP(w, r)
 		}
-		rest.ServeHTTP(w, r)
 	})
 }
 

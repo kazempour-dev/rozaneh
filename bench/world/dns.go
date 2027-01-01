@@ -38,7 +38,7 @@ type records struct {
 func newRecords(self, front string) *records {
 	d := &records{self: self, front: front}
 	d.add(record{Type: "NS", Name: "", Content: "ns.bench"})
-	for _, name := range []string{"ns.bench", "site.bench", "secret-site.bench", "target.bench", "api.cdn.bench", "acme.bench"} {
+	for _, name := range []string{"ns.bench", "site.bench", "secret-site.bench", "target.bench", "api.cdn.bench", "acme.bench", "telegram.bench", "ads.bench", "harm.bench"} {
 		d.add(record{Type: "A", Name: name, Content: self})
 	}
 	return d

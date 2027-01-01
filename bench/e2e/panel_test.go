@@ -43,7 +43,7 @@ func writeSettings(t *testing.T, m machine) {
 	}
 	data, err := json.Marshal(map[string]any{
 		"acme":       map[string]string{"directory": "https://acme.bench:14000/dir", "ca": string(ca)},
-		"cloudflare": "https://api.cdn.bench/client/v4", "resolvers": []string{resolverAddr + ":53"}, "realityTargets": []string{"target.bench:443"},
+		"cloudflare": "https://api.cdn.bench/client/v4", "telegram": "https://telegram.bench", "resolvers": []string{resolverAddr + ":53"}, "realityTargets": []string{"target.bench:443"},
 	})
 	if err != nil {
 		t.Fatal(err)

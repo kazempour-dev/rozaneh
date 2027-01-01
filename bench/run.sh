@@ -60,4 +60,18 @@ for version in "$(cat VERSION)" 90.0.0 91.0.0; do
 	go run ./tools/release sums -version "$version" -out "$out" -key "$share/mirror.key"
 done
 
+# The latest published version, signed with the key of the mirror, for the way from there to the present one.
+earlier=$(git tag --sort=-v:refname | grep -vxF "v$(cat VERSION)" | head -1)
+file=rozaneh-${earlier#v}-linux-amd64.tar.gz
+if [[ ! -f $share/published/$file ]]; then
+	mkdir -p "$share/published"
+	curl -fsSL -o "$share/published/$file.part" "https://github.com/kazempour-dev/rozaneh/releases/download/$earlier/$file"
+	mv "$share/published/$file.part" "$share/published/$file"
+fi
+rm -rf "${mirror:?}/$earlier"
+mkdir "$mirror/$earlier"
+cp "$share/published/$file" "$mirror/$earlier/"
+go run ./tools/release sums -version "${earlier#v}" -out "$mirror/$earlier" -key "$share/mirror.key"
+echo "${earlier#v}" >"$mirror/EARLIER"
+
 bench/vm.sh sh e2e "mkdir -p /var/bench && cd /var/bench && /mnt/share/e2e.test -test.v -test.timeout 90m -test.run '${1:-.}'"

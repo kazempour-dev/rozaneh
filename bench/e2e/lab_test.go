@@ -60,7 +60,7 @@ for net in "abroad 11.1.0.1" "iran 11.2.0.1"; do
   ip link show br-$1 >/dev/null 2>&1 || { ip link add br-$1 type bridge; ip addr add $2/24 dev br-$1; ip link set br-$1 up; }
 done
 sysctl -qw net.ipv4.ip_forward=1 net.bridge.bridge-nf-call-iptables=0 2>/dev/null || sysctl -qw net.ipv4.ip_forward=1
-for a in 1.1.1.1 8.8.8.8 9.9.9.9; do ip route replace $a/32 via 11.1.0.10; done
+for a in 1.1.1.1 8.8.8.8 9.9.9.9 1.1.1.2 94.140.14.14; do ip route replace $a/32 via 11.1.0.10; done
 nft list table ip bench-nat >/dev/null 2>&1 || nft -f - <<'N'
 table ip bench-nat {
   chain post {
@@ -222,7 +222,7 @@ func outside(t *testing.T) (world, resolver machine) {
 	t.Helper()
 	clearRules(t)
 	host(t, "rm -rf "+work+"/world")
-	world = boot(t, "world", "tools", "abroad", worldAddr, cdnAddr+"/24", "1.1.1.1/32", "8.8.8.8/32", "9.9.9.9/32")
+	world = boot(t, "world", "tools", "abroad", worldAddr, cdnAddr+"/24", "1.1.1.1/32", "8.8.8.8/32", "9.9.9.9/32", "1.1.1.2/32", "94.140.14.14/32")
 	world.sh("systemctl disable --now unbound 2>/dev/null || true")
 	world.daemon("world", "/share/world")
 	eventually(t, 10*time.Second, "authority", func() error { _, err := os.Stat(work + "/world/ca.pem"); return err })
@@ -233,6 +233,14 @@ func outside(t *testing.T) (world, resolver machine) {
 	listen := strings.Join([]string{"1.1.1.1", "8.8.8.8", "9.9.9.9"}, "\n  interface: ")
 	world.write("/etc/bench-unbound.conf", fmt.Appendf(nil, unboundConfig, listen))
 	world.daemon("dns", "unbound -d -c /etc/bench-unbound.conf")
+	for address, names := range map[string][]string{"1.1.1.2": {"harm.bench"}, "94.140.14.14": {"harm.bench", "ads.bench"}} {
+		refusing := address
+		for _, name := range names {
+			refusing += "\n  local-zone: \"" + name + ".\" always_nxdomain"
+		}
+		world.write("/etc/bench-"+address+".conf", fmt.Appendf(nil, unboundConfig, refusing))
+		world.daemon("dns-"+address, "unbound -d -c /etc/bench-"+address+".conf")
+	}
 	world.sh(`cd /srv/world; openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 -subj /CN=acme.bench \
   -addext subjectAltName=DNS:acme.bench,IP:` + worldAddr + ` -keyout pebble.key -out pebble.pem 2>/dev/null; chmod 644 pebble.key`)
 	world.write("/etc/pebble.json", []byte(pebbleConfig))
