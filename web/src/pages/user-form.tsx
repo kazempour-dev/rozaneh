@@ -1,12 +1,13 @@
 import { type ReactNode, useCallback, useId, useState } from "react";
 
-import { api, ask, type Bundle, list, type User, type UserInput } from "../api/client";
+import { api, ask, type Bundle, list, type Plan, type User, type UserInput } from "../api/client";
 import { useQuery } from "../api/query";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
-import { Choice, Form, Secret } from "../ui/form";
+import { Choice, Field, Form, NumberInput, Secret } from "../ui/form";
 import { Waiting } from "../ui/parts";
 import { Words } from "../ui/terms";
+import { usePlanName, usePlans } from "./plans";
 import { CheckField } from "./settings-editor";
 
 export const gigabyte = 2 ** 30;
@@ -14,7 +15,7 @@ const day = 24 * 60 * 60 * 1000;
 const sizes = [0, 20, 50, 100];
 const spans = [0, 30, 90, 180];
 const counts = [1, 2, 3, 5];
-const periods = ["once", "daily", "weekly", "monthly"] as const;
+export const periods = ["once", "daily", "weekly", "monthly"] as const;
 type Period = (typeof periods)[number];
 
 const nicknames = 24;
@@ -31,7 +32,8 @@ export function useBundleName() {
 
 interface Props {
   user?: User;
-  submit: (input: UserInput) => Promise<unknown>;
+  /** The count is 1 for a user who exists already. */
+  submit: (input: UserInput, count: number) => Promise<unknown>;
   button: Key;
 }
 
@@ -47,6 +49,8 @@ export function UserForm({ user, submit, button }: Props) {
   const [size, setSize] = useState(String((user?.quota ?? 0) / gigabyte));
   const [period, setPeriod] = useState<Period>(periods.find((p) => p === user?.period) ?? "monthly");
   const [span, setSpan] = useState(user ? "keep" : "0");
+  const [later, setLater] = useState(false);
+  const [count, setCount] = useState(1);
   const [devices, setDevices] = useState(String(user?.devices ?? 3));
   const [direct, setDirect] = useState(user?.direct ?? false);
   const [username, setUsername] = useState(user?.username ?? "");
@@ -56,11 +60,12 @@ export function UserForm({ user, submit, button }: Props) {
 
   if (!bundles || !services.data) return <Waiting error={error ?? services.error} retry={reload} />;
 
+  const several = count > 1;
   const suggest = () => setNickname(t(`nickname.${1 + Math.floor(Math.random() * nicknames)}` as Key));
   const send = () => {
     const kept = user?.expiresAt;
     const days = Number(span);
-    return submit({
+    const input = {
       nickname,
       bundle,
       services: byHand ? chosen : [],
@@ -68,16 +73,28 @@ export function UserForm({ user, submit, button }: Props) {
       period,
       devices: Number(devices),
       direct,
-      username: username && username !== user?.username ? username : undefined,
-      password: password || undefined,
-      expiresAt: span === "keep" ? kept : days > 0 ? new Date(Date.now() + days * day).toISOString() : undefined,
-    });
+      username: !several && username && username !== user?.username ? username : undefined,
+      password: (!several && password) || undefined,
+    };
+    if (span === "keep") return submit({ ...input, expiresAt: kept, lasts: user?.lasts }, count);
+    if (days > 0 && later) return submit({ ...input, lasts: Math.ceil(days) }, count);
+    return submit({ ...input, expiresAt: days > 0 ? new Date(Date.now() + days * day).toISOString() : undefined }, count);
+  };
+  const follow = (p: Plan) => {
+    setBundle(p.bundle);
+    setByHand(false);
+    setSize(String(p.quota / gigabyte));
+    setPeriod(periods.find((x) => x === p.period) ?? "once");
+    setSpan(String(p.days));
+    setLater(p.days > 0 && p.later);
+    setDevices(String(p.devices));
   };
 
   return (
     <Form submit={send} className="stack wide">
       {(busy) => (
         <>
+          {!user && <FromPlan follow={follow} />}
           <div className="field">
             <label htmlFor={`${id}-name`}>{t("nickname")}</label>
             <div className="row">
@@ -101,7 +118,13 @@ export function UserForm({ user, submit, button }: Props) {
             </p>
           </div>
 
-          <fieldset>
+          {!user && (
+            <Field label="count" help="count.help">
+              {(ids) => <NumberInput {...ids} min={1} max={100} value={count} set={setCount} />}
+            </Field>
+          )}
+
+          <fieldset hidden={several}>
             <legend>{t("login")}</legend>
             <p className="help">{t("login.help")}</p>
             <div className="fields">
@@ -220,14 +243,15 @@ export function UserForm({ user, submit, button }: Props) {
             change={setSpan}
             unit="span.unit"
             name={(n) => (n === 0 ? t("noEnd") : t("days", { n }))}
-            keep={user && (user.expiresAt ? t("span.keep", { date: date(user.expiresAt) }) : t("span.keep.none"))}
+            keep={user && (user.lasts ? t("user.waits", { n: user.lasts }) : user.expiresAt ? t("span.keep", { date: date(user.expiresAt) }) : t("span.keep.none"))}
           />
+          {Number(span) > 0 && <CheckField label="span.later" help="span.later.help" checked={later} set={setLater} />}
           <Chips legend="devices" help="devices.help" values={counts} value={devices} change={setDevices} unit="devices.unit" name={(n) => number(n)} />
 
           {list(edges.data).length > 0 && <CheckField label="direct" help="direct.help" checked={direct} suggested={false} set={setDirect} />}
 
           <button type="submit" className="button main big" disabled={busy || (byHand && chosen.length === 0)}>
-            {t(button)}
+            {several ? t("users.create", { n: number(count) }) : t(button)}
           </button>
           {!user && <p className="help">{t("user.change.later")}</p>}
         </>
@@ -253,7 +277,9 @@ function Chips({ legend, help, unit, values, value, change, name, keep }: ChipsP
   const { t } = useSpeech();
   const id = useId();
   const usual = value === "keep" || values.some((v) => String(v) === value);
-  const [other, setOther] = useState(!usual);
+  const [wanted, setOther] = useState(false);
+  // A plan can bring a value that has no button.
+  const other = wanted || !usual;
   return (
     <fieldset>
       <legend>{t(legend)}</legend>
@@ -273,6 +299,30 @@ function Chips({ legend, help, unit, values, value, change, name, keep }: ChipsP
       <p className="help">
         <Words k={help} />
       </p>
+    </fieldset>
+  );
+}
+
+function FromPlan({ follow }: { follow: (p: Plan) => void }) {
+  const { t } = useSpeech();
+  const { data } = usePlans();
+  const nameOf = usePlanName();
+  const id = useId();
+  const [chosen, setChosen] = useState<string>();
+  const plans = list(data);
+  if (plans.length === 0) return null;
+  return (
+    <fieldset>
+      <legend>{t("plan.from")}</legend>
+      <p className="help">{t("plan.from.help")}</p>
+      <div className="chips">
+        {plans.map((p) => (
+          <Choice key={p.id} name={id} checked={chosen === p.id} onChange={() => (setChosen(p.id), follow(p))} title={nameOf(p)} />
+        ))}
+      </div>
+      <a className="link small" href={to("users", "plans")}>
+        {t("plans.edit")}
+      </a>
     </fieldset>
   );
 }

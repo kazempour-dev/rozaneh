@@ -44,6 +44,8 @@ Changes of users go to the running cores without a restart where the core allows
 | `internal/store`, `internal/secret` | Database, encryption of stored secrets |
 | `internal/auth` | Passwords, sessions, TOTP, passkeys, recovery codes |
 | `internal/api` | Typed HTTP API |
+| `internal/bot`, `internal/telegram` | The bot of the owner with its alerts, and the client of the Bot API |
+| `internal/iran` | The names and networks that apps open without the VPN |
 | `internal/connect` | Connect page and shutdown kit |
 | `internal/links`, `internal/slipnet` | Subscriptions and profiles |
 | `internal/relay` | Edge relay, exit ingress, probes |

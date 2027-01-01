@@ -1,20 +1,26 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
-import { api, ask, list, type Profile, type User, type UserInput } from "../api/client";
+import { api, ask, list, type NewUser, type Profile, type User, type UserInput } from "../api/client";
 import { useQuery } from "../api/query";
 import { type Key, useSpeech } from "../i18n";
 import { go, to } from "../route";
-import { Ask, Card, CopyBox, Flow, Page, QR, Waiting } from "../ui/parts";
+import { Ask, Card, CopyBox, Flow, Page, QR, useCopy, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
-import { Devices, Usage, UserState } from "./users";
+import { Devices, Until, Usage, UserState } from "./users";
 import { BundlesLink, useBundleName, useBundles, UserForm } from "./user-form";
 
 export function NewUserPage() {
   const { t } = useSpeech();
-  const create = async (input: UserInput) => {
+  const [made, setMade] = useState<NewUser[]>();
+  const create = async (input: UserInput, count: number) => {
+    if (count > 1) {
+      setMade(list(await ask(api.POST("/users/batch", { body: { user: input, count } }))));
+      return;
+    }
     const user = await ask(api.POST("/users", { body: input }));
     go("users", user.id, "ready");
   };
+  if (made) return <Made users={made} />;
   return (
     <Flow title={t("user.new")} intro={t("user.new.text")} guide="users">
       <div className="columns">
@@ -33,6 +39,41 @@ export function NewUserPage() {
           <BundlesLink />
         </div>
       </div>
+    </Flow>
+  );
+}
+
+/** The links of several new users, ready to be passed on. */
+function Made({ users }: { users: NewUser[] }) {
+  const { t, number } = useSpeech();
+  const copy = useCopy();
+  useEffect(() => {
+    scrollTo(0, 0);
+  }, []);
+  return (
+    <Flow title={t("users.made", { n: number(users.length) })} intro={t("users.made.text")} guide="users">
+      <div className="row">
+        <button type="button" className="button main" onClick={() => void copy(users.map((u) => `${u.nickname}\n${u.page}`).join("\n\n"))}>
+          {t("users.made.copy")}
+        </button>
+        <a className="button" href={to("users")}>
+          {t("back.users")}
+        </a>
+      </div>
+      <Card>
+        <ul className="lines">
+          {users.map((u) => (
+            <li key={u.id}>
+              <div className="stack grow">
+                <a className="link" dir="auto" href={to("users", u.id)}>
+                  {u.nickname}
+                </a>
+                <CopyBox text={u.page} label={u.nickname} />
+              </div>
+            </li>
+          ))}
+        </ul>
+      </Card>
     </Flow>
   );
 }
@@ -104,7 +145,7 @@ export function UserPage({ id, fresh, edit }: { id: string; fresh: boolean; edit
             </p>
             <Usage user={user} />
             <dl className="lines small">
-              <Fact name="user.until">{user.expiresAt ? date(user.expiresAt) : t("noEnd")}</Fact>
+              <Fact name="user.until"><Until user={user} /></Fact>
               <Fact name="devices">
                 <Devices user={user} />
               </Fact>

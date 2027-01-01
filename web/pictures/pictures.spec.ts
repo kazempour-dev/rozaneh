@@ -27,7 +27,7 @@ test("pictures of the furnished panel", async ({ inside: page, language, browser
   await open(page, "users");
   await counted(page, t);
   for (const [route, name] of [
-    ["", "overview"], ["users", "users"], ["users/new", "user-new"], ["services", "services"], ["services/dns", "dns"],
+    ["", "overview"], ["users", "users"], ["users/new", "user-new"], ["services", "services"], ["users/plans", "plans"], ["services/traffic", "traffic"], ["services/dns", "dns"],
     ["tunnels", "tunnels"], ["join", "join"], ["hide", "hide"], ["health", "health"], ["backup", "backup"], ["settings", "settings"],
   ] as const) {
     await open(page, route);
@@ -42,6 +42,13 @@ test("pictures of the furnished panel", async ({ inside: page, language, browser
   await page.getByRole("radio", { name: t("configs.both") }).check();
   await page.getByRole("button", { name: t("own.add") }).click();
   await part("own", card(t("own")));
+
+  await open(page, "bot");
+  await page.getByLabel(t("bot.token"), { exact: true }).fill("1:demo");
+  await page.getByRole("button", { name: t("bot.connect.do"), exact: true }).click();
+  await page.getByText(t("bot.works"), { exact: true }).waitFor();
+  await page.getByText(t("bot.connected")).waitFor({ state: "hidden", timeout: 30_000 });
+  await take("bot");
 
   await open(page, "tunnels");
   const choice = page.locator("details").filter({ hasText: `${t("tunnelMode")}: ` });

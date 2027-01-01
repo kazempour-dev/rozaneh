@@ -24,6 +24,7 @@ export function BackupPage() {
           </div>
           <div className="stack wide">
             <Plan data={data} reload={reload} />
+            <Outside />
           </div>
         </div>
       )}
@@ -102,6 +103,24 @@ function Files({ data }: { data: Backups }) {
           </ul>
         </>
       )}
+    </Card>
+  );
+}
+
+/** Whether copies leave the server. */
+function Outside() {
+  const { t, date } = useSpeech();
+  const { data } = useQuery(useCallback(() => ask(api.GET("/bot")), []));
+  const on = data?.on && data.backups && list(data.admins).length > 0;
+  return (
+    <Card title={t("backup.outside")}>
+      <p>{t(on ? "backup.outside.on" : "backup.outside.text")}</p>
+      {on && data.sentAt && <p className="soft">{t("bot.sentAt", { date: date(data.sentAt, true) })}</p>}
+      <div>
+        <a className="button" href={to("bot")}>
+          {t("backup.outside.open")}
+        </a>
+      </div>
     </Card>
   );
 }

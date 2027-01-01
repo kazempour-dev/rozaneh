@@ -17,6 +17,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -79,6 +80,9 @@ func run(ctx context.Context, dir, port string, full bool) error {
 	}
 	if full {
 		config.Address = netip.MustParseAddr("203.0.113.10")
+		if config.Telegram, err = messenger(ctx); err != nil {
+			return err
+		}
 	}
 	helper := &stage{}
 	database, key, err := backup.OpenStore(ctx, dir, "")
@@ -135,6 +139,33 @@ func borrowedSite(ctx context.Context, dir string, authority certs.Authority) (s
 	return net.JoinHostPort(target, strconv.Itoa(listener.Addr().(*net.TCPAddr).Port)), nil
 }
 
+// messenger plays Telegram for a bot with any token that starts with digits. Nobody writes to it.
+func messenger(ctx context.Context) (string, error) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return "", err
+	}
+	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case !strings.HasPrefix(r.URL.Path, "/bot1"):
+			fmt.Fprint(w, `{"ok":false,"error_code":401}`)
+		case strings.HasSuffix(r.URL.Path, "/getMe"):
+			fmt.Fprint(w, `{"ok":true,"result":{"id":1,"username":"my_rozaneh_bot"}}`)
+		case strings.HasSuffix(r.URL.Path, "/getUpdates"):
+			select {
+			case <-r.Context().Done():
+			case <-time.After(5 * time.Second):
+			}
+			fmt.Fprint(w, `{"ok":true,"result":[]}`)
+		default:
+			fmt.Fprint(w, `{"ok":true,"result":true}`)
+		}
+	})}
+	context.AfterFunc(ctx, func() { server.Close() })
+	go func() { _ = server.Serve(listener) }()
+	return "http://" + listener.Addr().String(), nil
+}
+
 // furnish fills the panel with a week of invented life.
 func furnish(ctx context.Context, c *core.Core, s *store.Store, helper *stage, authority certs.Authority, dir string, key []byte) error {
 	if err := c.SetUp(ctx, core.Family); err != nil {
@@ -171,6 +202,7 @@ func addUsers(ctx context.Context, c *core.Core, s *store.Store, helper *stage) 
 		{UserInput: core.UserInput{Nickname: "سپیدار", BundleID: "calls", Period: model.Monthly, Devices: 2}, used: 9 * gigabyte, devices: 1},
 		{UserInput: core.UserInput{Nickname: "Poplar", BundleID: "everything", Quota: 20 * gigabyte, Period: model.Weekly, Devices: 5}, used: 20 * gigabyte},
 		{UserInput: core.UserInput{Nickname: "ستاره", BundleID: "hard", Period: model.Monthly, Devices: 1, Expires: time.Now().Add(time.Second)}, used: 3 * gigabyte},
+		{UserInput: core.UserInput{Nickname: "یاس", BundleID: "everyday", Quota: 50 * gigabyte, Period: model.Once, Devices: 2, Lasts: 30}},
 		{UserInput: core.UserInput{Nickname: "باران", BundleID: "everyday", Period: model.Monthly, Devices: 2}, paused: true},
 	} {
 		made, err := c.AddUser(ctx, u.UserInput)

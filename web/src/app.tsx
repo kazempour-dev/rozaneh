@@ -4,6 +4,7 @@ import { api, ask, onSignedOut, type Session } from "./api/client";
 import { useQuery } from "./api/query";
 import { type Key, useSpeech } from "./i18n";
 import { BackupPage } from "./pages/backup";
+import { BotPage } from "./pages/bot";
 import { BundlesPage } from "./pages/bundles";
 import { ConfigsPage } from "./pages/configs";
 import { HealthPage } from "./pages/health";
@@ -12,11 +13,13 @@ import { HidePage } from "./pages/hide";
 import { JoinPage } from "./pages/join";
 import { MorePage } from "./pages/more";
 import { OverviewPage } from "./pages/overview";
+import { PlansPage } from "./pages/plans";
 import { ServicePage } from "./pages/service";
 import { ServicesPage } from "./pages/services";
 import { SettingsPage } from "./pages/settings";
 import { SetupPage } from "./pages/setup";
 import { SignInPage } from "./pages/sign-in";
+import { TrafficPage } from "./pages/traffic";
 import { TunnelsPage } from "./pages/tunnels";
 import { NewUserPage, UserPage } from "./pages/user";
 import { UsersPage } from "./pages/users";
@@ -25,7 +28,7 @@ import { SessionContext } from "./session";
 import { Icon } from "./ui/icons";
 import { Mark, Waiting } from "./ui/parts";
 
-export const menu = ["", "users", "services", "tunnels", "health", "backup", "settings", "help"] as const;
+export const menu = ["", "users", "services", "tunnels", "health", "bot", "backup", "settings", "help"] as const;
 
 const nameOf = (item: (typeof menu)[number]): Key => (item === "" ? "menu.overview" : `menu.${item}`);
 
@@ -111,14 +114,18 @@ function Content({ first, second, third }: { first: string; second?: string; thi
   switch (first) {
     case "users":
       if (second === "bundles") return <BundlesPage />;
+      if (second === "plans") return <PlansPage />;
       return second ? <UserPage key={second} id={second} fresh={third === "ready"} edit={third === "edit"} /> : <UsersPage />;
     case "services":
       if (second === "configs") return <ConfigsPage />;
+      if (second === "traffic") return <TrafficPage />;
       return second ? <ServicePage key={second} id={second} /> : <ServicesPage />;
     case "tunnels":
       return <TunnelsPage />;
     case "health":
       return <HealthPage />;
+    case "bot":
+      return <BotPage />;
     case "backup":
       return <BackupPage />;
     case "settings":

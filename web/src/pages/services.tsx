@@ -45,6 +45,14 @@ export function ServicesPage() {
           </a>
         </div>
       </Card>
+      <Card title={t("traffic")}>
+        <p>{t("traffic.text")}</p>
+        <div>
+          <a className="button" href={to("services", "traffic")}>
+            {t("traffic.open")}
+          </a>
+        </div>
+      </Card>
       <Card title={t("services.hidden")}>
         <p>{t("services.hidden.text")}</p>
         <div>

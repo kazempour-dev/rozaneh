@@ -7,6 +7,8 @@ type Schema<K extends keyof Schemas> = Omit<Schemas[K], "$schema">;
 
 export type App = Schema<"App">;
 export type Backups = Schema<"Backups">;
+export type Bot = Schema<"Bot">;
+export type BotInvitation = Schema<"BotInvitation">;
 export type Bundle = Schema<"Bundle">;
 export type Edge = Schema<"Edge">;
 export type Hiding = Schema<"Hiding">;
@@ -14,6 +16,8 @@ export type OwnConfig = Schema<"OwnConfig">;
 export type Overview = Schema<"Overview">;
 export type Path = Schema<"Path">;
 export type PathHistory = Schema<"PathHistory">;
+export type NewUser = Schema<"NewUser">;
+export type Plan = Schema<"Plan">;
 export type Profile = Schema<"Profile">;
 export type Security = Schema<"Security">;
 export type ServerSettings = Schema<"ServerSettings">;

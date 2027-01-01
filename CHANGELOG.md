@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.2.0
+
+- Iranian sites open without the VPN, in the apps that take a whole configuration: sing-box and the Clash family. The guide tells how to do the same in Hiddify and v2rayNG
+- Torrents are blocked. *Services*, *Iranian sites, torrents and advertising* allows them again
+- Advertising and harmful sites can be blocked for everybody. This is off until you turn it on
+- Ready-made plans with data, time and devices, which fill in the form for a new user
+- The time of a user can begin with the first connection
+- Up to 100 users at once, with all their links on one page
+- A Telegram bot of your own: new users with link and QR code, search, pause, renewal and deletion, the status of the server, and alerts when something breaks. It is off until you connect one, and it answers only the accounts that you invite
+- Encrypted backups outside the server: the bot sends each new one to your chat
+- The page *Tunnels* lists every tunnel. Before, BackPack was missing without a word when the server in Iran ran a version before 0.1.6. Now the page says so and leads to the command that updates it
+- The log of the administrator names what was done with users. Before, it said "something else"
+
+**After the update,** Iranian sites open directly and torrents are blocked, also on servers that ran before. Apps follow when they update the personal link the next time. Both can be changed in the panel.
+
+Update the server abroad first, then the server in Iran with a new command from the page *Tunnels*. Without the second step, BackPack and the choice of tunnels stay unavailable.
+
 ## 0.1.6
 
 - Your own name or channel in front of every link, a name for each service, and the address of your website on the personal page and in apps. The name inside a link cannot be locked, in no panel; the page tells why

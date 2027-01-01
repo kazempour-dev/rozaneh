@@ -69,6 +69,109 @@ test("several users change at once", async ({ inside: page, t }) => {
   await expect(page.getByText(t("user.hasBundle", { name: t("bundle.hard") }))).toBeVisible();
 });
 
+test("a plan fills the form, and several users are made at once", async ({ inside: page, t, language, isMobile }) => {
+  const plan = `Month-${isMobile}`;
+  await open(page, "users/plans");
+  await button(page, t("plan.new")).click();
+  await page.getByLabel(t("plan.name")).fill(plan);
+  await page.getByLabel(t("quota.unit")).fill("70");
+  await page.getByLabel(t("span.unit")).fill("45");
+  await expect(page.getByLabel(t("span.later"))).toBeChecked();
+  await inspect(page);
+  await button(page, t("save")).click();
+  await expect(page.getByRole("heading", { name: plan })).toBeVisible();
+
+  await open(page, "users/new");
+  await page.getByText(plan, { exact: true }).click();
+  await expect(page.getByLabel(t("quota.unit"))).toHaveValue("70");
+  await expect(page.getByLabel(t("span.unit"))).toHaveValue("45");
+  await expect(page.getByLabel(t("span.later"))).toBeChecked();
+  await page.getByLabel(t("nickname"), { exact: true }).fill(`Team-${isMobile}`);
+  await page.getByLabel(t("count"), { exact: true }).fill("3");
+  await expect(page.getByLabel(t("username"), { exact: true })).toBeHidden();
+  await button(page, t("users.create", { n: language === "fa" ? "۳" : "3" })).click();
+  await expect(page.locator(".copy code")).toHaveCount(3);
+  await inspect(page);
+  const links = await page.locator(".copy code").allTextContents();
+  expect(new Set(links).size).toBe(3);
+  await page.getByRole("link", { name: `Team-${isMobile} 2`, exact: true }).click();
+  await expect(page.getByText(t("user.waits", { n: language === "fa" ? "۴۵" : "45" })).first()).toBeVisible();
+
+  // The user stays in waiting when something else is changed.
+  await button(page, t("edit")).click();
+  await page.getByRole("group", { name: t("devices"), exact: true }).getByText(language === "fa" ? "۵" : "5", { exact: true }).click();
+  await button(page, t("save")).click();
+  await expect(page.getByText(t("saved"))).toBeVisible();
+  await expect(page.getByText(t("user.waits", { n: language === "fa" ? "۴۵" : "45" })).first()).toBeVisible();
+
+  await open(page, "users/plans");
+  await page.getByRole("button", { name: named(t("delete"), plan) }).click();
+  await page.getByRole("dialog").getByRole("button", { name: t("delete") }).click();
+  await expect(page.getByRole("heading", { name: plan })).toHaveCount(0);
+});
+
+test("the owner chooses what the server carries", async ({ inside: page, t }) => {
+  await open(page, "services/traffic");
+  await expect(page.getByLabel(t("iranSites.direct"))).toBeChecked();
+  await expect(page.getByLabel(t("torrents.block"))).toBeChecked();
+  await page.getByLabel(t("iranSites.direct")).uncheck();
+  await page.getByLabel(t("torrents.block")).uncheck();
+  await page.getByLabel(t("nameFilter.what")).selectOption("ads");
+  await button(page, t("preview")).click();
+  for (const effect of ["effect.iranByVPN", "effect.torrents", "effect.filter"] as const) await expect(page.getByRole("dialog")).toContainText(t(effect));
+  await button(page, t("preview.apply")).click();
+  await expect(page.getByText(t("saved"))).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel(t("nameFilter.what"))).toHaveValue("ads");
+  await expect(page.getByLabel(t("torrents.block"))).not.toBeChecked();
+  await button(page, t("undo.last")).click();
+  await expect(page.getByLabel(t("torrents.block"))).toBeChecked();
+  await expect(page.getByLabel(t("nameFilter.what"))).toHaveValue("none");
+});
+
+test("a bot is connected, gets an admin and choices, and leaves", async ({ inside: page, t }, info) => {
+  await open(page, "bot");
+  await page.getByLabel(t("bot.token"), { exact: true }).fill("9:wrong");
+  await button(page, t("bot.connect.do")).click();
+  await expect(page.getByText(t("error.botToken"))).toBeVisible();
+  await page.getByLabel(t("bot.token"), { exact: true }).fill("1:right");
+  await button(page, t("bot.connect.do")).click();
+  await expect(page.getByText(t("bot.works"), { exact: true })).toBeVisible();
+  await expect(page.getByText(t("bot.admins.none"))).toBeVisible();
+  await button(page, t("bot.invite")).click();
+  const link = page.locator(".copy code");
+  await expect(link).toHaveText(/^https:\/\/t\.me\/my_rozaneh_bot\?start=\S{30,}$/);
+  await expect(async () => expect(await scan(page.locator(".qr"))).toBe(await link.textContent())).toPass();
+  await page.screenshot({ path: `../test-results/pages/${info.project.name}/bot-on.png`, fullPage: true });
+  await inspect(page);
+  await page.getByLabel(t("bot.backups"), { exact: true }).check();
+  await button(page, t("save")).click();
+  await expect(page.getByText(t("saved"))).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel(t("bot.backups"), { exact: true })).toBeChecked();
+  await expect(page.getByText(t("bot.sentAt.never"))).toBeVisible();
+  await button(page, t("bot.disconnect")).click();
+  await page.getByRole("dialog").getByRole("button", { name: t("bot.disconnect") }).click();
+  await expect(page.getByRole("heading", { name: t("bot.connect"), exact: true })).toBeVisible();
+});
+
+test("every tunnel is shown, also when an old server in Iran does not know it", async ({ inside: page, t }, info) => {
+  await open(page, "tunnels");
+  const backpack = page.locator("#content").getByText("BackPack", { exact: true });
+  await expect(backpack.first()).toBeVisible();
+  await expect(page.getByText(t("path.missing.old"))).toHaveCount(0);
+  await page.route("**/api/edges", async (route) => {
+    const list = (await (await route.fetch()).json()) as { selects: boolean; version: string; paths: { id: string }[]; tunnels: { kind: string }[] }[];
+    await route.fulfill({ json: list.map((e) => ({ ...e, selects: false, version: "0.1.5", paths: e.paths.filter((p) => p.id !== "backpack"), tunnels: e.tunnels.filter((c) => c.kind !== "backpack") })) });
+  });
+  await page.reload();
+  await expect(backpack.first()).toBeVisible();
+  await expect(page.getByText(t("path.missing.old")).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: t("edge.old.do") })).toBeVisible();
+  await page.screenshot({ path: `../test-results/pages/${info.project.name}/tunnels-old.png`, fullPage: true });
+  await inspect(page);
+});
+
 test("a new bundle can be made and deleted", async ({ inside: page, t, isMobile }) => {
   const name = `Letters-${isMobile}`;
   await open(page, "users/bundles");

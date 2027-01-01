@@ -67,6 +67,20 @@ With REALITY, Xray on the server refuses older apps on purpose: their first pack
 
 ![Health and history](../images/en-health.png)
 
+## BackPack or another tunnel is missing in the panel
+
+*Tunnels* lists every tunnel of Rozaneh, and says why one does not run.
+
+| In the panel | What to do |
+|---|---|
+| *Needs a newer version on the server in Iran* | Update the server abroad first. Then make a new command under *Tunnels* and run it on the server in Iran. |
+| *Switched off by you* | Switch it on under *Choice of tunnels*, or choose *Automatic*. |
+| *Needs a DNS domain* | Prepare the [DNS path](07-shutdown.md). |
+
+## The site of a bank does not open
+
+Sites of banks usually open only from inside Iran. [This part](04-users.md) tells how each app opens Iranian sites without the VPN. After the server has been updated to 0.2.0, the user updates the personal link in the app once.
+
 ## It is slow
 
 - Try another way: AmneziaWG and Hysteria 2 are often faster. Some networks slow UDP down on purpose; then VLESS is better.

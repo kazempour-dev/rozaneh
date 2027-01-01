@@ -9,6 +9,7 @@ Rozaneh lowers some risks. It cannot remove them. Read this before you give anyo
 - Laws differ between countries. Find out what applies to you.
 - Use the server for nothing else. No own site, no e-mail, no other domain that leads to you.
 - The name of your channel or website on the links tells everybody who sees a link who runs the server. Leave it empty if you are in danger.
+- If you connect the [Telegram bot](12-bot.md), the company Telegram can see the nicknames and personal links that you see there.
 - Do not talk about your server in public groups, and do not publish links.
 - Turn on [passkeys or one-time codes](03-setup.md). Install updates.
 - Keep a [backup](09-care.md) outside the server, and its password somewhere else.

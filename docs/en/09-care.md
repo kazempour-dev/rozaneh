@@ -8,7 +8,7 @@ A backup holds all users, links and settings in one encrypted file. When your se
 
 1. Open *Backup*, type a password with at least 12 characters and press *Make a backup*.
 2. **Download the file and keep it outside the server**, together with the password. Nobody can open it without the password, not even we.
-3. Turn on *Make a backup every day*. These files stay on the server, so download one from time to time.
+3. Turn on *Make a backup every day*. These files stay on the server, so download one from time to time, or let the [Telegram bot](12-bot.md) send you each of them, encrypted.
 
 In the terminal:
 
@@ -78,7 +78,7 @@ rozaneh rollback
 
 Without internet, copy the new archive `rozaneh-<version>-linux-amd64.tar.gz` to the server, compare its checksum as in [Install](02-install.md), and run `rozaneh update --file` with its path.
 
-A server in Iran gets the new version from your server abroad: make a new command in *Tunnels* and run it there.
+**The server in Iran does not update by itself.** After the server abroad, make a new command in *Tunnels* and run it on the server in Iran. Until then, new features of the tunnels are missing on that server, and the panel says so.
 
 Rozaneh looks at GitHub for a new version every 12 hours. It sends nothing about you, and you can turn it off in *Settings*. Install the updates of the system too: `apt-get update && apt-get -y upgrade`.
 

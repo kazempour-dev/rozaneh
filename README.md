@@ -33,6 +33,9 @@ Never used a server? Start with [Choose a server](docs/en/01-server.md). No inte
 - **Ready for a shutdown.** A slow path inside DNS for text messages, and a file for every user that opens without internet.
 - **Hidden behind a domain.** Selected services can run behind a CDN, on the server abroad and on the one in Iran.
 - **Easy to manage, easy to remove.** The command `rozaneh` on the server opens a short menu: the address and username, a new password, backup, update, and uninstalling.
+- **Iranian sites without the VPN.** Banks and other sites in Iran open directly. Torrents are blocked, and advertising and harmful sites too if you want.
+- **Ready-made plans.** Your usual data and time with one tap, days that begin with the first connection, and several users at once.
+- **A Telegram bot of your own, if you want.** It makes users, shows the status, sends alerts and keeps encrypted backups outside the server.
 - **Persian and English**, light and dark, on phones and computers, with a passkey instead of a password.
 
 ![The home page: every window is a way out](docs/images/en-overview.png)
@@ -80,6 +83,7 @@ Between your servers: GOST (TLS and WebSocket), rathole, BackPack, Hysteria 2 an
 9. [Backup, moving, updating and uninstalling](docs/en/09-care.md)
 10. [Problems and fixes](docs/en/10-problems.md)
 11. [Safety for you and your users](docs/en/11-safety.md)
+12. [A Telegram bot for the owner](docs/en/12-bot.md)
 
 The panel contains the same guides, so they open without GitHub too.
 
@@ -91,6 +95,9 @@ The panel contains the same guides, so they open without GitHub too.
 - Devices are told apart by their network address. Several devices behind one home router or mobile gateway count as one, and all devices of a user on the DNS path count as one.
 - AmneziaWG gives each user one key, so it works on one device at a time. The other services work on several.
 - Nobody can lock the name inside a link. Whoever has a copy can rename it on their own device.
+- Iranian sites open without the VPN by themselves in sing-box and the Clash family. In Hiddify and v2rayNG the user switches it on once, and with AmneziaWG, OpenConnect and OpenVPN it is not possible.
+- Some encrypted torrent transfers pass although torrents are blocked.
+- Chats with the Telegram bot have no end-to-end encryption; the company Telegram can see the nicknames and links in them.
 - On the iPhone there is no connection with one tap, and no app for the DNS path.
 - OpenVPN is not in the shutdown kit, because it is easy to block.
 - DNSTT runs on the first DNS domain only; VayDNS runs on all.

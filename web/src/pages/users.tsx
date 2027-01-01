@@ -40,6 +40,13 @@ export function Usage({ user }: { user: User }) {
   );
 }
 
+/** When the time of a user ends, or how much begins with the first connection. */
+export function Until({ user }: { user: User }) {
+  const { t, date } = useSpeech();
+  if (user.lasts) return t("user.waits", { n: user.lasts });
+  return user.expiresAt ? date(user.expiresAt) : t("noEnd");
+}
+
 export function UsersPage() {
   const { t } = useSpeech();
   const question = useCallback(() => ask(api.GET("/users")), []);
@@ -50,6 +57,9 @@ export function UsersPage() {
       guide="users"
       actions={
         <>
+          <a className="button" href={to("users", "plans")}>
+            {t("plans")}
+          </a>
           <a className="button" href={to("users", "bundles")}>
             {t("bundles")}
           </a>
@@ -65,7 +75,7 @@ export function UsersPage() {
 }
 
 function Table({ users, reload }: { users: User[]; reload: () => Promise<void> }) {
-  const { t, date } = useSpeech();
+  const { t } = useSpeech();
   const id = useId();
   const [search, setSearch] = useState("");
   const [state, setState] = useState("");
@@ -165,7 +175,7 @@ function Table({ users, reload }: { users: User[]; reload: () => Promise<void> }
               <td data-name={t("usage")}>
                 <Usage user={u} />
               </td>
-              <td data-name={t("user.until")}>{u.expiresAt ? date(u.expiresAt) : t("noEnd")}</td>
+              <td data-name={t("user.until")}><Until user={u} /></td>
               <td data-name={t("devices")}>
                 <Devices user={u} />
               </td>

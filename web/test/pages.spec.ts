@@ -1,6 +1,6 @@
 import { counted, expect, inspect, open, test } from "./panel";
 
-const routes = ["", "users", "users/new", "users/bundles", "services", "services/configs", "services/openconnect", "services/reality", "services/amneziawg", "services/dns", "tunnels", "join", "hide", "health", "backup", "settings", "help", "more"];
+const routes = ["", "users", "users/new", "users/bundles", "users/plans", "services", "services/configs", "services/traffic", "services/openconnect", "services/reality", "services/amneziawg", "services/dns", "tunnels", "join", "hide", "health", "bot", "backup", "settings", "help", "more"];
 
 test("every page is readable, in reach and complete", async ({ inside: page, language }, info) => {
   test.slow();
@@ -22,7 +22,7 @@ test("the guides open inside the panel with their pictures", async ({ inside: pa
   test.slow();
   await open(page, "help");
   const guides = await page.locator('#content a[href^="#/help/"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")?.slice(2) ?? ""));
-  expect(guides).toHaveLength(11);
+  expect(guides).toHaveLength(12);
   for (const guide of guides) {
     await test.step(guide, async () => {
       await open(page, guide);

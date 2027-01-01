@@ -3,7 +3,7 @@ import { to } from "../route";
 import { Icon } from "../ui/icons";
 import { LanguageButton, Page } from "../ui/parts";
 
-const items = ["services", "health", "backup", "settings", "help"] as const;
+const items = ["services", "health", "bot", "backup", "settings", "help"] as const;
 
 /** The rest of the menu, on phones. */
 export function MorePage() {

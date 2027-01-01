@@ -32,6 +32,9 @@ const pick = (s: ServerSettings): Draft => ({
   names: s.names,
   configs: s.configs,
   own: s.own,
+  iranByVPN: s.iranByVPN,
+  torrents: s.torrents,
+  filter: s.filter,
 });
 
 interface Parts {

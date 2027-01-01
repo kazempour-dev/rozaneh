@@ -12,6 +12,15 @@
 5. **Data, duration and devices:** for a family, *No limit* is fine.
 6. Press *Create and get the link*.
 
+## Ready-made plans, and several users at once
+
+If you always give the same data and time, write it down once as a **plan**: *Users*, *Ready-made plans*. Three plans are there from the start; change or delete them as you like. When you make a user, one tap on a plan fills in the form. Changing a plan does not change earlier users.
+
+![Ready-made plans](../images/en-plans.png)
+
+- **Time from the first connection:** with this choice, the days do not run until the user has connected for the first time. You can make links now and hand them out later.
+- **Number of users:** with more than 1 (up to 100), several users are made with the same settings: “Friend 1”, “Friend 2” and so on. At the end you see all links and copy them in one go.
+
 ## Bundles
 
 You choose what somebody wants to do, and Rozaneh chooses the services.
@@ -24,6 +33,27 @@ You choose what somebody wants to do, and Rozaneh chooses the services.
 | Everything | Every service that is on |
 
 In *Users*, *See and change the bundles*, you can change them or make your own. All users of a bundle follow it, and their links stay the same.
+
+## Iranian sites, torrents and advertising
+
+Open *Services*, then *See and change these settings*.
+
+![Iranian sites, torrents and advertising](../images/en-traffic.png)
+
+| Setting | At first | What it does |
+|---|---|---|
+| Iranian sites without the VPN | on | Banks and other sites in Iran open directly over the user's own internet, because many of them refuse visitors from abroad. |
+| Block torrents | on | Stops most torrents, so that no complaint reaches the company of the server. Some encrypted transfers still pass. |
+| Block advertising and harmful sites | off | The names of such sites get no answer. Advertising inside YouTube and in apps with a DNS of their own stays. |
+
+**Iranian sites in each app:**
+
+- In sing-box and the Clash family, there is nothing to do. Users who have the personal link already update it once in the app.
+- In Hiddify, the user opens the settings of the app and sets *Region* to *Iran*.
+- In v2rayNG, the user does this once: menu → *Routing Settings* → the three dots → *Import predefined rulesets* → the choice with *Iran*. Then connect again.
+- With AmneziaWG, OpenConnect and OpenVPN, everything passes through the server. Disconnect them for a few minutes to visit a bank.
+
+The list of addresses in Iran comes from the public statistics of RIPE, and every version of Rozaneh brings a fresh one. An Iranian site whose name does not end in `.ir` and that runs on a server abroad passes through the server like any other site.
 
 ## Give the link to the person
 
