@@ -47,6 +47,8 @@ type Params struct {
 	Shadowsocks  *SS      `json:"shadowsocks,omitempty"`
 	// Own are the configurations that the owner has put together by hand.
 	Own []Own `json:"own,omitempty"`
+	// Filter makes Xray ask a resolver that refuses harmful names.
+	Filter netrule.Filter `json:"filter,omitempty"`
 }
 
 // User is known to Xray by the alias only, never by the nickname.
@@ -144,6 +146,9 @@ func (p Params) Validate() error {
 	for _, o := range p.Own {
 		errs = append(errs, o.validate())
 	}
+	if !p.Filter.Known() {
+		errs = append(errs, errors.New("unknown filter"))
+	}
 	return errors.Join(errs...)
 }
 
@@ -219,7 +224,7 @@ func (p Params) WithoutUsers() Params {
 }
 
 func (p Params) config() config {
-	return config{
+	c := config{
 		Log:    logConfig{Access: "none", Error: "none", LogLevel: "none", MaskAddress: "full"},
 		API:    apiConfig{Tag: "api", Listen: driver.Local(p.APIPort).String(), Services: []string{"HandlerService", "StatsService"}},
 		Policy: policy{Levels: map[string]level{"0": {StatsUserUplink: true, StatsUserDownlink: true, StatsUserOnline: true}}, System: systemPolicy{true, true}},
@@ -232,6 +237,11 @@ func (p Params) config() config {
 		}},
 		Inbounds: p.inbounds(),
 	}
+	if resolvers := p.Filter.Resolvers(); len(resolvers) > 0 {
+		c.DNS = &dnsConfig{Servers: []string{resolvers[0].String()}}
+		c.Outbounds[0].TargetStrategy = "ForceIPv4v6"
+	}
+	return c
 }
 
 // behindCDN takes the address of the client from the CDN, so that devices are

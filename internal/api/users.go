@@ -35,10 +35,20 @@ type User struct {
 	// Direct users get links straight to the server abroad, next to those through Iran.
 	Direct bool `json:"direct"`
 	// Username is for apps that ask for one, such as those of OpenConnect.
-	Username  string      `json:"username"`
-	ExpiresAt *time.Time  `json:"expiresAt,omitempty"`
+	Username  string     `json:"username"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	// Lasts is how many days begin with the first connection, while the user has not connected yet.
+	Lasts     int         `json:"lasts,omitempty"`
 	CreatedAt time.Time   `json:"createdAt"`
 	State     model.State `json:"state" enum:"active,paused,expired,exhausted"`
+}
+
+// NewUser is one of several users that were made at once.
+type NewUser struct {
+	ID       string `json:"id"`
+	Nickname string `json:"nickname"`
+	// Page is the personal page.
+	Page string `json:"page"`
 }
 
 // UserLinks are the ways of one user, for the administrator to pass on.
@@ -62,10 +72,12 @@ type userInput struct {
 	Password string `json:"password,omitempty" maxLength:"64"`
 	// ExpiresAt is left out for a user without an end.
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+	// Lasts is how many days begin with the first connection. It takes the place of ExpiresAt.
+	Lasts int `json:"lasts,omitempty"`
 }
 
 func (in userInput) core() core.UserInput {
-	u := core.UserInput{Nickname: in.Nickname, BundleID: in.Bundle, Services: in.Services, Quota: in.Quota, Period: in.Period, Devices: in.Devices, Direct: in.Direct, Username: in.Username, Password: in.Password}
+	u := core.UserInput{Nickname: in.Nickname, BundleID: in.Bundle, Services: in.Services, Quota: in.Quota, Period: in.Period, Devices: in.Devices, Direct: in.Direct, Username: in.Username, Password: in.Password, Lasts: in.Lasts}
 	if in.ExpiresAt != nil {
 		u.Expires = in.ExpiresAt.UTC()
 	}
@@ -78,6 +90,7 @@ func (a *API) show(u model.User) User {
 		ID: u.ID, Nickname: u.Nickname, Bundle: u.BundleID, Services: u.Services, Quota: u.QuotaBytes, Period: u.Period, Used: u.UsedBytes,
 		Total: u.TotalBytes, Devices: u.Devices, Connected: connected[u.Alias].Devices, Relayed: connected[u.Alias].Relayed, Crowded: blocked[u.Alias], Direct: u.Direct, Username: u.Alias, CreatedAt: u.CreatedAt, State: u.StateAt(time.Now()),
 	}
+	shown.Lasts = u.Lasts
 	if shown.Services == nil {
 		shown.Services = []model.ServiceID{}
 	}
@@ -102,6 +115,16 @@ type (
 		}
 	}
 	inputBundle struct{ Body model.Bundle }
+	inputPlans  struct {
+		Body []model.Plan `maxItems:"100"`
+	}
+	inputBatch struct {
+		Body struct {
+			User userInput `json:"user"`
+			// Count is how many users are made. Their names end in a number.
+			Count int `json:"count"`
+		}
+	}
 )
 
 func (a *API) userOperations(h huma.API) {
@@ -125,6 +148,18 @@ func (a *API) userOperations(h huma.API) {
 		// The user exists even when a service has a problem; the overview shows it.
 		a.audit(ctx, "userAdd", u.ID)
 		return reply(a.show(u), nil)
+	})
+	register(h, users, http.MethodPost, "/users/batch", "addUsers", func(ctx context.Context, in *inputBatch) (*body[[]NewUser], error) {
+		added, err := a.Core.AddUsers(ctx, in.Body.User.core(), in.Body.Count)
+		if len(added) == 0 {
+			return nil, err
+		}
+		list := make([]NewUser, len(added))
+		for i, u := range added {
+			a.audit(ctx, "userAdd", u.ID)
+			list[i] = NewUser{u.ID, u.Nickname, a.Core.PageAddress(u)}
+		}
+		return reply(list, nil)
 	})
 	register(h, users, http.MethodPut, "/users/{id}", "editUser", func(ctx context.Context, in *editUser) (*none, error) {
 		return a.done(ctx, "userEdit", in.ID, a.Core.EditUser(ctx, in.ID, in.Body.core()))
@@ -160,6 +195,12 @@ func (a *API) userOperations(h huma.API) {
 	})
 	register(h, admin, http.MethodDelete, "/bundles/{id}", "removeBundle", func(ctx context.Context, in *ByID) (*none, error) {
 		return a.done(ctx, "bundleRemove", "", a.Core.DeleteBundle(ctx, in.ID))
+	})
+	register(h, read, http.MethodGet, "/plans", "listPlans", func(context.Context, *none) (*body[[]model.Plan], error) {
+		return reply(a.Core.State().Plans, nil)
+	})
+	register(h, admin, http.MethodPut, "/plans", "savePlans", func(ctx context.Context, in *inputPlans) (*none, error) {
+		return a.done(ctx, "plans", "", a.Core.SavePlans(ctx, in.Body))
 	})
 	register(h, read, http.MethodGet, "/apps", "listApps", func(context.Context, *none) (*body[[]connect.App], error) {
 		return reply(connect.Apps(), nil)

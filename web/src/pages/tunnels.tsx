@@ -1,6 +1,6 @@
 import { useCallback, useId, useState } from "react";
 
-import { api, ask, type Edge, list, type Path } from "../api/client";
+import { api, ask, type Edge, list } from "../api/client";
 import { useQuery } from "../api/query";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
@@ -10,6 +10,9 @@ import { useNotices } from "../ui/notices";
 import { Words } from "../ui/terms";
 import { CheckField, SettingsEditor } from "./settings-editor";
 import { TunnelsOf } from "./tunnel-choice";
+
+/** Every tunnel of Rozaneh, in the usual order. */
+const kinds = ["gost", "gost-ws", "rathole", "backpack", "hysteria2", "dns"] as const;
 
 export function TunnelsPage() {
   const { t } = useSpeech();
@@ -44,7 +47,7 @@ export function TunnelsPage() {
       ))}
       <Card title={t("tunnels.kinds")}>
         <dl className="stack">
-          {(["gost", "gost-ws", "rathole", "backpack", "hysteria2", "dns"] as const).map((kind) => (
+          {kinds.map((kind) => (
             <div key={kind}>
               <dt>
                 <strong dir="auto">{t(`path.${kind}`)}</strong>
@@ -114,7 +117,12 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
       )}
       {!edge.online && <p>{t("edge.away.text")}</p>}
       {edge.online && !edge.counts && <p className="bad">{t("edge.counts")}</p>}
-      <Paths paths={list(edge.paths)} />
+      {!edge.selects && (
+        <p className="note bad">
+          {t("edge.old")} <a href={to("join")}>{t("edge.old.do")}</a>
+        </p>
+      )}
+      <Paths edge={edge} />
       {edge.problem && (
         <details>
           <summary>{t("problems")}</summary>
@@ -181,9 +189,18 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
   );
 }
 
-function Paths({ paths }: { paths: Path[] }) {
+/** All tunnels with what was measured. One that does not run says why, so that none is missing without a word. */
+function Paths({ edge }: { edge: Edge }) {
   const { t, number } = useSpeech();
-  if (paths.length === 0) return <p>{t("paths.testing")}</p>;
+  const paths = list(edge.paths);
+  const choices = list(edge.tunnels);
+  const resting = kinds
+    .filter((kind) => !paths.some((p) => p.id === kind))
+    .map((kind) => {
+      const choice = choices.find((c) => c.kind === kind);
+      const why = !choice ? "path.missing.old" : !choice.on ? "path.missing.off" : kind === "dns" ? "path.missing.dns" : "path.missing.soon";
+      return { kind, why } as const;
+    });
   return (
     <>
       <table className="fold">
@@ -210,6 +227,16 @@ function Paths({ paths }: { paths: Path[] }) {
               </td>
               <td data-name={t("delay.word")}>{p.state === "closed" || p.state === "unknown" ? t("none") : t("path.ms", { ms: number(p.rtt) })}</td>
               <td data-name={t("loss.word")}>{p.state === "unknown" ? t("none") : t("percent", { n: p.loss })}</td>
+            </tr>
+          ))}
+          {resting.map(({ kind, why }) => (
+            <tr key={kind}>
+              <td>
+                <strong dir="auto">{t(`path.${kind}`)}</strong>
+              </td>
+              <td colSpan={3} className="soft">
+                {t(why)}
+              </td>
             </tr>
           ))}
         </tbody>

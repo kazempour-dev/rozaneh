@@ -17,6 +17,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
 	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/model"
+	"github.com/kazempour-dev/rozaneh/internal/netrule"
 	"github.com/kazempour-dev/rozaneh/internal/score"
 	"github.com/kazempour-dev/rozaneh/internal/secret"
 )
@@ -51,6 +52,12 @@ type Settings struct {
 	// Configs tells whether users get the ready-made configurations, the owner's, or both.
 	Configs ConfigMode  `json:"configs,omitempty" enum:"automatic,both,manual"`
 	Own     []OwnConfig `json:"own,omitempty" maxItems:"20"`
+	// IranByVPN sends Iranian sites through the VPN too. Without it, apps that get a whole configuration open them directly.
+	IranByVPN bool `json:"iranByVPN,omitempty"`
+	// Torrents allows BitTorrent, which brings complaints and can cost the server.
+	Torrents bool `json:"torrents,omitempty"`
+	// Filter refuses the names of harmful sites, or of advertisements as well.
+	Filter netrule.Filter `json:"filter,omitempty" enum:"malware,ads"`
 }
 
 // PortName names a public port that can be changed.
@@ -167,6 +174,9 @@ type State struct {
 
 	UpdateCheck bool
 	Backup      BackupPlan
+
+	// Plans are nil on a server of an older version, and empty when the owner wants none.
+	Plans []model.Plan
 
 	// Listen and Path repeat the place of the panel, so that a backup can bring it back.
 	Listen uint16
@@ -285,11 +295,14 @@ func random(n int) int {
 	return int(v.Int64())
 }
 
-// addMissingKeys makes the secrets that an older version did not know.
-func (s *State) addMissingKeys() {
+// addMissing makes the secrets and lists that an older version did not know.
+func (s *State) addMissing() {
 	if len(s.ShadowsocksKey) == 0 {
 		s.ShadowsocksKey = make([]byte, xray.KeySize)
 		rand.Read(s.ShadowsocksKey)
+	}
+	if s.Plans == nil {
+		s.Plans = model.UsualPlans()
 	}
 }
 

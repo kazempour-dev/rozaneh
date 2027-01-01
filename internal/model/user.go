@@ -56,7 +56,9 @@ type User struct {
 	TotalBytes  int64
 	Devices     int
 	ExpiresAt   time.Time
-	Paused      bool
+	// Lasts is how many days the user gets from the first connection on. It is zero as soon as they run.
+	Lasts  int
+	Paused bool
 	// Direct users get links straight to the server abroad, next to those through Iran.
 	Direct    bool
 	CreatedAt time.Time
@@ -76,6 +78,15 @@ func (u User) StateAt(now time.Time) State {
 		return Exhausted
 	}
 	return Active
+}
+
+// Begin starts the days of a user who has just connected for the first time. It reports whether the user changed.
+func (u *User) Begin(now time.Time) bool {
+	if u.Lasts == 0 {
+		return false
+	}
+	u.ExpiresAt, u.Lasts = now.AddDate(0, 0, u.Lasts), 0
+	return true
 }
 
 // Offers reports whether the user may use the service.
@@ -135,6 +146,7 @@ const (
 	MaxNickname = 40
 	MaxDevices  = 50
 	MaxQuota    = int64(1) << 50
+	MaxDays     = 3650
 )
 
 // Errors of Validate. The panel translates them.
@@ -144,6 +156,7 @@ var (
 	ErrDevices  = errors.New("device count must be between 1 and 50")
 	ErrPeriod   = errors.New("unknown quota period")
 	ErrService  = errors.New("unknown service")
+	ErrDays     = errors.New("days must be between 0 and 3650, and begin only once")
 )
 
 // Validate checks everything that an administrator or an import can set.
@@ -161,6 +174,9 @@ func (u User) Validate() error {
 	}
 	if !slices.Contains([]Period{Once, Daily, Weekly, Monthly}, u.Period) {
 		return ErrPeriod
+	}
+	if u.Lasts < 0 || u.Lasts > MaxDays || (u.Lasts > 0 && !u.ExpiresAt.IsZero()) {
+		return ErrDays
 	}
 	for _, id := range u.Services {
 		if _, ok := FindService(id); !ok {

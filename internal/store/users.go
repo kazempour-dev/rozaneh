@@ -17,10 +17,11 @@ const userColumns = `id, nickname, alias, bundle_id, services, quota, period, pe
 type sealedUser struct {
 	model.Credentials
 	Direct bool `json:"direct,omitempty"`
+	Lasts  int  `json:"lasts,omitempty"`
 }
 
 func (s *Store) seal(u model.User) (string, error) {
-	return s.box.Seal("users/"+u.ID, sealedUser{u.Credentials, u.Direct})
+	return s.box.Seal("users/"+u.ID, sealedUser{u.Credentials, u.Direct, u.Lasts})
 }
 
 func (s *Store) readUser(r scanner) (model.User, error) {
@@ -34,7 +35,7 @@ func (s *Store) readUser(r scanner) (model.User, error) {
 	u.PeriodStart, u.ExpiresAt, u.CreatedAt, u.Paused = moment(start), moment(expires), moment(created), paused != 0
 	var private sealedUser
 	err := errors.Join(json.Unmarshal([]byte(services), &u.Services), s.box.Open("users/"+u.ID, sealed, &private))
-	u.Credentials, u.Direct = private.Credentials, private.Direct
+	u.Credentials, u.Direct, u.Lasts = private.Credentials, private.Direct, private.Lasts
 	return u, err
 }
 

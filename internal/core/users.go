@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -14,7 +15,7 @@ import (
 )
 
 // ErrBundle is returned for a bundle that does not exist or is in use.
-var ErrBundle = errors.New("this bundle does not exist or still has users")
+var ErrBundle = errors.New("this bundle does not exist, or users or plans still have it")
 
 // UserInput is what an administrator enters.
 type UserInput struct {
@@ -30,12 +31,15 @@ type UserInput struct {
 	Username, Password string
 	// Expires is zero for a user without an end.
 	Expires time.Time
+	// Lasts is how many days the user gets from the first connection on, instead of Expires.
+	Lasts int
 }
 
 func (in UserInput) apply(u *model.User) {
 	u.Nickname, u.BundleID, u.Services = in.Nickname, in.BundleID, in.Services
 	u.Direct = in.Direct
 	u.QuotaBytes, u.Period, u.Devices, u.ExpiresAt = in.Quota, in.Period, in.Devices, in.Expires
+	u.Lasts = in.Lasts
 }
 
 func newCredentials() model.Credentials {
@@ -63,6 +67,31 @@ func (c *Core) AddUser(ctx context.Context, in UserInput) (model.User, error) {
 		return u, err
 	}
 	return u, c.Sync(ctx)
+}
+
+// MaxBatch is how many users can be made at once.
+const MaxBatch = 100
+
+// ErrBatch is returned when several users cannot be made at once.
+var ErrBatch = errors.New("one to 100 users can be made at once, and each needs its own login")
+
+// AddUsers creates several users with the same limits. Their names end in a number.
+// It returns those that exist, also when a service did not follow.
+func (c *Core) AddUsers(ctx context.Context, in UserInput, n int) ([]model.User, error) {
+	if n < 1 || n > MaxBatch || in.Username != "" || in.Password != "" {
+		return nil, ErrBatch
+	}
+	users := make([]model.User, 0, n)
+	name := in.Nickname
+	for i := range n {
+		in.Nickname = name + " " + strconv.Itoa(i+1)
+		u, err := c.newUser(ctx, in, newCredentials())
+		if err != nil {
+			return users, errors.Join(err, c.Sync(ctx))
+		}
+		users = append(users, u)
+	}
+	return users, c.Sync(ctx)
 }
 
 func (c *Core) newUser(ctx context.Context, in UserInput, credentials model.Credentials) (model.User, error) {
@@ -166,7 +195,7 @@ func (c *Core) Act(ctx context.Context, action Action, ids []string, days int, b
 	case Pause, Resume:
 		return c.changeUsers(ctx, ids, func(u *model.User) error { u.Paused = action == Pause; return nil })
 	case Renew:
-		if days < 1 || days > 3650 {
+		if days < 1 || days > model.MaxDays {
 			return ErrAction
 		}
 		return c.renew(ctx, ids, days)
@@ -193,15 +222,21 @@ func (c *Core) Act(ctx context.Context, action Action, ids []string, days int, b
 	return ErrAction
 }
 
-// renew extends the time from today, or from the end when it lies ahead, and starts the quota again.
+// renew extends the time from today, from the end when it lies ahead, or from the first
+// connection when that is still to come. It starts the quota again.
 func (c *Core) renew(ctx context.Context, ids []string, days int) error {
 	now := c.now().UTC()
 	err := c.changeUsers(ctx, ids, func(u *model.User) error {
+		u.Paused = false
+		if u.Lasts > 0 {
+			u.Lasts = min(u.Lasts+days, model.MaxDays)
+			return nil
+		}
 		from := now
 		if u.ExpiresAt.After(now) {
 			from = u.ExpiresAt
 		}
-		u.ExpiresAt, u.Paused = from.AddDate(0, 0, days), false
+		u.ExpiresAt = from.AddDate(0, 0, days)
 		return nil
 	})
 	return errors.Join(err, c.resetUsed(ctx, ids))
@@ -243,7 +278,7 @@ func (c *Core) SaveBundle(ctx context.Context, b model.Bundle) (model.Bundle, er
 	return b, c.Sync(ctx)
 }
 
-// DeleteBundle removes an own bundle without users.
+// DeleteBundle removes an own bundle that no user and no plan has.
 func (c *Core) DeleteBundle(ctx context.Context, id string) error {
 	users, err := c.Store.Users(ctx)
 	if err != nil {
@@ -253,7 +288,9 @@ func (c *Core) DeleteBundle(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
-	if b, ok := bundles[id]; !ok || b.Builtin || slices.ContainsFunc(users, func(u model.User) bool { return u.BundleID == id }) {
+	used := slices.ContainsFunc(users, func(u model.User) bool { return u.BundleID == id }) ||
+		slices.ContainsFunc(c.State().Plans, func(p model.Plan) bool { return p.Bundle == id })
+	if b, ok := bundles[id]; !ok || b.Builtin || used {
 		return ErrBundle
 	}
 	return c.Store.DeleteBundle(ctx, id)

@@ -25,6 +25,10 @@ type Rules struct {
 	// CDNPorts accept connections from CDNRanges and from this server only.
 	CDNPorts  []uint16
 	CDNRanges []netip.Prefix
+	// NoTorrents drops BitTorrent of clients and confined users. Encrypted transfers between strangers can still pass.
+	NoTorrents bool
+	// Filter leads plain DNS queries of clients and confined users to its resolver.
+	Filter netrule.Filter
 }
 
 // Table is the name of the nftables table.
@@ -45,12 +49,16 @@ func (r Rules) Validate() error {
 			return errors.New("invalid CDN address range")
 		}
 	}
+	if !r.Filter.Known() {
+		return errors.New("unknown filter")
+	}
 	return nil
 }
 
 var script = template.Must(template.New("nft").Funcs(template.FuncMap{
-	"v4": func(list []netip.Prefix) string { return join(list, true) },
-	"v6": func(list []netip.Prefix) string { return join(list, false) },
+	"v4":        func(list []netip.Prefix) string { return join(list, true) },
+	"v6":        func(list []netip.Prefix) string { return join(list, false) },
+	"resolvers": func(f netrule.Filter) []netip.Addr { return f.Resolvers() },
 }).Parse(`table inet rozaneh
 delete table inet rozaneh
 table inet rozaneh {
@@ -81,11 +89,26 @@ table inet rozaneh {
 		iifname "rz*" ip6 daddr { {{v6 .Private}} } drop
 		iifname "rz*" tcp dport { {{range .SMTP}}{{.}}, {{end}}} drop
 		oifname "rz*" ct state new drop
+{{- if .NoTorrents}}
+		iifname "rz*" jump torrents
+{{- end}}
 		iifname "rz*" tcp flags syn tcp option maxseg size set rt mtu
 	}
+{{- if .NoTorrents}}
+	chain torrents {
+		ct direction original meta l4proto { tcp, udp } th dport 6881-6999 drop
+		meta l4proto tcp @th,160,128 0x13426974546f7272656e742070726f74 drop
+		meta l4proto tcp @th,256,128 0x13426974546f7272656e742070726f74 drop
+		meta l4proto udp @th,64,96 { 0x64313a6164323a696432303a, 0x64313a7264323a696432303a } drop
+		meta l4proto udp @th,64,64 0x0000041727101980 drop
+	}
+{{- end}}
 {{- if or .Confined .Caged}}
 	chain output {
 		type filter hook output priority filter - 5; policy accept;
+{{- if and .NoTorrents .Confined}}
+		meta skuid { {{range .Confined}}"{{.}}", {{end}}} jump torrents
+{{- end}}
 		ct state != new accept
 {{- range $user, $places := .Caged}}
 {{- range $places}}
@@ -103,6 +126,22 @@ table inet rozaneh {
 {{- end}}
 	}
 {{- end}}
+{{- with resolvers .Filter}}
+	chain questions {
+		type nat hook prerouting priority dstnat; policy accept;
+{{- range .}}
+		iifname "rz*" {{template "toResolver" .}}
+{{- end}}
+	}
+{{- if $.Confined}}
+	chain ownquestions {
+		type nat hook output priority -100; policy accept;
+{{- range .}}
+		oif != lo meta skuid { {{range $.Confined}}"{{.}}", {{end}}} {{template "toResolver" .}}
+{{- end}}
+	}
+{{- end}}
+{{- end}}
 {{- if .Networks}}
 	chain postrouting {
 		type nat hook postrouting priority srcnat; policy accept;
@@ -111,6 +150,7 @@ table inet rozaneh {
 	}
 {{- end}}
 }
+{{- define "toResolver"}}{{if .Is4}}meta nfproto ipv4 meta l4proto { tcp, udp } th dport 53 dnat ip to {{.}}{{else}}meta nfproto ipv6 meta l4proto { tcp, udp } th dport 53 dnat ip6 to {{.}}{{end}}{{end}}
 `))
 
 // Render returns the script for nft. It replaces the table in one step.

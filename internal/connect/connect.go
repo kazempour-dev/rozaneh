@@ -56,6 +56,8 @@ type Page struct {
 	Fingerprint string
 	// Brand and Website are how the owner wants to be known. Both may be empty.
 	Brand, Website string
+	// Ways are choices of the owner for apps that take a whole configuration.
+	Ways links.Ways
 }
 
 // Source finds the user behind an address.
@@ -231,6 +233,12 @@ func (v *view) left() string {
 		hours := u.ExpiresAt.Sub(v.handler.now()).Hours()
 		days = v.N(max(0, int((hours+23)/24)))
 	}
+	if u.Lasts > 0 {
+		if days = v.N(u.Lasts); size == "" {
+			return v.T("left.wait", "days", days)
+		}
+		return v.T("left.waitBoth", "size", size, "days", days)
+	}
 	switch {
 	case size != "" && days != "":
 		return v.T("left.both", "size", size, "days", days)
@@ -370,9 +378,9 @@ func (v *view) export(w http.ResponseWriter, rest string) bool {
 		body = []byte(links.Base64(v.page.Profiles))
 	case rest == "sing-box":
 		contentType = "application/json"
-		body, err = links.SingBox(v.page.Profiles)
+		body, err = links.SingBox(v.page.Profiles, v.page.Ways)
 	case rest == "clash":
-		body, err = links.Clash(v.page.Profiles)
+		body, err = links.Clash(v.page.Profiles, v.page.Ways)
 	case strings.HasPrefix(rest, "file/"):
 		_, name, _ = strings.Cut(strings.TrimPrefix(rest, "file/"), "/")
 		i := slices.IndexFunc(v.page.Profiles, func(p links.Profile) bool { return p.Kind == links.KindFile && p.FileName == name })

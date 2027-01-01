@@ -134,6 +134,87 @@ func TestLimitsCloseTheDoor(t *testing.T) {
 	}
 }
 
+func TestDaysBeginWithTheFirstConnection(t *testing.T) {
+	c, h, now := start(t)
+	ctx := t.Context()
+	list, err := c.AddUsers(ctx, c.FromPlan(model.Plan{Bundle: "everyday", Period: model.Once, Devices: 1, Days: 30, Later: true}, "shop"), 3)
+	must(t, err)
+	if len(list) != 3 || list[2].Nickname != "shop 3" || list[0].Alias == list[1].Alias || !h.serves(list[2]) {
+		t.Fatalf("the users are wrong: %+v", list)
+	}
+	first, second := list[0], list[1]
+	now.pass(100 * 24 * time.Hour)
+	c.poll(ctx)
+	h.traffic.Users = map[string]agent.Usage{first.Alias: {Down: 1}}
+	c.poll(ctx)
+	h.traffic.Users = nil
+	must(t, c.Act(ctx, Renew, []string{second.ID}, 10, ""))
+	began, err := c.Store.User(ctx, first.ID)
+	must(t, err)
+	if want := now.AddDate(0, 0, 30); began.Lasts != 0 || began.ExpiresAt.Unix() != want.Unix() {
+		t.Errorf("the days end at %s, not at %s", began.ExpiresAt, want)
+	}
+	now.pass(31 * 24 * time.Hour)
+	c.poll(ctx)
+	if h.serves(first) || !h.serves(second) {
+		t.Error("only the user who connected can have run out of time")
+	}
+	waiting, err := c.Store.User(ctx, second.ID)
+	must(t, err)
+	if waiting.Lasts != 40 || !waiting.ExpiresAt.IsZero() {
+		t.Errorf("renewing a waiting user gave %d days and the end %s", waiting.Lasts, waiting.ExpiresAt)
+	}
+
+	in := UserInput{Nickname: "x", BundleID: "everyday", Period: model.Once, Devices: 1}
+	for name, n := range map[string]int{"none": 0, "too many": MaxBatch + 1} {
+		if _, err := c.AddUsers(ctx, in, n); !errors.Is(err, ErrBatch) {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	in.Username = "shared"
+	if _, err := c.AddUsers(ctx, in, 2); !errors.Is(err, ErrBatch) {
+		t.Errorf("several users with one login: %v", err)
+	}
+	in.Username, in.Lasts, in.Expires = "", 3, now.Time
+	if _, err := c.AddUser(ctx, in); !errors.Is(err, model.ErrDays) {
+		t.Errorf("two ends: %v", err)
+	}
+}
+
+func TestPlans(t *testing.T) {
+	c, _, _ := start(t)
+	ctx := t.Context()
+	if len(c.State().Plans) == 0 {
+		t.Fatal("a new server has no plans")
+	}
+	own, err := c.SaveBundle(ctx, model.Bundle{Name: "own", Services: []model.ServiceID{model.Trojan}})
+	must(t, err)
+	plan := model.Plan{ID: "a", Name: "نقره‌ای", Bundle: own.ID, Period: model.Monthly, Devices: 2, Days: 7}
+	must(t, c.SavePlans(ctx, []model.Plan{plan, plan}))
+	if got := c.State().Plans; len(got) != 2 || got[0].ID != "a" || got[1].ID == "a" {
+		t.Errorf("the plans are %+v", got)
+	}
+	if err := c.DeleteBundle(ctx, own.ID); !errors.Is(err, ErrBundle) {
+		t.Errorf("a bundle with plans was deleted: %v", err)
+	}
+	for name, edit := range map[string]func(*model.Plan){
+		"no device": func(p *model.Plan) { p.Devices = 0 }, "endless days": func(p *model.Plan) { p.Days = 99999 },
+		"line break": func(p *model.Plan) { p.Name = "a\nb" }, "unknown bundle": func(p *model.Plan) { p.Bundle = "x" },
+	} {
+		wrong := plan
+		edit(&wrong)
+		if c.SavePlans(ctx, []model.Plan{wrong}) == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	must(t, c.SavePlans(ctx, nil))
+	again, err := New(ctx, c.Store, config, &helper{})
+	must(t, err)
+	if len(again.State().Plans) != 0 {
+		t.Error("deleted plans came back after a restart")
+	}
+}
+
 func TestTrafficWaitsForTheDatabase(t *testing.T) {
 	c, h, _ := start(t)
 	u := add(t, c, UserInput{Nickname: "a"})

@@ -71,7 +71,7 @@ func (c *Core) desired(ctx context.Context, s State) (agent.Desired, string, err
 			}
 		}
 	}
-	d := agent.Desired{OpenPorts: c.panelPorts()}
+	d := agent.Desired{OpenPorts: c.panelPorts(), NoTorrents: !s.Settings.Torrents, Filter: s.Settings.Filter}
 	d.Xray = s.xray(live, users, edges)
 	if s.open(model.AmneziaWG) {
 		if d.AmneziaWG, err = s.amnezia(users[model.AmneziaWG]); err != nil {
@@ -130,7 +130,7 @@ func (s *State) domains(edges []Edge) []Hidden {
 }
 
 func (s *State) xray(live []model.User, users usersWith, edges []Edge) *xray.Params {
-	p := xray.Params{APIPort: s.Local.API, FallbackPort: s.Local.Fallback}
+	p := xray.Params{APIPort: s.Local.API, FallbackPort: s.Local.Fallback, Filter: s.Settings.Filter}
 	identity, _ := s.identity()
 	certificate := xray.Certificate{Chain: identity.Chain, Key: identity.Key}
 	tags := map[model.ServiceID][]string{}

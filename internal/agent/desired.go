@@ -15,6 +15,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
 	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/firewall"
+	"github.com/kazempour-dev/rozaneh/internal/netrule"
 	"github.com/kazempour-dev/rozaneh/internal/relay"
 	"github.com/kazempour-dev/rozaneh/internal/unit"
 )
@@ -32,6 +33,9 @@ type Desired struct {
 	CDNRanges   []netip.Prefix       `json:"cdnRanges,omitempty"`
 	// OpenPorts are public ports that belong to other parts of Rozaneh, such as the panel.
 	OpenPorts []driver.Endpoint `json:"openPorts,omitempty"`
+	// NoTorrents stops BitTorrent of all services, and Filter answers their DNS queries from a resolver that refuses names.
+	NoTorrents bool           `json:"noTorrents,omitempty"`
+	Filter     netrule.Filter `json:"filter,omitempty"`
 }
 
 // Names of the ingress service.
@@ -125,7 +129,7 @@ func ingressPlan(c relay.IngressConfig) (driver.Plan, error) {
 }
 
 func (d Desired) rules() firewall.Rules {
-	r := firewall.Rules{CDNPorts: d.CDNPorts, CDNRanges: d.CDNRanges}
+	r := firewall.Rules{CDNPorts: d.CDNPorts, CDNRanges: d.CDNRanges, NoTorrents: d.NoTorrents, Filter: d.Filter}
 	if d.Xray != nil {
 		r.Confined = append(r.Confined, xray.SystemUser)
 		r.LocalPorts = append(r.LocalPorts, d.Xray.FallbackPort)

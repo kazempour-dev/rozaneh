@@ -5,11 +5,16 @@ package xray
 
 type config struct {
 	Log       logConfig  `json:"log"`
+	DNS       *dnsConfig `json:"dns,omitempty"`
 	API       apiConfig  `json:"api"`
 	Stats     struct{}   `json:"stats"`
 	Policy    policy     `json:"policy"`
 	Inbounds  []inbound  `json:"inbounds"`
 	Outbounds []outbound `json:"outbounds"`
+}
+
+type dnsConfig struct {
+	Servers []string `json:"servers"`
 }
 
 type logConfig struct {
@@ -143,9 +148,11 @@ type maskSettings struct {
 }
 
 type outbound struct {
-	Tag      string         `json:"tag"`
-	Protocol string         `json:"protocol"`
-	Settings directSettings `json:"settings"`
+	Tag      string `json:"tag"`
+	Protocol string `json:"protocol"`
+	// TargetStrategy decides whether Xray looks a name up itself before it connects.
+	TargetStrategy string         `json:"targetStrategy,omitempty"`
+	Settings       directSettings `json:"settings"`
 }
 
 type directSettings struct {

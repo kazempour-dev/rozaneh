@@ -120,7 +120,7 @@ func New(ctx context.Context, s *store.Store, config Config, a Agent) (*Core, er
 	}
 	c.state.Listen, c.state.Path = config.Listen, config.Path
 	c.state.assignPorts()
-	c.state.addMissingKeys()
+	c.state.addMissing()
 	c.state.Recommended.completePorts(c.state.Settings)
 	return c, s.Put(ctx, stateDocument, c.state)
 }
@@ -136,6 +136,7 @@ func (s State) clone() State {
 	s.Settings, s.Recommended = s.Settings.clone(), s.Recommended.clone()
 	s.Paths = maps.Clone(s.Paths)
 	s.DNSDomains = append([]DNSDomain(nil), s.DNSDomains...)
+	s.Plans = slices.Clone(s.Plans)
 	if s.Hidden != nil {
 		hidden := *s.Hidden
 		s.Hidden = &hidden
@@ -268,7 +269,8 @@ func (c *Core) poll(ctx context.Context) {
 		return
 	}
 	running, _ := c.agent.Services(ctx)
-	if err := c.storeUsage(ctx, traffic.Users); err != nil {
+	seen, err := c.storeUsage(ctx, traffic.Users)
+	if err != nil {
 		c.failed(err)
 		return
 	}
@@ -281,6 +283,12 @@ func (c *Core) poll(ctx context.Context) {
 	for i := range users {
 		if users[i].RollPeriod(now) {
 			_ = c.Store.SavePeriod(ctx, users[i])
+		}
+		if seen[users[i].Alias] && users[i].Begin(now.UTC()) {
+			if err := c.Store.SaveUser(ctx, users[i]); err != nil {
+				c.failed(err)
+				return
+			}
 		}
 	}
 	c.watch.Lock()
@@ -308,19 +316,22 @@ func (c *Core) failed(err error) {
 
 // storeUsage adds up the traffic of the users. The agent tells it only once, so
 // whatever cannot be stored, for example on a full disk, waits for the next time.
-func (c *Core) storeUsage(ctx context.Context, usage map[string]agent.Usage) error {
+// It returns who has moved data.
+func (c *Core) storeUsage(ctx context.Context, usage map[string]agent.Usage) (map[string]bool, error) {
 	for alias, u := range usage {
 		if moved := u.Up + u.Down; moved > 0 {
 			c.owed[alias] += moved
 		}
 	}
+	seen := map[string]bool{}
 	for alias, bytes := range c.owed {
 		if err := c.Store.AddUsage(ctx, alias, bytes); err != nil {
-			return err
+			return nil, err
 		}
+		seen[alias] = true
 		delete(c.owed, alias)
 	}
-	return nil
+	return seen, nil
 }
 
 func (c *Core) countDevices(users []model.User, usage map[string]agent.Usage) {

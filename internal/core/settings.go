@@ -15,6 +15,7 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/model"
+	"github.com/kazempour-dev/rozaneh/internal/netrule"
 	"github.com/kazempour-dev/rozaneh/internal/store"
 )
 
@@ -27,6 +28,7 @@ var (
 	ErrWeights      = errors.New("the score settings are out of range")
 	ErrNotHidden    = errors.New("hide the server behind a domain first")
 	ErrNeedsDomain  = errors.New("this service needs a domain")
+	ErrFilter       = errors.New("unknown filter")
 )
 
 // realityTargets are well-known sites with TLS 1.3 and HTTP/2 whose address is no secret.
@@ -123,6 +125,12 @@ const (
 	EffectBoth       EffectKind = "both"
 	EffectManual     EffectKind = "manual"
 	EffectOwn        EffectKind = "own"
+	EffectIranDirect EffectKind = "iranDirect"
+	EffectIranByVPN  EffectKind = "iranByVPN"
+	EffectTorrents   EffectKind = "torrents"
+	EffectNoTorrents EffectKind = "noTorrents"
+	EffectFilter     EffectKind = "filter"
+	EffectNoFilter   EffectKind = "noFilter"
 )
 
 // Preview checks new settings and tells what they change for people.
@@ -179,6 +187,23 @@ func (c *Core) Preview(ctx context.Context, wanted Settings) ([]Effect, error) {
 	}
 	if wanted.Brand != old.Brand || wanted.Website != old.Website || !maps.Equal(wanted.Names, old.Names) {
 		add(EffectNames, "")
+	}
+	either := func(before, after bool, on, off EffectKind) {
+		if after && !before {
+			add(on, "")
+		}
+		if before && !after {
+			add(off, "")
+		}
+	}
+	either(old.IranByVPN, wanted.IranByVPN, EffectIranByVPN, EffectIranDirect)
+	either(old.Torrents, wanted.Torrents, EffectTorrents, EffectNoTorrents)
+	if wanted.Filter != old.Filter {
+		kind := EffectFilter
+		if wanted.Filter == netrule.NoFilter {
+			kind = EffectNoFilter
+		}
+		add(kind, "")
 	}
 	return effects, nil
 }
@@ -263,6 +288,9 @@ func (s Settings) validate(state State) error {
 		if _, ok := model.FindService(id); !ok {
 			return model.ErrService
 		}
+	}
+	if !s.Filter.Known() {
+		return ErrFilter
 	}
 	w := s.Weights
 	if w.Jitter < 0 || w.Jitter > 100 || w.Loss < 0 || w.Loss > 1000 || w.Better < 0 || w.Better > 0.9 || w.Rounds < 1 || w.Rounds > 100 {

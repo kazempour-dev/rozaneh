@@ -15,6 +15,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
 	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/model"
+	"github.com/kazempour-dev/rozaneh/internal/netrule"
 )
 
 func sample(t *testing.T, edit ...func(*Server)) []Profile {
@@ -150,27 +151,37 @@ func TestRealApps(t *testing.T) {
 	profiles := sample(t, own)
 	for _, app := range []struct {
 		name  string
-		build func([]Profile) ([]byte, error)
+		build func([]Profile, Ways) ([]byte, error)
 		args  func(file string) []string
 	}{
 		{"sing-box", SingBox, func(f string) []string { return []string{"check", "-c", f} }},
 		{"mihomo", Clash, func(f string) []string { return []string{"-t", "-d", filepath.Dir(f), "-f", f} }},
 	} {
-		config, err := app.build(profiles)
-		if err != nil {
-			t.Fatal(err)
-		}
-		path := filepath.Join(os.Getenv("ROZANEH_TEST_CORES"), app.name)
-		if _, err := os.Stat(path); err != nil {
-			t.Logf("%s is not here to check the file", app.name)
-			continue
-		}
-		file := filepath.Join(t.TempDir(), "config.json")
-		if err := os.WriteFile(file, config, 0o600); err != nil {
-			t.Fatal(err)
-		}
-		if out, err := exec.Command(path, app.args(file)...).CombinedOutput(); err != nil {
-			t.Errorf("%s: %v\n%s", app.name, err, out)
+		for name, ways := range map[string]Ways{"plain": {}, "all": {IranDirect: true, Filter: netrule.Ads}} {
+			config, err := app.build(profiles, ways)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, sign := range []string{`"185.160.104.0/22"`, "IP-CIDR,185.160.104.0/22,DIRECT"} {
+				if strings.Contains(string(config), sign) && !ways.IranDirect {
+					t.Errorf("%s, %s: Iranian networks leave the VPN", app.name, name)
+				}
+			}
+			if all := strings.Contains(string(config), "185.160.104.0/22") && strings.Contains(string(config), "94.140.14.14"); all != ways.IranDirect {
+				t.Errorf("%s, %s: the choices of the owner are not followed", app.name, name)
+			}
+			path := filepath.Join(os.Getenv("ROZANEH_TEST_CORES"), app.name)
+			if _, err := os.Stat(path); err != nil {
+				t.Logf("%s is not here to check the file", app.name)
+				continue
+			}
+			file := filepath.Join(t.TempDir(), "config.json")
+			if err := os.WriteFile(file, config, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := exec.Command(path, app.args(file)...).CombinedOutput(); err != nil {
+				t.Errorf("%s, %s: %v\n%s", app.name, name, err, out)
+			}
 		}
 	}
 }

@@ -6,6 +6,8 @@
   "left.both": "{size} and {days} days left",
   "left.size": "{size} left",
   "left.days": "{days} days left",
+  "left.waitBoth": "{size}, and {days} days that begin with your first connection",
+  "left.wait": "{days} days that begin with your first connection",
   "left.none": "No limit on data or time",
   "closed.help": "To open it again, write to the person who gave you this link.",
   "size.gb": "{n} GB",

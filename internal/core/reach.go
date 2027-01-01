@@ -7,6 +7,7 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/certs"
 	"github.com/kazempour-dev/rozaneh/internal/connect"
+	"github.com/kazempour-dev/rozaneh/internal/links"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 	"github.com/kazempour-dev/rozaneh/internal/release"
 	"github.com/kazempour-dev/rozaneh/internal/store"
@@ -81,6 +82,7 @@ func (c *Core) ConnectPage(ctx context.Context, token string) (connect.Page, err
 	}
 	s := c.State()
 	page := connect.Page{User: u, Profiles: profiles, Trusted: s.PanelPair.Trusted || s.Hidden != nil, Brand: s.Settings.Brand, Website: s.Settings.Website}
+	page.Ways = links.Ways{IranDirect: !s.Settings.IranByVPN, Filter: s.Settings.Filter}
 	if pair, _ := s.identity(); !pair.Trusted {
 		page.Fingerprint = pair.Fingerprint()
 	}
