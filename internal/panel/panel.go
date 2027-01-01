@@ -18,6 +18,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/api"
 	"github.com/kazempour-dev/rozaneh/internal/auth"
 	"github.com/kazempour-dev/rozaneh/internal/backup"
+	"github.com/kazempour-dev/rozaneh/internal/bot"
 	"github.com/kazempour-dev/rozaneh/internal/certs"
 	"github.com/kazempour-dev/rozaneh/internal/connect"
 	"github.com/kazempour-dev/rozaneh/internal/core"
@@ -37,6 +38,7 @@ type Server struct {
 	site  http.Handler
 	admin http.Handler
 	api   *api.API
+	bot   *bot.Bot
 	key   []byte
 
 	mu    sync.Mutex
@@ -68,12 +70,13 @@ func Run(ctx context.Context, dir string, config core.Config, helper core.Agent)
 		maker: &handout.Maker{Source: source, Cache: filepath.Join(dir, "cache")},
 		pages: connect.New(c), site: site.Handler(c.SiteSeed(), time.Now().Year()),
 	}
-	s.api = &api.API{Core: c, Auth: s.auth, Exit: s.exit, Source: source, Maker: s.maker, Dir: dir, Key: key, Restart: stop}
+	s.bot = bot.New(c, dir, func() string { return s.api.Latest() })
+	s.api = &api.API{Bot: s.bot, Core: c, Auth: s.auth, Exit: s.exit, Source: source, Maker: s.maker, Dir: dir, Key: key, Restart: stop}
 	if s.admin, err = s.adminHandler(); err != nil {
 		return err
 	}
 	var wait sync.WaitGroup
-	for _, job := range []func(context.Context){c.Run, c.Maintain, s.backUp, s.lookForUpdates, s.followDomain, s.servePages} {
+	for _, job := range []func(context.Context){c.Run, c.Maintain, s.backUp, s.lookForUpdates, s.followDomain, s.servePages, s.bot.Run} {
 		wait.Go(func() { job(ctx) })
 	}
 	failed := make(chan error, 3)
@@ -216,7 +219,10 @@ func (s *Server) backUp(ctx context.Context) {
 		if plan.Daily && plan.Password != "" {
 			files, err := backup.Files(s.api.BackupDir())
 			if err == nil && (len(files) == 0 || time.Since(files[0].At) > 24*time.Hour-backupCheck/2) {
-				_, _ = backup.Save(ctx, s.api.BackupDir(), plan.Keep, s.core.Store, s.key, release.Version, plan.Password)
+				file, err := backup.Save(ctx, s.api.BackupDir(), plan.Keep, s.core.Store, s.key, release.Version, plan.Password)
+				if err == nil {
+					_ = s.bot.SendBackup(ctx, filepath.Join(s.api.BackupDir(), file.Name))
+				}
 			}
 		}
 		select {

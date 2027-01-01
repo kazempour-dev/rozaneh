@@ -189,7 +189,7 @@ func TestPlans(t *testing.T) {
 	}
 	own, err := c.SaveBundle(ctx, model.Bundle{Name: "own", Services: []model.ServiceID{model.Trojan}})
 	must(t, err)
-	plan := model.Plan{ID: "a", Name: "نقره‌ای", Bundle: own.ID, Period: model.Monthly, Devices: 2, Days: 7}
+	plan := model.Plan{ID: "a", Name: "طلایی", Bundle: own.ID, Period: model.Monthly, Devices: 2, Days: 7}
 	must(t, c.SavePlans(ctx, []model.Plan{plan, plan}))
 	if got := c.State().Plans; len(got) != 2 || got[0].ID != "a" || got[1].ID == "a" {
 		t.Errorf("the plans are %+v", got)

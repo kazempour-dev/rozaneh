@@ -6,6 +6,7 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/auth"
 	"github.com/kazempour-dev/rozaneh/internal/backup"
+	"github.com/kazempour-dev/rozaneh/internal/bot"
 	"github.com/kazempour-dev/rozaneh/internal/cdn"
 	"github.com/kazempour-dev/rozaneh/internal/code"
 	"github.com/kazempour-dev/rozaneh/internal/core"
@@ -16,6 +17,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/model"
 	"github.com/kazempour-dev/rozaneh/internal/release"
 	"github.com/kazempour-dev/rozaneh/internal/store"
+	"github.com/kazempour-dev/rozaneh/internal/telegram"
 )
 
 // known gives every expected error a code, for which the panel has a text in both languages.
@@ -64,6 +66,10 @@ var known = []struct {
 	{core.ErrDNSDomain, http.StatusUnprocessableEntity, "dnsDomain"},
 	{core.ErrRoute, http.StatusBadGateway, "route"},
 	{core.ErrRanges, http.StatusUnprocessableEntity, "ranges"},
+	{telegram.ErrToken, http.StatusUnprocessableEntity, "botToken"},
+	{telegram.ErrConflict, http.StatusConflict, "botConflict"},
+	{telegram.ErrUnreachable, http.StatusBadGateway, "botUnreachable"},
+	{bot.ErrOff, http.StatusConflict, "botOff"},
 	{core.ErrOldEdge, http.StatusConflict, "oldEdge"},
 	{core.ErrBundle, http.StatusConflict, "bundle"},
 	{core.ErrAction, http.StatusUnprocessableEntity, "action"},

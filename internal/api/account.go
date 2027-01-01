@@ -39,6 +39,9 @@ func (a *API) signedIn(login auth.Login, err error) (*signedIn, error) {
 	if err != nil {
 		return nil, err
 	}
+	if !login.NeedsCode {
+		a.Bot.SignedIn()
+	}
 	return &signedIn{
 		SetCookie: a.cookie(login.Token, cookieLife),
 		Body: Session{

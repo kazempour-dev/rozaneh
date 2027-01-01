@@ -178,6 +178,8 @@ type State struct {
 	// Plans are nil on a server of an older version, and empty when the owner wants none.
 	Plans []model.Plan
 
+	Bot Bot
+
 	// Listen and Path repeat the place of the panel, so that a backup can bring it back.
 	Listen uint16
 	Path   string

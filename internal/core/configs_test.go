@@ -248,7 +248,7 @@ func TestWorkingServerComesFirst(t *testing.T) {
 	edges, err := c.Edges(t.Context())
 	must(t, err)
 	want := "VLESS REALITY (Iran 1)"
-	if !edges[0].carries(c.now()) {
+	if !edges[0].Carries(c.now()) {
 		want = "VLESS REALITY (Iran 2)"
 	}
 	if list[0] != want {

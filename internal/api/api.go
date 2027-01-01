@@ -13,6 +13,7 @@ import (
 	"github.com/danielgtaylor/huma/v2/adapters/humago"
 
 	"github.com/kazempour-dev/rozaneh/internal/auth"
+	"github.com/kazempour-dev/rozaneh/internal/bot"
 	"github.com/kazempour-dev/rozaneh/internal/core"
 	"github.com/kazempour-dev/rozaneh/internal/edge"
 	"github.com/kazempour-dev/rozaneh/internal/handout"
@@ -40,6 +41,7 @@ type API struct {
 	// Dir holds backups and caches, Key is the master key.
 	Dir string
 	Key []byte
+	Bot *bot.Bot
 	// Restart ends the program, so that systemd starts it with a restored database.
 	Restart func()
 
@@ -77,6 +79,7 @@ func (a *API) Handler() (http.Handler, *huma.OpenAPI) {
 	a.serverOperations(h)
 	a.edgeOperations(h)
 	a.careOperations(h)
+	a.botOperations(h)
 	mux.HandleFunc(Prefix+"/", func(w http.ResponseWriter, _ *http.Request) { http.Error(w, "not found", http.StatusNotFound) })
 	a.files(mux)
 	return mux, h.OpenAPI()

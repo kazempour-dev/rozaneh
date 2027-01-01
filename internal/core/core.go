@@ -50,9 +50,10 @@ type Config struct {
 	Address netip.Addr `json:"address"`
 	// Database is a PostgreSQL address, or empty for SQLite.
 	Database string `json:"database,omitempty"`
-	// ACME, Cloudflare, Resolvers, RealityTargets and Releases replace public services, for tests and closed networks.
+	// ACME, Cloudflare, Telegram, Resolvers, RealityTargets and Releases replace public services, for tests and closed networks.
 	ACME           certs.ACME `json:"acme,omitzero"`
 	Cloudflare     string     `json:"cloudflare,omitempty"`
+	Telegram       string     `json:"telegram,omitempty"`
 	Resolvers      []string   `json:"resolvers,omitempty"`
 	RealityTargets []string   `json:"realityTargets,omitempty"`
 	Releases       string     `json:"releases,omitempty"`
@@ -136,7 +137,7 @@ func (s State) clone() State {
 	s.Settings, s.Recommended = s.Settings.clone(), s.Recommended.clone()
 	s.Paths = maps.Clone(s.Paths)
 	s.DNSDomains = append([]DNSDomain(nil), s.DNSDomains...)
-	s.Plans = slices.Clone(s.Plans)
+	s.Plans, s.Bot.Admins = slices.Clone(s.Plans), slices.Clone(s.Bot.Admins)
 	if s.Hidden != nil {
 		hidden := *s.Hidden
 		s.Hidden = &hidden

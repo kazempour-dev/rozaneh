@@ -55,6 +55,9 @@ func (l *latestVersion) newer() string {
 	return ""
 }
 
+// Latest returns a newer version, if one is known.
+func (a *API) Latest() string { return a.latest.newer() }
+
 // CheckForUpdate asks for the newest version once.
 func (a *API) CheckForUpdate(ctx context.Context) error {
 	version, err := a.Source.Latest(ctx)
@@ -121,12 +124,18 @@ func (a *API) backups() (Backups, error) {
 	return Backups{Files: files, Daily: plan.Daily, Keep: plan.Keep, Protected: plan.Password != ""}, err
 }
 
+// send brings a new backup out of the server, when the owner wants that. Telegram may need minutes for it.
+func (a *API) send(ctx context.Context, file backup.File) {
+	go func() { _ = a.Bot.SendBackup(context.WithoutCancel(ctx), filepath.Join(a.BackupDir(), file.Name)) }()
+}
+
 func (a *API) careOperations(h huma.API) {
 	register(h, admin, http.MethodGet, "/backups", "listBackups", func(context.Context, *none) (*body[Backups], error) { return reply(a.backups()) })
 	register(h, person, http.MethodPost, "/backups", "makeBackup", func(ctx context.Context, in *backupPassword) (*body[backup.File], error) {
 		file, err := backup.Save(ctx, a.BackupDir(), a.Core.State().Backup.Keep, a.Core.Store, a.Key, release.Version, in.Body.Password)
 		if err == nil {
 			a.audit(ctx, "backup", file.Name)
+			a.send(ctx, file)
 		}
 		return reply(file, err)
 	})
@@ -212,14 +221,14 @@ func (a *API) files(mux *http.ServeMux) {
 		if err != nil {
 			return errMissing
 		}
-		return send(w, r, path, r.PathValue("name"))
+		return sendFile(w, r, path, r.PathValue("name"))
 	})
 	handle(http.MethodPost, "/files/restore", person, a.restore)
 	handle(http.MethodPost, "/files/import", admin, a.readImport)
 	handle(http.MethodGet, "/files/edge/{arch}", admin, a.sendEdgeBundle)
 }
 
-func send(w http.ResponseWriter, r *http.Request, path, name string) error {
+func sendFile(w http.ResponseWriter, r *http.Request, path, name string) error {
 	file, err := os.Open(path)
 	if err != nil {
 		return errMissing

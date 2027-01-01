@@ -89,7 +89,7 @@ func TestTorrentsAndFilter(t *testing.T) {
 		}
 	}
 	// Connections that run already must meet the rule too.
-	if strings.Index(text, "jump torrents\n\t\tct state != new") < 0 {
+	if !strings.Contains(text, "jump torrents\n\t\tct state != new") {
 		t.Error("the torrents of confined users are checked too late")
 	}
 	text, err = Rules{Networks: full().Networks, Confined: []string{"alice"}}.Render()

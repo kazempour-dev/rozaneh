@@ -265,11 +265,11 @@ func (e Edge) relays(s *State, r relayed) bool {
 	return !e.HiddenOnly && s.opens(r)
 }
 
-// worked reports whether the edge has ever answered.
-func (e Edge) worked() bool { return e.ParseReport().Version != "" }
+// Worked reports whether the edge has ever answered.
+func (e Edge) Worked() bool { return e.ParseReport().Version != "" }
 
-// carries reports whether a tunnel of the edge, other than the slow DNS path, moves data now.
-func (e Edge) carries(now time.Time) bool {
+// Carries reports whether a tunnel of the edge, other than the slow DNS path, moves data now.
+func (e Edge) Carries(now time.Time) bool {
 	return e.Online(now) && slices.ContainsFunc(e.ParseReport().Paths, func(p relay.Status) bool {
 		return p.Quality.Alive && tunnel.Kind(p.Name) != tunnel.DNS
 	})

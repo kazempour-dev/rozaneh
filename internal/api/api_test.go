@@ -13,6 +13,7 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
 	"github.com/kazempour-dev/rozaneh/internal/auth"
+	"github.com/kazempour-dev/rozaneh/internal/bot"
 	"github.com/kazempour-dev/rozaneh/internal/core"
 	"github.com/kazempour-dev/rozaneh/internal/edge"
 	"github.com/kazempour-dev/rozaneh/internal/secret"
@@ -47,7 +48,7 @@ func start(t *testing.T) *client {
 	if err := c.EnsurePanelPair(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	a := &API{Core: c, Auth: auth.New(s), Exit: edge.NewExit(c), Dir: t.TempDir()}
+	a := &API{Core: c, Bot: bot.New(c, t.TempDir(), func() string { return "" }), Auth: auth.New(s), Exit: edge.NewExit(c), Dir: t.TempDir()}
 	if err := a.Auth.CreateAdmin(t.Context(), "admin", "a long enough password"); err != nil {
 		t.Fatal(err)
 	}

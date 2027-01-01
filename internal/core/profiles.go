@@ -50,7 +50,7 @@ func (c *Core) Profiles(ctx context.Context, u model.User) ([]links.Profile, err
 	if err != nil {
 		return nil, err
 	}
-	if s.Settings.DirectLinks || u.Direct || !slices.ContainsFunc(edges, Edge.worked) {
+	if s.Settings.DirectLinks || u.Direct || !slices.ContainsFunc(edges, Edge.Worked) {
 		return links.Build(server, u, peer, offers), nil
 	}
 	relayed := server
@@ -92,7 +92,7 @@ func (s *State) healthy(edges []Edge) []int {
 		order[i] = i
 	}
 	rank := func(i int) int {
-		if edges[i].carries(s.now) {
+		if edges[i].Carries(s.now) {
 			return 0
 		}
 		return 1

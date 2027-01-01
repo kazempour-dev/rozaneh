@@ -68,6 +68,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getBot"];
+        put: operations["connectBot"];
+        post?: never;
+        delete: operations["disconnectBot"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bot/admins/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["removeBotAdmin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bot/invitations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["inviteToBot"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bot/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["editBot"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/bundles": {
         parameters: {
             query?: never;
@@ -399,6 +463,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["dismissMove"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["listPlans"];
+        put: operations["savePlans"];
+        post?: never;
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -788,6 +868,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/users/batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["addUsers"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{id}": {
         parameters: {
             query?: never;
@@ -940,6 +1036,27 @@ export interface components {
             keep: number;
             protected: boolean;
         };
+        Bot: {
+            admins: components["schemas"]["BotAdmin"][] | null;
+            alerts: boolean;
+            backups: boolean;
+            language: string;
+            name: string;
+            on: boolean;
+            problem?: components["schemas"]["Problem"];
+            /** Format: date-time */
+            sentAt?: string;
+        };
+        BotAdmin: {
+            id: string;
+            name: string;
+        };
+        BotInvitation: {
+            /** Format: date-time */
+            expiresAt: string;
+            link: string;
+            qr: string;
+        };
         Bundle: {
             all: boolean;
             builtin: boolean;
@@ -965,6 +1082,11 @@ export interface components {
         ConfirmImportBody: {
             bundle: string;
             id: string;
+        };
+        ConnectBotBody: {
+            /** @enum {string} */
+            language: "fa" | "en";
+            token: string;
         };
         CreatedToken: {
             /** Format: date-time */
@@ -1009,6 +1131,12 @@ export interface components {
             tunnels: components["schemas"]["TunnelChoice"][] | null;
             version: string;
         };
+        EditBotBody: {
+            alerts: boolean;
+            backups: boolean;
+            /** @enum {string} */
+            language: "fa" | "en";
+        };
         EditEdgeBody: {
             hiddenOnly?: boolean;
             name: string;
@@ -1051,6 +1179,11 @@ export interface components {
             /** Format: int64 */
             added: number;
         };
+        InputBatchBody: {
+            /** Format: int64 */
+            count: number;
+            user: components["schemas"]["UserInput"];
+        };
         InputDomainBody: {
             domain: string;
         };
@@ -1080,6 +1213,11 @@ export interface components {
             name: string;
             /** @enum {string} */
             scope: "read" | "users" | "admin";
+        };
+        NewUser: {
+            id: string;
+            nickname: string;
+            page: string;
         };
         OnOffBody: {
             on: boolean;
@@ -1155,6 +1293,20 @@ export interface components {
             path: string;
             points: components["schemas"]["HistoryPoint"][] | null;
         };
+        Plan: {
+            bundle: string;
+            /** Format: int64 */
+            days: number;
+            /** Format: int64 */
+            devices: number;
+            id: string;
+            later: boolean;
+            name: string;
+            /** @enum {string} */
+            period: "once" | "daily" | "weekly" | "monthly";
+            /** Format: int64 */
+            quota: number;
+        };
         Preview: {
             effects: components["schemas"]["Effect"][] | null;
         };
@@ -1211,7 +1363,10 @@ export interface components {
             /** @enum {string} */
             configs?: "automatic" | "both" | "manual";
             directLinks?: boolean;
+            /** @enum {string} */
+            filter?: "malware" | "ads";
             hiddenOnly: boolean;
+            iranByVPN?: boolean;
             names?: {
                 [key: string]: string;
             };
@@ -1227,6 +1382,7 @@ export interface components {
             };
             /** Format: int64 */
             shutdownRate: number;
+            torrents?: boolean;
             website?: string;
             weights: components["schemas"]["Weights"];
         };
@@ -1257,7 +1413,10 @@ export interface components {
             /** @enum {string} */
             configs?: "automatic" | "both" | "manual";
             directLinks?: boolean;
+            /** @enum {string} */
+            filter?: "malware" | "ads";
             hiddenOnly: boolean;
+            iranByVPN?: boolean;
             names?: {
                 [key: string]: string;
             };
@@ -1271,6 +1430,7 @@ export interface components {
             };
             /** Format: int64 */
             shutdownRate: number;
+            torrents?: boolean;
             website?: string;
             weights: components["schemas"]["Weights"];
         };
@@ -1317,6 +1477,8 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
             id: string;
+            /** Format: int64 */
+            lasts?: number;
             nickname: string;
             period: string;
             /** Format: int64 */
@@ -1339,6 +1501,8 @@ export interface components {
             direct?: boolean;
             /** Format: date-time */
             expiresAt?: string;
+            /** Format: int64 */
+            lasts?: number;
             nickname: string;
             password?: string;
             /** @enum {string} */
@@ -1515,6 +1679,182 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["BackupPlanBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    getBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Bot"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    connectBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectBotBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    disconnectBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    removeBotAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    inviteToBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BotInvitation"];
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    editBot: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EditBotBody"];
             };
         };
         responses: {
@@ -2338,6 +2678,66 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    listPlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Plan"][] | null;
+                };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    savePlans: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["Plan"][] | null;
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -3299,6 +3699,39 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    addUsers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InputBatchBody"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NewUser"][] | null;
+                };
             };
             /** @description Error */
             default: {
