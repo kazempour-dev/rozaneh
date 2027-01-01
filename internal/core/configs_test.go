@@ -255,3 +255,24 @@ func TestWorkingServerComesFirst(t *testing.T) {
 		t.Errorf("the first link is %s, not %s", list[0], want)
 	}
 }
+
+func TestPortsOfThePanelAndTheTunnelsStayFree(t *testing.T) {
+	c, _, _ := start(t)
+	c.Config.Listen = 41000
+	ctx := t.Context()
+	e := edge(t, c, EdgeReport{Version: "0.1.6", Kinds: tunnel.Kinds})
+	for name, port := range map[string]uint16{
+		"the panel": c.Config.Listen, "a tunnel": e.Tunnels[tunnel.GOST].Port,
+	} {
+		own := c.State().Settings
+		own.Configs, own.Own = ConfigsBoth, []OwnConfig{{Name: "x", On: true, Port: port, Shape: xray.Shape{Protocol: xray.Shadowsocks, Cipher: xray.AES128}}}
+		if err := c.SaveSettings(ctx, own); !errors.Is(err, ErrPort) {
+			t.Errorf("a configuration takes the port of %s: %v", name, err)
+		}
+		ready := c.State().Settings.clone()
+		ready.Ports[PortReality] = port
+		if err := c.SaveSettings(ctx, ready); !errors.Is(err, ErrPort) {
+			t.Errorf("a service takes the port of %s: %v", name, err)
+		}
+	}
+}

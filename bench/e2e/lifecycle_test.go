@@ -150,7 +150,8 @@ func fromTheMenu(t *testing.T, exit machine, p *panel) {
 	if out := atTerminal(exit, "1", "2", "no", "0"); printed(out, "Address") != p.url || printed(out, "Username") != p.username || printed(out, "Password") != "" {
 		t.Errorf("the status in the menu:\n%s", out)
 	}
-	out := atTerminal(exit, "2", "yes", "0")
+	// Enter alone takes a random password.
+	out := atTerminal(exit, "2", "yes", "''", "0")
 	if printed(out, "Username") != p.username || printed(out, "Password") == p.password || printed(out, "Password") == "" {
 		t.Errorf("the new password:\n%s", out)
 	}
@@ -158,6 +159,14 @@ func fromTheMenu(t *testing.T, exit machine, p *panel) {
 		t.Error("an old session outlives the new password")
 	}
 	p.password = printed(out, "Password")
+	p.signIn()
+
+	const chosen = "my-own-long-password"
+	out = atTerminal(exit, "3", "yes", "chief", "short", chosen, "another-password", chosen, chosen, "0")
+	if printed(out, "Username") != "chief" || printed(out, "Password") != "" || strings.Contains(out, chosen) {
+		t.Errorf("the chosen name and password:\n%s", out)
+	}
+	p.username, p.password = "chief", chosen
 	p.signIn()
 }
 

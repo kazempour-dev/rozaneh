@@ -132,7 +132,7 @@ func (c *Core) Preview(ctx context.Context, wanted Settings) ([]Effect, error) {
 	if err := wanted.validate(state); err != nil {
 		return nil, err
 	}
-	if err := wanted.checkSites(ctx, old); err != nil {
+	if err := errors.Join(c.checkFree(ctx, wanted, old), wanted.checkSites(ctx, old)); err != nil {
 		return nil, err
 	}
 	effects := []Effect{}
@@ -181,6 +181,36 @@ func (c *Core) Preview(ctx context.Context, wanted Settings) ([]Effect, error) {
 		add(EffectNames, "")
 	}
 	return effects, nil
+}
+
+// listening lists the ports of ready-made services and of the owner's configurations.
+func (s Settings) listening() []uint16 {
+	list := slices.Collect(maps.Values(s.Ports))
+	for _, o := range s.Own {
+		list = append(list, o.Port)
+	}
+	return list
+}
+
+// checkFree refuses new ports that belong to the panel or to a tunnel. Xray could not start on them.
+func (c *Core) checkFree(ctx context.Context, wanted, old Settings) error {
+	edges, err := c.Edges(ctx)
+	if err != nil {
+		return err
+	}
+	taken := []uint16{c.Config.Listen}
+	for _, e := range edges {
+		for _, choice := range e.Choices() {
+			taken = append(taken, choice.Port)
+		}
+	}
+	before := old.listening()
+	for _, p := range wanted.listening() {
+		if slices.Contains(taken, p) && !slices.Contains(before, p) {
+			return fmt.Errorf("%w: %d", ErrPort, p)
+		}
+	}
+	return nil
 }
 
 func (s Settings) configs() ConfigMode { return cmp.Or(s.Configs, ConfigsAutomatic) }
