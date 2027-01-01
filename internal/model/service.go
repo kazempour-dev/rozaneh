@@ -15,6 +15,7 @@ const (
 	Hysteria2   ServiceID = "hysteria2"
 	AmneziaWG   ServiceID = "amneziawg"
 	OpenConnect ServiceID = "openconnect"
+	Shadowsocks ServiceID = "shadowsocks"
 	OpenVPN     ServiceID = "openvpn"
 	DNS         ServiceID = "dns"
 )
@@ -50,6 +51,7 @@ var Catalogue = []Service{
 	{ID: Hysteria2, Name: "Hysteria 2", Resistance: Medium, OnByDefault: true},
 	{ID: AmneziaWG, Name: "AmneziaWG", Resistance: Medium, OnByDefault: true},
 	{ID: OpenConnect, Name: "OpenConnect", Resistance: Medium},
+	{ID: Shadowsocks, Name: "Shadowsocks", Resistance: Low},
 	{ID: OpenVPN, Name: "OpenVPN", Resistance: Low},
 	{ID: DNS, Name: "DNS", Resistance: High, NeedsDomain: true},
 }

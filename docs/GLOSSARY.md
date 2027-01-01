@@ -13,6 +13,10 @@ One word for each concept, in the panel, the personal page, the installer and th
 | tunnel | تونل | A connection between two servers. |
 | path, way | مسیر، راه | A route for traffic. «راه» in plain sentences, «مسیر» where paths are compared. |
 | window | پنجره | The picture of a path. Lit: traffic flows through it. |
+| configuration | کانفیگ | One ready or self-made set of settings for VLESS, Trojan or Shadowsocks. The owner sees the word; users see «راه». |
+| automatic, manual | خودکار، دستی | Who chooses: Rozaneh or the owner. |
+| look of a tunnel | ظاهر تونل | What a tunnel imitates. |
+| transport | روش انتقال | What carries a configuration, such as TCP or XHTTP. |
 | bundle | بسته | A named set of services for one purpose. |
 | personal link | لینک شخصی | The address of a user's own page. |
 | shutdown mode | حالت قطعی | Keeps messages moving when most ways are closed. |

@@ -3,6 +3,7 @@ package links
 import (
 	"encoding/base64"
 	"net/netip"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -12,10 +13,11 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/certs"
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
+	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 )
 
-func sample(t *testing.T) []Profile {
+func sample(t *testing.T, edit ...func(*Server)) []Profile {
 	t.Helper()
 	cert, err := certs.SelfSigned("www.example.com")
 	if err != nil {
@@ -25,6 +27,7 @@ func sample(t *testing.T) []Profile {
 	private, _ := awg.NewKeys()
 	userPrivate, userPublic := awg.NewKeys()
 	reality := Reality{ServerName: "www.example.org", PublicKey: "jNXHt1yRo0vDuchQlIP6Z0ZvjT3KtzVI-T4E7RoLJS0", ShortID: "0123456789abcdef"}
+	key := []byte(strings.Repeat("k", xray.KeySize))
 	s := Server{
 		Hosts:         []Host{{Label: "Iran 1", Address: "192.0.2.9"}, {Address: "2001:db8::1"}},
 		Reality:       Port{Port: 443, Reality: reality},
@@ -37,7 +40,11 @@ func sample(t *testing.T) []Profile {
 		OpenConnect:   &Port{Port: 8005, Path: "camouflage"},
 		OpenVPN:       map[string]uint16{"udp": 8006, "tcp": 8007},
 		OpenVPNConfig: func(network, address string, _ uint16) string { return network + " " + address },
+		Shadowsocks:   Shadowsocks{Port: 8008, Cipher: xray.AES128, Key: key},
 		DNS:           &DNS{VayDNSDomain: "t.example.com", VayDNSKey: "ab", Resolvers: []netip.AddrPort{netip.MustParseAddrPort("1.1.1.1:53")}},
+	}
+	for _, f := range edit {
+		f(&s)
 	}
 	u := model.User{Alias: "abc", Nickname: "secret name", Credentials: model.Credentials{
 		UUID: "5783a3e7-e373-51cd-8642-c83782b807c5", Password: "pass-word-1234567890", AWGPrivateKey: userPrivate, AWGPublicKey: userPublic,
@@ -72,7 +79,7 @@ func TestBase64Subscription(t *testing.T) {
 		t.Fatal(err)
 	}
 	lines := strings.Split(string(raw), "\n")
-	if len(lines) != 10 {
+	if len(lines) != 12 {
 		t.Errorf("got %d links", len(lines))
 	}
 	for _, want := range []string{
@@ -87,9 +94,60 @@ func TestBase64Subscription(t *testing.T) {
 	}
 }
 
+// own adds every sensible configuration made by hand.
+func own(s *Server) {
+	s.Brand, s.Names = "کانال من", map[model.ServiceID]string{model.Trojan: "سریع"}
+	for _, protocol := range []xray.Protocol{xray.VLESS, xray.Trojan, xray.Shadowsocks} {
+		for _, transport := range []xray.Transport{"", xray.Raw, xray.WebSocket, xray.GRPC, xray.Upgrade, xray.XHTTPWay} {
+			for _, security := range []xray.Security{"", xray.WithReality, xray.WithTLS} {
+				o := Own{Name: "My way", Port: 9000, Shape: xray.Shape{Protocol: protocol, Transport: transport, Security: security}}
+				if transport != xray.Raw && transport != "" {
+					o.Path = "/way"
+				}
+				if protocol == xray.Shadowsocks {
+					o.Cipher = xray.ChaCha20
+				}
+				if o.Validate() == nil {
+					o.Reality, o.TLS, o.Fingerprint, o.Key = s.Reality.Reality, s.Trojan.TLS, "firefox", s.Shadowsocks.Key
+					s.Own = append(s.Own, o)
+				}
+			}
+		}
+	}
+}
+
+func TestNames(t *testing.T) {
+	names := map[string]bool{}
+	for _, p := range sample(t, own) {
+		if names[p.Name] {
+			t.Errorf("two links are called %s", p.Name)
+		}
+		names[p.Name] = true
+		if !strings.HasPrefix(p.Name, "کانال من - ") {
+			t.Errorf("%s lacks the brand", p.Name)
+		}
+		if u, err := url.Parse(p.Text); p.Kind == KindLink && p.Service != model.DNS && (err != nil || u.Fragment != p.Name) {
+			t.Errorf("the link of %s carries another name: %v", p.Name, err)
+		}
+	}
+	for _, want := range []string{"کانال من - سریع (Iran 1)", "کانال من - My way", "کانال من - My way 2", "کانال من - DNS 1"} {
+		if !names[want] {
+			t.Errorf("%s is missing in %v", want, names)
+		}
+	}
+}
+
+func TestOnlyOwn(t *testing.T) {
+	for _, p := range sample(t, own, func(s *Server) { s.OnlyOwn = true }) {
+		if sameCore(p.Service) && !strings.Contains(p.Name, "My way") {
+			t.Errorf("%s was not made by hand", p.Name)
+		}
+	}
+}
+
 // TestRealApps lets the real cores check our configurations when they are installed.
 func TestRealApps(t *testing.T) {
-	profiles := sample(t)
+	profiles := sample(t, own)
 	for _, app := range []struct {
 		name  string
 		build func([]Profile) ([]byte, error)

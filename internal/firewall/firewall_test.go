@@ -44,3 +44,22 @@ func TestSSHStaysOpen(t *testing.T) {
 		t.Fatal("SSH can be limited to a CDN")
 	}
 }
+
+func TestCage(t *testing.T) {
+	text, err := Rules{Caged: map[string][]netip.AddrPort{
+		"caged": {netip.MustParseAddrPort("192.0.2.9:4000"), netip.MustParseAddrPort("127.0.0.1:5000"), netip.MustParseAddrPort("[2001:db8::9]:4000")},
+	}}.Render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, chain, _ := strings.Cut(text, "chain output {")
+	chain, _, _ = strings.Cut(chain, "\n\t}")
+	want := `type filter hook output priority filter - 5; policy accept; ct state != new accept ` +
+		`meta skuid "caged" ip daddr 192.0.2.9 tcp dport 4000 accept ` +
+		`meta skuid "caged" ip daddr 127.0.0.1 tcp dport 5000 accept ` +
+		`meta skuid "caged" ip6 daddr 2001:db8::9 tcp dport 4000 accept ` +
+		`meta skuid "caged" reject`
+	if got := strings.Join(strings.Fields(chain), " "); got != want {
+		t.Errorf("got  %s\nwant %s", got, want)
+	}
+}

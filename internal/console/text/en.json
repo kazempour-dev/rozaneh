@@ -61,5 +61,12 @@
   "backupDamaged": "The backup is damaged. Use another one.",
   "packages": "The package servers of the system could not be reached. Check the internet of this server, wait a minute and run the command again. Without internet, use the offline bundle.",
   "unsupported": "Rozaneh needs Ubuntu 22.04, 24.04 or 26.04, or Debian 12 with systemd.",
-  "failed": "Something went wrong: {error}"
+  "failed": "Something went wrong: {error}",
+  "askUsername": "Username for the panel, 3 to 40 characters (Enter: a random one): ",
+  "askPassword": "Password for the panel, at least 12 characters. It stays hidden while you type (Enter: a random one): ",
+  "askAgain": "The same password again: ",
+  "badUsername": "This name cannot be used. It needs 3 to 40 characters without spaces.",
+  "badPassword": "This password is too short. It needs at least 12 characters.",
+  "differentPasswords": "The two passwords differ. Please try again.",
+  "passwordChosen": "The password is the one that you chose."
 }

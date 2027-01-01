@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.1.6
+
+- Your own name or channel in front of every link, a name for each service, and the address of your website on the personal page and in apps. The name inside a link cannot be locked, in no panel; the page tells why
+- Your own username and password: for the panel, during the installation and later in *Settings*, and for every user. The page of OpenConnect lists the users with their usernames
+- Configurations: automatic as before, or your own with VLESS, Trojan and Shadowsocks, over TCP, XHTTP, gRPC, WebSocket or HTTPUpgrade, with REALITY or TLS, also through the server in Iran
+- Shadowsocks as a service. It is off until you turn it on
+- The tunnels to the server in Iran: automatic as before, or by hand with your own order, ports and looks. When one fails, the next takes over
+- A new tunnel, [BackPack](https://github.com/AminMGMT/BackPack)
+- Phones show the same windows and explanations as computers. The guides have pictures in the size of a phone. Before, the pictures of the panel were hidden on narrow screens
+
+**After the update,** the links stay the same. To choose the tunnels and to use BackPack, the server in Iran needs this version too: update the server abroad first, then the server in Iran.
+
 ## 0.1.5
 
 - The personal link works as a subscription in apps such as v2rayN, v2rayNG and Hiddify. Before, an app got the web page, read incomplete links out of it, and none of them connected. A browser still shows the page

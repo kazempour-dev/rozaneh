@@ -404,7 +404,7 @@ func (r *Runner) exchange(ctx context.Context, client *http.Client, x *Membershi
 	r.mu.Lock()
 	problem := r.problem
 	r.mu.Unlock()
-	request := syncRequest{Revision: x.Revision, Report: core.EdgeReport{Version: r.Version, Paths: path.Status(), Taken: taken, Problem: problem, Guards: true, Counts: true}}
+	request := syncRequest{Revision: x.Revision, Report: core.EdgeReport{Version: r.Version, Paths: path.Status(), Taken: taken, Problem: problem, Guards: true, Counts: true, Kinds: tunnel.Kinds}}
 	var answer syncAnswer
 	if err := call(ctx, client, pathSync, request, &answer); err != nil {
 		return false, err

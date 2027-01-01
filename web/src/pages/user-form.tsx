@@ -4,7 +4,7 @@ import { api, ask, type Bundle, list, type User, type UserInput } from "../api/c
 import { useQuery } from "../api/query";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
-import { Choice, Form } from "../ui/form";
+import { Choice, Form, Secret } from "../ui/form";
 import { Waiting } from "../ui/parts";
 import { Words } from "../ui/terms";
 import { CheckField } from "./settings-editor";
@@ -49,6 +49,8 @@ export function UserForm({ user, submit, button }: Props) {
   const [span, setSpan] = useState(user ? "keep" : "0");
   const [devices, setDevices] = useState(String(user?.devices ?? 3));
   const [direct, setDirect] = useState(user?.direct ?? false);
+  const [username, setUsername] = useState(user?.username ?? "");
+  const [password, setPassword] = useState("");
   const [byHand, setByHand] = useState((user?.services ?? []).length > 0);
   const [chosen, setChosen] = useState<string[]>(user?.services ?? []);
 
@@ -66,6 +68,8 @@ export function UserForm({ user, submit, button }: Props) {
       period,
       devices: Number(devices),
       direct,
+      username: username && username !== user?.username ? username : undefined,
+      password: password || undefined,
       expiresAt: span === "keep" ? kept : days > 0 ? new Date(Date.now() + days * day).toISOString() : undefined,
     });
   };
@@ -96,6 +100,50 @@ export function UserForm({ user, submit, button }: Props) {
               {t("nickname.help")}
             </p>
           </div>
+
+          <fieldset>
+            <legend>{t("login")}</legend>
+            <p className="help">{t("login.help")}</p>
+            <div className="fields">
+              <div className="field">
+                <label htmlFor={`${id}-user`}>{t("username")}</label>
+                <input
+                  id={`${id}-user`}
+                  className="input"
+                  dir="ltr"
+                  maxLength={32}
+                  pattern="[a-z0-9]{1,32}"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder={user ? undefined : t("login.random")}
+                  aria-describedby={`${id}-user-help`}
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value.trim().toLowerCase())}
+                />
+                <p className="help" id={`${id}-user-help`}>
+                  {t("login.username.help")}
+                </p>
+              </div>
+              <div className="field">
+                <label htmlFor={`${id}-password`}>{t("password")}</label>
+                <Secret
+                  id={`${id}-password`}
+                  minLength={8}
+                  maxLength={64}
+                  autoComplete="new-password"
+                  placeholder={t(user ? "login.keep" : "login.random")}
+                  aria-describedby={`${id}-password-help`}
+                  value={password}
+                  onChange={setPassword}
+                />
+                <p className="help" id={`${id}-password-help`}>
+                  {t("login.password.help")}
+                </p>
+              </div>
+            </div>
+            {user && <p className="help">{t("login.change")}</p>}
+          </fieldset>
 
           <fieldset disabled={byHand}>
             <legend>{t("bundle")}</legend>

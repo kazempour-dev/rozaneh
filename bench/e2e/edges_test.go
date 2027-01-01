@@ -138,7 +138,7 @@ func TestOnlineEdge(t *testing.T) {
 	refused(t, iran, "a mistyped code", asRoot(strings.Replace(invitation.Command, invitation.Code, string(mistyped), 1)))
 	start := time.Now()
 	iran.sh("set -o pipefail; " + asRoot(invitation.Command))
-	p.waitForPaths(t, edgeAddr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.Hysteria2)
+	p.waitForPaths(t, edgeAddr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.BackPack, tunnel.Hysteria2)
 	t.Logf("joined after %s", time.Since(start).Round(time.Second))
 	for _, m := range []machine{p.machine, iran} {
 		if method := strings.TrimSpace(m.sh("cat /proc/sys/net/ipv4/tcp_congestion_control")); method != "bbr" {
@@ -335,8 +335,8 @@ func conditions(t *testing.T, p *panel, iran, client machine, u api.User) {
 		netem string
 		rules []string
 		names bool
-		// path is the only one that can work, if there is only one.
-		path tunnel.Kind
+		// paths are the only ones that can work, if some cannot.
+		paths []tunnel.Kind
 		// closed are the ones that the panel must show as closed.
 		closed []tunnel.Kind
 	}{
@@ -347,17 +347,17 @@ func conditions(t *testing.T, p *panel, iran, client machine, u api.User) {
 		{name: "jitter", netem: "delay 60ms 50ms"},
 		{name: "UDP dropped", rules: []string{betweenServers + "meta l4proto udp drop"}, closed: []tunnel.Kind{tunnel.Hysteria2}},
 		{name: "UDP slowed down", rules: []string{betweenServers + "meta l4proto udp limit rate over 8 kbytes/second drop"}},
-		{name: "TLS reset by name", names: true, rules: []string{betweenServers + "meta l4proto udp drop"}, path: tunnel.Rathole, closed: []tunnel.Kind{tunnel.GOST, tunnel.GOSTWS, tunnel.Hysteria2}},
-		{name: "TCP connects but carries no data", rules: []string{betweenServers + "meta l4proto tcp meta length > 100 drop"}, path: tunnel.Hysteria2, closed: []tunnel.Kind{tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole}},
-		{name: "exit address blocked", rules: []string{betweenServers + "drop"}, path: tunnel.DNS, closed: []tunnel.Kind{tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.Hysteria2}},
-		{name: "only DNS resolvers", rules: onlyResolvers, path: tunnel.DNS},
+		{name: "TLS reset by name", names: true, rules: []string{betweenServers + "meta l4proto udp drop"}, paths: []tunnel.Kind{tunnel.Rathole, tunnel.BackPack}, closed: []tunnel.Kind{tunnel.GOST, tunnel.GOSTWS, tunnel.Hysteria2}},
+		{name: "TCP connects but carries no data", rules: []string{betweenServers + "meta l4proto tcp meta length > 100 drop"}, paths: []tunnel.Kind{tunnel.Hysteria2}, closed: []tunnel.Kind{tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.BackPack}},
+		{name: "exit address blocked", rules: []string{betweenServers + "drop"}, paths: []tunnel.Kind{tunnel.DNS}, closed: []tunnel.Kind{tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.BackPack, tunnel.Hysteria2}},
+		{name: "only DNS resolvers", rules: onlyResolvers, paths: []tunnel.Kind{tunnel.DNS}},
 	}
 	for _, c := range list {
 		t.Run(c.name, func(t *testing.T) {
 			client.t = t
 			clearRules(t)
 			rule(t, clientOnlyEdge)
-			p.waitForPaths(t, edgeAddr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.Hysteria2)
+			p.waitForPaths(t, edgeAddr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.BackPack, tunnel.Hysteria2)
 			must(t, client, "before", socks, exitAddr)
 			rule(t, append([]string{clientOnlyEdge}, c.rules...)...)
 			if c.netem != "" {
@@ -376,8 +376,8 @@ func conditions(t *testing.T, p *panel, iran, client machine, u api.User) {
 				if err != nil {
 					return err
 				}
-				if c.path != "" && active(e) != string(c.path) {
-					return fmt.Errorf("not %s: %s", c.path, describe(e))
+				if len(c.paths) > 0 && !slices.Contains(c.paths, tunnel.Kind(active(e))) {
+					return fmt.Errorf("not %v: %s", c.paths, describe(e))
 				}
 				for _, path := range e.Paths {
 					if slices.Contains(c.closed, path.ID) && path.State != api.Closed {
@@ -468,7 +468,7 @@ func TestOfflineEdge(t *testing.T) {
 	} else {
 		t.Logf("a used reply code: %v", err)
 	}
-	p.waitForPaths(t, edge2Addr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole)
+	p.waitForPaths(t, edge2Addr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.BackPack)
 	xrayClient(t, client, p.profile(u.ID, model.Reality, "Iran").Text)
 	must(t, client, "through a server that cannot call out", socks, exitAddr)
 	client.disconnect()

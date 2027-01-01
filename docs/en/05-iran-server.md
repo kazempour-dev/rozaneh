@@ -59,12 +59,26 @@ Several tunnels are open at the same time. Rozaneh tests each with real data, ch
 | GOST | from Iran to abroad, or back | encrypted, ordinary TLS |
 | GOST over WebSocket | the same | looks like a web page that stays open |
 | rathole | from abroad to Iran | works when Iran cannot call abroad |
+| BackPack | from abroad to Iran | a tunnel with many users in Iran; can look like noise, an upload or a secure site |
 | Hysteria 2 | from Iran to abroad | needs UDP; good when data gets lost |
 | DNS path | from Iran to abroad | very slow; for a shutdown |
 
 The causes that the panel shows, such as *UDP is probably blocked*, are estimates.
 
 Loss on the way matters most for speed. Both servers send with BBR, a method of the Linux kernel that stays fast when packets get lost. In our simulated network with 100 ms delay and 3 % loss, one connection carried 58 Mbit/s with it and 1 Mbit/s without it.
+
+### Choose the tunnels yourself
+
+In *Tunnels*, open *Choice of tunnels* below the server.
+
+- **Automatic (recommended):** Rozaneh runs all tunnels, measures them all the time and uses the best one.
+- **Manual:** you switch tunnels on and off and set their order, ports and looks. The first one that works carries the traffic. If it fails, the next one takes over, and the first one returns when it has been stable again for a while.
+
+![The choice of tunnels](../images/en-tunnel-choice.png)
+
+Use *Manual* when you know that one tunnel works better in your network. Leave two or three switched on: with a single one, everybody is cut off when it gets blocked. Saving interrupts the connections through this server for a few seconds.
+
+BackPack is a project of its own by Amin Mohammadi: [github.com/AminMGMT/BackPack](https://github.com/AminMGMT/BackPack). Rozaneh runs its program without changes, and the firewall lets it reach nothing but the other server.
 
 ## Only through Iran
 

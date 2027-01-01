@@ -8,7 +8,7 @@ import { Ask, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { Words } from "../ui/terms";
 
-type Draft = Omit<Settings, "$schema">;
+export type Draft = Omit<Settings, "$schema">;
 type Effect = Schemas["Effect"];
 
 export const portHelp: Record<string, Key> = {
@@ -27,6 +27,11 @@ const pick = (s: ServerSettings): Draft => ({
   shutdownRate: s.shutdownRate,
   hiddenOnly: s.hiddenOnly,
   directLinks: s.directLinks,
+  brand: s.brand,
+  website: s.website,
+  names: s.names,
+  configs: s.configs,
+  own: s.own,
 });
 
 interface Parts {
@@ -90,6 +95,7 @@ const names: Record<string, string> = {
   hysteria2: "Hysteria 2",
   amneziawg: "AmneziaWG",
   openconnect: "OpenConnect",
+  shadowsocks: "Shadowsocks",
   openvpn: "OpenVPN",
 };
 

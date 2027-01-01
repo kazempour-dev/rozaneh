@@ -40,8 +40,8 @@ const (
 	IngressUser = "rozaneh-in"
 )
 
-// SystemUsers are created at installation. They own nothing and cannot log in.
-var SystemUsers = []string{xray.SystemUser, openvpn.SystemUser, dns.SystemUser, IngressUser}
+// SystemUsers are created at installation, and by the agent after an update that brings a new one. They own nothing and cannot log in.
+var SystemUsers = []string{xray.SystemUser, openvpn.SystemUser, dns.SystemUser, IngressUser, tunnel.BackPackUser}
 
 // plans checks every part and renders it.
 func (d Desired) plans() ([]driver.Plan, error) {
@@ -134,6 +134,17 @@ func (d Desired) rules() firewall.Rules {
 		r.Confined = append(r.Confined, dns.SystemUser)
 		if port := d.DNS.Proxy.Ingress.Port(); port != 0 {
 			r.LocalPorts = append(r.LocalPorts, port)
+		}
+	}
+	for _, t := range d.Tunnels {
+		if t.Kind != tunnel.BackPack {
+			continue
+		}
+		if r.Caged == nil {
+			r.Caged = map[string][]netip.AddrPort{tunnel.BackPackUser: {}}
+		}
+		if remote, err := netip.ParseAddr(t.Remote); !t.OnEdge && err == nil {
+			r.Caged[tunnel.BackPackUser] = append(r.Caged[tunnel.BackPackUser], netip.AddrPortFrom(remote.Unmap(), t.Port), driver.Local(t.Ingress))
 		}
 	}
 	for _, n := range d.networks() {

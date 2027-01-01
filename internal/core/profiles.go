@@ -12,6 +12,7 @@ import (
 	"strconv"
 
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
+	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/links"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 	"github.com/kazempour-dev/rozaneh/internal/store"
@@ -20,7 +21,7 @@ import (
 // Profiles returns all ways for a user to connect.
 func (c *Core) Profiles(ctx context.Context, u model.User) ([]links.Profile, error) {
 	s := c.State()
-	s.resolvers = c.resolvers()
+	s.resolvers, s.now = c.resolvers(), c.now()
 	if !s.Ready {
 		return nil, nil
 	}
@@ -75,7 +76,8 @@ func (s *State) hidden(edges []Edge, name PortName) []links.Hidden {
 	if h := s.Hidden; h != nil {
 		list = append(list, links.Hidden{Domain: h.Domain, Port: s.port(name), Path: s.Paths[name]})
 	}
-	for i, e := range edges {
+	for _, i := range s.healthy(edges) {
+		e := edges[i]
 		if e.behindCDN() {
 			list = append(list, links.Hidden{Label: edgeLabel(i), Domain: e.Hidden.Domain, Port: e.port(s, name), Path: s.Paths[name]})
 		}
@@ -83,9 +85,26 @@ func (s *State) hidden(edges []Edge, name PortName) []links.Hidden {
 	return list
 }
 
+// healthy returns the places of the edges in the list, those with a fast living tunnel first.
+func (s *State) healthy(edges []Edge) []int {
+	order := make([]int, len(edges))
+	for i := range order {
+		order[i] = i
+	}
+	rank := func(i int) int {
+		if edges[i].carries(s.now) {
+			return 0
+		}
+		return 1
+	}
+	slices.SortStableFunc(order, func(x, y int) int { return rank(x) - rank(y) })
+	return order
+}
+
 func (s *State) hosts(edges []Edge) []links.Host {
 	var hosts []links.Host
-	for i, e := range edges {
+	for _, i := range s.healthy(edges) {
+		e := edges[i]
 		if !e.HiddenOnly {
 			hosts = append(hosts, links.Host{Label: edgeLabel(i), Address: e.Address.String(), Moved: e.Moved})
 		}
@@ -110,7 +129,10 @@ func (s *State) links(u model.User, edges []Edge) (links.Server, error) {
 	reality := func(port PortName, short string) links.Port {
 		return links.Port{Port: s.port(port), Path: s.Paths[port], Reality: links.Reality{ServerName: target, PublicKey: s.Reality.Public, ShortID: short}}
 	}
-	result := links.Server{Hosts: s.hosts(edges)}
+	result := links.Server{
+		Hosts: s.hosts(edges), Brand: s.Settings.Brand, Names: s.Settings.Names,
+		Own: s.ownLinks(tls), OnlyOwn: s.Settings.Configs == ConfigsManual && len(s.own()) > 0,
+	}
 	if s.open(model.Reality) {
 		result.Reality = reality(PortReality, s.Reality.ShortID)
 	}
@@ -122,6 +144,9 @@ func (s *State) links(u model.User, edges []Edge) (links.Server, error) {
 	}
 	if s.open(model.Hysteria2) {
 		result.Hysteria2 = links.Port{Port: s.port(PortHysteria2), TLS: tls, Obfuscation: s.Obfuscation}
+	}
+	if s.open(model.Shadowsocks) {
+		result.Shadowsocks = links.Shadowsocks{Port: s.port(PortShadowsocks), Cipher: xray.AES128, Key: s.ShadowsocksKey}
 	}
 	if s.on(model.XHTTP) {
 		result.XHTTPHidden = s.hidden(edges, PortXHTTPHidden)

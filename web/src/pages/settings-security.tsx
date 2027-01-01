@@ -34,6 +34,7 @@ export function SecurityCard() {
           {t("recovery.new")}
         </Act>
       </div>
+      <Username now={data.username} reload={reload} />
       <Password />
     </Card>
   );
@@ -219,6 +220,48 @@ function Authenticator({ data, reload, show }: { data: Security; reload: () => P
         </Ask>
       )}
     </>
+  );
+}
+
+function Username({ now, reload }: { now: string; reload: () => Promise<void> }) {
+  const { t } = useSpeech();
+  const { say } = useNotices();
+  const id = useId();
+  const [username, setUsername] = useState(now);
+  const [password, setPassword] = useState("");
+  return (
+    <details>
+      <summary>{t("adminName.change")}</summary>
+      <Form
+        submit={async () => {
+          await ask(api.POST("/security/username", { body: { username, password } }));
+          setPassword("");
+          say("adminName.changed");
+          await reload();
+        }}
+      >
+        {(busy) => (
+          <>
+            <div className="field">
+              <label htmlFor={`${id}-name`}>{t("adminName.new")}</label>
+              <input id={`${id}-name`} className="input" dir="ltr" required minLength={3} maxLength={40} autoComplete="username" autoCapitalize="none" spellCheck={false} aria-describedby={`${id}-help`} value={username} onChange={(e) => setUsername(e.target.value)} />
+              <p className="help" id={`${id}-help`}>
+                {t("adminName.help")}
+              </p>
+            </div>
+            <div className="field">
+              <label htmlFor={`${id}-now`}>{t("password.old")}</label>
+              <Secret id={`${id}-now`} autoComplete="current-password" required value={password} onChange={setPassword} />
+            </div>
+            <div>
+              <button type="submit" className="button" disabled={busy || username === now}>
+                {t("adminName.change")}
+              </button>
+            </div>
+          </>
+        )}
+      </Form>
+    </details>
   );
 }
 

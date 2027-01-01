@@ -5,6 +5,7 @@ import { useQuery } from "./api/query";
 import { type Key, useSpeech } from "./i18n";
 import { BackupPage } from "./pages/backup";
 import { BundlesPage } from "./pages/bundles";
+import { ConfigsPage } from "./pages/configs";
 import { HealthPage } from "./pages/health";
 import { HelpPage } from "./pages/help";
 import { HidePage } from "./pages/hide";
@@ -21,6 +22,7 @@ import { NewUserPage, UserPage } from "./pages/user";
 import { UsersPage } from "./pages/users";
 import { to, useRoute } from "./route";
 import { SessionContext } from "./session";
+import { Icon } from "./ui/icons";
 import { Mark, Waiting } from "./ui/parts";
 
 export const menu = ["", "users", "services", "tunnels", "health", "backup", "settings", "help"] as const;
@@ -83,6 +85,7 @@ function Screen({ session }: { session: Session }) {
         </a>
         {menu.map((item) => (
           <a key={item} href={item ? to(item) : to()} aria-current={current === item ? "page" : undefined}>
+            <Icon of={item || "overview"} />
             {t(nameOf(item))}
           </a>
         ))}
@@ -91,10 +94,12 @@ function Screen({ session }: { session: Session }) {
       <nav className="bar" aria-label={t("menu")}>
         {(["", "users", "tunnels"] as const).map((item) => (
           <a key={item} href={item ? to(item) : to()} aria-current={current === item ? "page" : undefined}>
+            <Icon of={item || "overview"} />
             {t(nameOf(item))}
           </a>
         ))}
         <a href={to("more")} aria-current={["", "users", "tunnels"].includes(current) ? undefined : "page"}>
+          <Icon of="more" />
           {t("menu.more")}
         </a>
       </nav>
@@ -106,8 +111,9 @@ function Content({ first, second, third }: { first: string; second?: string; thi
   switch (first) {
     case "users":
       if (second === "bundles") return <BundlesPage />;
-      return second ? <UserPage key={second} id={second} fresh={third === "ready"} /> : <UsersPage />;
+      return second ? <UserPage key={second} id={second} fresh={third === "ready"} edit={third === "edit"} /> : <UsersPage />;
     case "services":
+      if (second === "configs") return <ConfigsPage />;
       return second ? <ServicePage key={second} id={second} /> : <ServicesPage />;
     case "tunnels":
       return <TunnelsPage />;

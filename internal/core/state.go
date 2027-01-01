@@ -10,10 +10,12 @@ import (
 	"math/big"
 	"net/netip"
 	"slices"
+	"time"
 
 	"github.com/kazempour-dev/rozaneh/internal/certs"
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
+	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 	"github.com/kazempour-dev/rozaneh/internal/score"
 	"github.com/kazempour-dev/rozaneh/internal/secret"
@@ -41,6 +43,14 @@ type Settings struct {
 	// DirectLinks gives everybody links straight to this server, although a
 	// server in Iran works. Without it, only chosen users get them.
 	DirectLinks bool `json:"directLinks,omitempty"`
+	// Brand stands in front of the name of every link, and Website is where people find its owner.
+	Brand   string `json:"brand,omitempty"`
+	Website string `json:"website,omitempty"`
+	// Names replace the usual names of services in links.
+	Names map[model.ServiceID]string `json:"names,omitempty"`
+	// Configs tells whether users get the ready-made configurations, the owner's, or both.
+	Configs ConfigMode  `json:"configs,omitempty" enum:"automatic,both,manual"`
+	Own     []OwnConfig `json:"own,omitempty" maxItems:"20"`
 }
 
 // PortName names a public port that can be changed.
@@ -54,6 +64,7 @@ const (
 	PortHysteria2    PortName = "hysteria2"
 	PortAmneziaWG    PortName = "amneziawg"
 	PortOpenConnect  PortName = "openconnect"
+	PortShadowsocks  PortName = "shadowsocks"
 	PortOpenVPNUDP   PortName = "openvpn-udp"
 	PortOpenVPNTCP   PortName = "openvpn-tcp"
 	PortXHTTPHidden  PortName = "xhttp-hidden"
@@ -64,7 +75,7 @@ const (
 
 // PortNames lists the ports in the order in which the panel shows them.
 var PortNames = []PortName{
-	PortReality, PortXHTTP, PortTrojan, PortHysteria2, PortAmneziaWG, PortOpenConnect, PortOpenVPNUDP, PortOpenVPNTCP,
+	PortReality, PortXHTTP, PortTrojan, PortHysteria2, PortAmneziaWG, PortOpenConnect, PortShadowsocks, PortOpenVPNUDP, PortOpenVPNTCP,
 	PortXHTTPHidden, PortTrojanHidden, PortPageHidden, PortControl,
 }
 
@@ -127,6 +138,9 @@ type State struct {
 	// Decryption and Encryption are the two halves of VLESS Encryption.
 	Decryption, Encryption string
 
+	// ShadowsocksKey is the key of the server. Each user has another one.
+	ShadowsocksKey []byte
+
 	AWGKey         string
 	AWGObfuscation awg.Obfuscation
 
@@ -163,6 +177,8 @@ type State struct {
 
 	// resolvers are filled in from the configuration for each edge.
 	resolvers []string
+	// now decides which edges count as working while links are made.
+	now time.Time
 }
 
 // Relocation tells that the server has a new address, for example after a
@@ -269,6 +285,14 @@ func random(n int) int {
 	return int(v.Int64())
 }
 
+// addMissingKeys makes the secrets that an older version did not know.
+func (s *State) addMissingKeys() {
+	if len(s.ShadowsocksKey) == 0 {
+		s.ShadowsocksKey = make([]byte, xray.KeySize)
+		rand.Read(s.ShadowsocksKey)
+	}
+}
+
 // assignPorts gives every service without a port a free random one.
 func (s *State) assignPorts() {
 	ports := s.Settings.Ports
@@ -328,7 +352,12 @@ func newNetworks() networks {
 
 func (s *State) on(id model.ServiceID) bool { return s.Settings.Services[id] }
 
-func (s *State) port(name PortName) uint16 { return s.Settings.Ports[name] }
+func (s *State) port(name PortName) uint16 {
+	if own, ok := s.Settings.ownConfig(name); ok {
+		return own.Port
+	}
+	return s.Settings.Ports[name]
+}
 
 // open reports whether a service that shows the server's address runs.
 func (s *State) open(id model.ServiceID) bool { return s.on(id) && !s.Settings.HiddenOnly }

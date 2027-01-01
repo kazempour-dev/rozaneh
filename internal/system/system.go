@@ -120,7 +120,7 @@ func Prepare(ctx context.Context, folder string, role Role) (string, error) {
 	if err := agent.InstallPackages(ctx, []string{"nftables"}); err != nil {
 		return "", err
 	}
-	return version, errors.Join(createUsers(ctx), createFolders())
+	return version, errors.Join(agent.CreateUsers(ctx, append([]string{account}, agent.SystemUsers...)...), createFolders())
 }
 
 // complete reports whether an earlier installation has finished here.
@@ -130,19 +130,6 @@ func complete(role Role) bool {
 	}
 	_, err := os.Stat(ConfigFile)
 	return role == Edge || err == nil
-}
-
-func createUsers(ctx context.Context) error {
-	for _, name := range append([]string{account}, agent.SystemUsers...) {
-		if _, err := user.Lookup(name); err == nil {
-			continue
-		}
-		err := run(ctx, "useradd", "--system", "--user-group", "--no-create-home", "--home-dir", "/nonexistent", "--shell", "/usr/sbin/nologin", name)
-		if err != nil {
-			return err
-		}
-	}
-	return nil
 }
 
 func createFolders() error {

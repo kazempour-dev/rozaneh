@@ -111,6 +111,18 @@ type Candidate struct {
 	Quality Quality
 	// LastResort paths, such as DNS, carry traffic only when nothing else is alive.
 	LastResort bool
+	// Rank is the order that the owner wants. The lowest living one wins, whatever its score is.
+	Rank int
+}
+
+func (c Candidate) betterThan(d Candidate) bool {
+	if c.LastResort != d.LastResort {
+		return d.LastResort
+	}
+	if c.Rank != d.Rank {
+		return c.Rank < d.Rank
+	}
+	return c.Quality.Score < d.Quality.Score
 }
 
 // Chooser remembers the active path and who has been beating it.
@@ -132,7 +144,7 @@ func (c *Chooser) Update(paths []Candidate) string {
 		c.set("")
 	case current == nil || !current.Quality.Alive || (current.LastResort && !best.LastResort):
 		c.set(best.Name)
-	case best.Name == c.active || best.Quality.Score > current.Quality.Score*(1-c.Weights.Better):
+	case best.Name == c.active || (best.Rank == current.Rank && best.Quality.Score > current.Quality.Score*(1-c.Weights.Better)):
 		c.challenger, c.wins = "", 0
 	case best.Name != c.challenger:
 		c.challenger, c.wins = best.Name, 1
@@ -154,8 +166,7 @@ func pick(paths []Candidate) *Candidate {
 		if !p.Quality.Alive {
 			continue
 		}
-		if best == nil || (best.LastResort && !p.LastResort) ||
-			(best.LastResort == p.LastResort && p.Quality.Score < best.Quality.Score) {
+		if best == nil || p.betterThan(*best) {
 			best = p
 		}
 	}

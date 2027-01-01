@@ -4,8 +4,10 @@ package connect
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"embed"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"html/template"
@@ -52,6 +54,8 @@ type Page struct {
 	Trusted bool
 	// Fingerprint belongs to the certificate of services whose apps ask about it.
 	Fingerprint string
+	// Brand and Website are how the owner wants to be known. Both may be empty.
+	Brand, Website string
 }
 
 // Source finds the user behind an address.
@@ -265,6 +269,7 @@ type index struct {
 	Next, Kit, Other, Download string
 	Subscriptions              []option
 	Trusted                    bool
+	Brand, Website             string
 }
 
 type shownWay struct {
@@ -285,6 +290,7 @@ func (v *view) index() index {
 	state := v.page.User.StateAt(v.handler.now())
 	d := index{
 		view: v, Language: v.language, Direction: "rtl", Base: v.base, Open: state == model.Active, Trusted: v.page.Trusted,
+		Brand: cmp.Or(v.page.Brand, strings.TrimPrefix(v.page.Website, "https://")), Website: v.page.Website,
 		Kit: v.link("kit", v.language, 0), Download: v.link("kit/"+kitName, v.language, 0),
 	}
 	other := "en"
@@ -387,6 +393,14 @@ func (v *view) export(w http.ResponseWriter, rest string) bool {
 	w.Header().Set("Content-Type", contentType)
 	w.Header().Set("Subscription-Userinfo", userInfo(v.page.User))
 	w.Header().Set("Profile-Update-Interval", "12")
+	// Apps show this name above the links, whatever somebody has called a single link.
+	if v.page.Brand != "" {
+		w.Header().Set("Profile-Title", "base64:"+base64.StdEncoding.EncodeToString([]byte(v.page.Brand)))
+	}
+	if v.page.Website != "" {
+		w.Header().Set("Profile-Web-Page-Url", v.page.Website)
+		w.Header().Set("Support-Url", v.page.Website)
+	}
 	_, _ = w.Write(body)
 	return true
 }

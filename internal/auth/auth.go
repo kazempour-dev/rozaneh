@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/pquerna/otp"
@@ -267,22 +269,64 @@ func (s *Service) Security(ctx context.Context) (Security, error) {
 	return result, nil
 }
 
-// ChangePassword sets a new password and signs out everywhere else.
-func (s *Service) ChangePassword(ctx context.Context, address, token, old, password string) error {
+// ErrUsername is returned for a name that cannot be used.
+var ErrUsername = errors.New("the name of the administrator has 3 to 40 characters without spaces")
+
+// CheckAdmin reports whether a name and a password suit the administrator.
+func CheckAdmin(username, password string) error {
+	if err := checkUsername(username); err != nil {
+		return err
+	}
+	return checkPassword(password)
+}
+
+func checkUsername(name string) error {
+	n := utf8.RuneCountInString(name)
+	if n < 3 || n > 40 || !utf8.ValidString(name) || strings.ContainsFunc(name, func(r rune) bool { return unicode.IsSpace(r) || !unicode.IsPrint(r) }) {
+		return ErrUsername
+	}
+	return nil
+}
+
+func checkPassword(password string) error {
 	if len(password) < minPassword || len(password) > maxPassword {
 		return ErrPassword
 	}
+	return nil
+}
+
+// ChangeUsername gives the administrator another name. It needs the password.
+func (s *Service) ChangeUsername(ctx context.Context, address, password, username string) error {
+	if err := checkUsername(username); err != nil {
+		return err
+	}
+	return s.edit(ctx, address, password, func(a *account) { a.Username = username })
+}
+
+// edit changes the account of somebody who knows the password.
+func (s *Service) edit(ctx context.Context, address, password string, change func(*account)) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	a, err := s.account(ctx)
 	if err != nil {
 		return err
 	}
-	if err := s.attempt(address, func() (bool, error) { return CheckPassword(a.Hash, old), nil }); err != nil {
+	if err := s.attempt(address, func() (bool, error) { return CheckPassword(a.Hash, password), nil }); err != nil {
 		return err
 	}
-	a.Hash = HashPassword(password)
-	return errors.Join(s.store.Put(ctx, accountName, a), s.store.DeleteSessions(ctx, secret.Hash(token)))
+	change(&a)
+	return s.store.Put(ctx, accountName, a)
+}
+
+// ChangePassword sets a new password and signs out everywhere else.
+func (s *Service) ChangePassword(ctx context.Context, address, token, old, password string) error {
+	if err := checkPassword(password); err != nil {
+		return err
+	}
+	if err := s.edit(ctx, address, old, func(a *account) { a.Hash = HashPassword(password) }); err != nil {
+		return err
+	}
+	return s.store.DeleteSessions(ctx, secret.Hash(token))
 }
 
 // BeginTOTP returns a new key for an authenticator app. It counts only after ConfirmTOTP.

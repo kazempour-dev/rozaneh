@@ -9,6 +9,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/cdn"
 	"github.com/kazempour-dev/rozaneh/internal/code"
 	"github.com/kazempour-dev/rozaneh/internal/core"
+	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/edge"
 	"github.com/kazempour-dev/rozaneh/internal/handout"
 	"github.com/kazempour-dev/rozaneh/internal/importer"
@@ -29,6 +30,7 @@ var known = []struct {
 	{auth.ErrSignedOut, http.StatusUnauthorized, "signedOut"},
 	{auth.ErrNoPasskeys, http.StatusConflict, "noPasskeys"},
 	{auth.ErrPassword, http.StatusUnprocessableEntity, "weakPassword"},
+	{auth.ErrUsername, http.StatusUnprocessableEntity, "adminName"},
 	{errForeign, http.StatusForbidden, "foreign"},
 	{errScope, http.StatusForbidden, "scope"},
 	{errMissing, http.StatusNotFound, "missing"},
@@ -42,6 +44,14 @@ var known = []struct {
 	{core.ErrAlreadySetUp, http.StatusConflict, "alreadySetUp"},
 	{core.ErrPort, http.StatusUnprocessableEntity, "port"},
 	{core.ErrTarget, http.StatusUnprocessableEntity, "target"},
+	{core.ErrName, http.StatusUnprocessableEntity, "name"},
+	{core.ErrWebsite, http.StatusUnprocessableEntity, "website"},
+	{core.ErrOwnNone, http.StatusUnprocessableEntity, "ownNone"},
+	{xray.ErrOwn, http.StatusUnprocessableEntity, "own"},
+	{core.ErrUsername, http.StatusUnprocessableEntity, "username"},
+	{core.ErrPassword, http.StatusUnprocessableEntity, "userPassword"},
+	{core.ErrTaken, http.StatusConflict, "taken"},
+	{core.ErrTunnels, http.StatusUnprocessableEntity, "tunnels"},
 	{core.ErrNoTarget, http.StatusBadGateway, "noTarget"},
 	{core.ErrWeights, http.StatusUnprocessableEntity, "weights"},
 	{core.ErrNotHidden, http.StatusConflict, "notHidden"},

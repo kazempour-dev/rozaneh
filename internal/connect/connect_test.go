@@ -201,3 +201,21 @@ func TestAppList(t *testing.T) {
 		}
 	}
 }
+
+func TestBrand(t *testing.T) {
+	plain, _ := get(t, sample(), "/"+token+"/")
+	if strings.Contains(plain.Body.String(), `class="brand"`) {
+		t.Error("a page without a brand shows one")
+	}
+	p := sample()
+	p.Brand, p.Website = `کانال <من>`, "https://t.me/example"
+	page, _ := get(t, p, "/"+token+"/")
+	if body := page.Body.String(); !strings.Contains(body, `<a href="https://t.me/example" rel="noreferrer noopener" dir="auto">کانال &lt;من&gt;</a>`) {
+		t.Errorf("the brand is missing or not escaped:\n%s", body)
+	}
+	app, _ := fetch(t, p, "/"+token+"/", "v2rayNG/2.0", "")
+	title, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(app.Header().Get("Profile-Title"), "base64:"))
+	if err != nil || string(title) != p.Brand || app.Header().Get("Support-Url") != p.Website {
+		t.Errorf("an app gets the title %q and the address %q", title, app.Header().Get("Support-Url"))
+	}
+}

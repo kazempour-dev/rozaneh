@@ -65,6 +65,8 @@ With REALITY, Xray on the server refuses older apps on purpose: their first pack
 
 *Health and history* shows when it began. Causes such as *UDP is probably blocked* are estimates. Without a server in Iran, the panel cannot see how things look from inside Iran.
 
+![Health and history](../images/en-health.png)
+
 ## It is slow
 
 - Try another way: AmneziaWG and Hysteria 2 are often faster. Some networks slow UDP down on purpose; then VLESS is better.

@@ -21,7 +21,7 @@ One Go binary, `rozaneh`, plays every role. Third-party cores run as separate pr
 | `rozaneh-edge` | `rozaneh` | On an edge: relay, probes, connection to the exit |
 | `rozaneh-dns-router`, `rozaneh-dns-proxy` | dynamic | Port 53 by domain; proxy behind the DNS path |
 | `rozaneh-xray`, `rozaneh-awg`, ... | one for each core | The services |
-| `rozaneh-tunnel-*` | dynamic | One for each tunnel |
+| `rozaneh-tunnel-*` | dynamic; `rozaneh-bp` for BackPack | One for each tunnel |
 
 ## Desired state
 
@@ -56,11 +56,17 @@ Changes of users go to the running cores without a restart where the core allows
 
 A tunnel offers a TCP entry on the edge's loopback interface that ends at the exit's ingress. The relay sends a short header (version, edge token, service number, device number), waits for one byte of confirmation, and then copies bytes. A path that accepts connections but moves no data therefore fails at once, and the next path is tried. The device number is a keyed hash of the client's address, and its key exists only in the memory of the edge. The ingress turns it into a loopback source address in `127.64.0.0/10`, so every service sees one address for each device and none sees a real one.
 
+By default the edge scores every path by delay and loss and uses the best. The owner can set an order instead: then the first living path wins, and an earlier one returns only after several good rounds. The exit sends this order as a rank with each tunnel, and the edge reports which kinds it knows, so old and new versions work together.
+
 The agent switches both servers to BBR, because the default congestion control nearly stops on a lossy line. Uninstalling restores the earlier setting.
 
 ## A domain for the edge
 
 The CDN connects to the edge on ports of its own, and the edge relays them like every other service: TLS still ends at the exit, which also holds the certificate and the token. Services with numbers of their own keep these ways apart from the exit's own domain. The firewall of the edge opens the ports to the ranges of the CDN only. When the agent of the edge cannot set these rules, the edge does not open the ports at all.
+
+## Configurations of the owner
+
+`xray.Shape` describes protocol, transport, security and flow, and refuses combinations that no app can use or that have no encryption. From one list in the settings, the panel makes the inbounds of Xray, the links for every kind of app, the ports and the services of the edges. Each configuration keeps its number, so a change of one never moves another.
 
 ## Pairing
 

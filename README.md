@@ -28,7 +28,8 @@ Never used a server? Start with [Choose a server](docs/en/01-server.md). No inte
 
 - **Three questions, one link.** Answer them, and the first personal link is ready. Whoever opens it sees the right app for their device and connects with one tap.
 - **Several ways at once.** When one is closed, traffic moves to another by itself. Each way is tested with real data, not only with an open port.
-- **A second server in Iran, if you want.** Joined with one pasted command, even when it cannot reach abroad.
+- **A second server in Iran, if you want.** Joined with one pasted command, even when it cannot reach abroad. Rozaneh chooses the tunnel, or you do.
+- **Automatic or by hand.** Rozaneh makes tested configurations, or you build your own with VLESS, Trojan and Shadowsocks. Your name or channel can stand on every link.
 - **Ready for a shutdown.** A slow path inside DNS for text messages, and a file for every user that opens without internet.
 - **Hidden behind a domain.** Selected services can run behind a CDN, on the server abroad and on the one in Iran.
 - **Easy to manage, easy to remove.** The command `rozaneh` on the server opens a short menu: the address and username, a new password, backup, update, and uninstalling.
@@ -58,12 +59,13 @@ Rozaneh stores no addresses of users, no visited sites and no DNS queries, and i
 | Hysteria 2 | Good for a connection that comes and goes | medium | no |
 | AmneziaWG | Fast, and good for calls | medium | no |
 | OpenConnect | Works with well-known company apps | medium | no |
+| Shadowsocks | For old apps; off until you turn it on | low | no |
 | OpenVPN | Available everywhere, but easy to block | low | no |
 | DNS path | Slow, and for text messages only | high | no |
 
 \* The opinion of the authors, not a measurement.
 
-Between your servers: GOST (TLS and WebSocket), rathole, Hysteria 2 and the DNS path.
+Between your servers: GOST (TLS and WebSocket), rathole, BackPack, Hysteria 2 and the DNS path.
 
 ## Guides
 
@@ -88,6 +90,7 @@ The panel contains the same guides, so they open without GitHub too.
 - Personal pages do not open through the IP address of the server in Iran, only directly or behind a domain.
 - Devices are told apart by their network address. Several devices behind one home router or mobile gateway count as one, and all devices of a user on the DNS path count as one.
 - AmneziaWG gives each user one key, so it works on one device at a time. The other services work on several.
+- Nobody can lock the name inside a link. Whoever has a copy can rename it on their own device.
 - On the iPhone there is no connection with one tap, and no app for the DNS path.
 - OpenVPN is not in the shutdown kit, because it is easy to block.
 - DNSTT runs on the first DNS domain only; VayDNS runs on all.
@@ -110,3 +113,7 @@ make bench      # end-to-end tests with real clients in a virtual machine (needs
 ## Licence
 
 [AGPL-3.0](LICENSE). Rozaneh stands on the work of others: see [THIRD_PARTY.md](THIRD_PARTY.md).
+
+One of the tunnels is BackPack, whose program runs unchanged:
+Based on BackPack by Amin Mohammadi (AminMGMT)
+https://github.com/AminMGMT/BackPack

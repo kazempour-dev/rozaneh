@@ -20,6 +20,8 @@ type Rules struct {
 	Confined []string
 	// LocalPorts are the loopback ports that confined users need.
 	LocalPorts []uint16
+	// Caged system users may open connections to the listed places only.
+	Caged map[string][]netip.AddrPort
 	// CDNPorts accept connections from CDNRanges and from this server only.
 	CDNPorts  []uint16
 	CDNRanges []netip.Prefix
@@ -81,16 +83,24 @@ table inet rozaneh {
 		oifname "rz*" ct state new drop
 		iifname "rz*" tcp flags syn tcp option maxseg size set rt mtu
 	}
-{{- if .Confined}}
+{{- if or .Confined .Caged}}
 	chain output {
 		type filter hook output priority filter - 5; policy accept;
 		ct state != new accept
+{{- range $user, $places := .Caged}}
+{{- range $places}}
+		meta skuid "{{$user}}" {{if .Addr.Is4}}ip{{else}}ip6{{end}} daddr {{.Addr}} tcp dport {{.Port}} accept
+{{- end}}
+		meta skuid "{{$user}}" reject
+{{- end}}
+{{- if .Confined}}
 		meta skuid != { {{range .Confined}}"{{.}}", {{end}}} accept
 		oif lo {{if .LocalPorts}}tcp dport { {{range .LocalPorts}}{{.}}, {{end}}} {{else}}tcp dport 53 {{end}}accept
 		meta l4proto { tcp, udp } th dport 53 accept
 		ip daddr { {{v4 .Private}} } reject
 		ip6 daddr { {{v6 .Private}} } reject
 		tcp dport { {{range .SMTP}}{{.}}, {{end}}} reject
+{{- end}}
 	}
 {{- end}}
 {{- if .Networks}}

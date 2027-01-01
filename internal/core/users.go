@@ -26,6 +26,8 @@ type UserInput struct {
 	Devices  int
 	// Direct adds links straight to the server abroad.
 	Direct bool
+	// Username and Password are empty to keep them, or to make random ones for a new user.
+	Username, Password string
 	// Expires is zero for a user without an end.
 	Expires time.Time
 }
@@ -67,7 +69,7 @@ func (c *Core) newUser(ctx context.Context, in UserInput, credentials model.Cred
 	now := c.now().UTC()
 	u := model.User{ID: secret.Word(12), Alias: secret.Word(10), CreatedAt: now, PeriodStart: now, Credentials: credentials}
 	in.apply(&u)
-	if err := errors.Join(u.Validate(), c.checkBundle(ctx, u.BundleID)); err != nil {
+	if err := errors.Join(u.Validate(), c.checkBundle(ctx, u.BundleID), c.login(ctx, &u, in.Username, in.Password)); err != nil {
 		return u, err
 	}
 	return u, c.Store.AddUser(ctx, &u)
@@ -121,7 +123,7 @@ func (c *Core) Import(ctx context.Context, list []Imported) (int, error) {
 func (c *Core) EditUser(ctx context.Context, id string, in UserInput) error {
 	return c.changeUsers(ctx, []string{id}, func(u *model.User) error {
 		in.apply(u)
-		return errors.Join(u.Validate(), c.checkBundle(ctx, u.BundleID))
+		return errors.Join(u.Validate(), c.checkBundle(ctx, u.BundleID), c.login(ctx, u, in.Username, in.Password))
 	})
 }
 

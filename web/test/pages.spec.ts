@@ -1,6 +1,6 @@
 import { counted, expect, inspect, open, test } from "./panel";
 
-const routes = ["", "users", "users/new", "users/bundles", "services", "services/reality", "services/amneziawg", "services/dns", "tunnels", "join", "hide", "health", "backup", "settings", "help", "more"];
+const routes = ["", "users", "users/new", "users/bundles", "services", "services/configs", "services/openconnect", "services/reality", "services/amneziawg", "services/dns", "tunnels", "join", "hide", "health", "backup", "settings", "help", "more"];
 
 test("every page is readable, in reach and complete", async ({ inside: page, language }, info) => {
   test.slow();

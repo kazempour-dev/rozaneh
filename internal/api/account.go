@@ -93,6 +93,12 @@ type (
 			New string `json:"new" maxLength:"1000"`
 		}
 	}
+	usernameChange struct {
+		Body struct {
+			Password string `json:"password" maxLength:"1000"`
+			Username string `json:"username" maxLength:"100"`
+		}
+	}
 	codes struct {
 		Codes []string `json:"codes"`
 	}
@@ -153,6 +159,9 @@ func (a *API) securityOperations(h huma.API) {
 	register(h, person, http.MethodPost, "/security/password", "changePassword", func(ctx context.Context, in *passwordChange) (*none, error) {
 		x := who(ctx)
 		return a.done(ctx, "password", "", a.Auth.ChangePassword(ctx, x.address, x.token, in.Body.Old, in.Body.New))
+	})
+	register(h, person, http.MethodPost, "/security/username", "changeUsername", func(ctx context.Context, in *usernameChange) (*none, error) {
+		return a.done(ctx, "username", "", a.Auth.ChangeUsername(ctx, who(ctx).address, in.Body.Password, in.Body.Username))
 	})
 	register(h, person, http.MethodPost, "/security/totp", "beginAuthenticator", func(ctx context.Context, _ *none) (*body[authenticator], error) {
 		key, uri, err := a.Auth.BeginTOTP(ctx)

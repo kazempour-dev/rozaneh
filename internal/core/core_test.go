@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
+	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 	"github.com/kazempour-dev/rozaneh/internal/relay"
 	"github.com/kazempour-dev/rozaneh/internal/release"
@@ -505,7 +506,7 @@ func TestReportOfAnEdgeIsLimited(t *testing.T) {
 		Paths:   slices.Repeat([]relay.Status{{Name: "invented"}, {Name: "gost"}}, 5000),
 		Problem: strings.Repeat("ش", 1<<20), Version: strings.Repeat("9", 1<<20),
 	})
-	if r := e.ParseReport(); len(r.Paths) > 5 || r.Paths[0].Name != "gost" || len(e.Report) > 5000 {
+	if r := e.ParseReport(); len(r.Paths) > len(tunnel.Kinds) || r.Paths[0].Name != "gost" || len(e.Report) > 5000 {
 		t.Fatalf("%d paths and %d bytes are stored", len(r.Paths), len(e.Report))
 	}
 }

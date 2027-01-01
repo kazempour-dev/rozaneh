@@ -6,7 +6,7 @@ import { to } from "../route";
 import { Card, Page } from "../ui/parts";
 
 const files = import.meta.glob<string>("../../../docs/{en,fa}/*.md", { query: "?raw", import: "default", eager: true });
-const pictures = import.meta.glob<string>("../../../docs/images/*.png", { query: "?url", import: "default", eager: true });
+const pictures = import.meta.glob<string>("../../../docs/images/**/*.png", { query: "?url", import: "default", eager: true });
 
 interface Guide {
   id: string;
@@ -38,8 +38,13 @@ const marked = new Marked({
       const safe = text.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
       return `<pre class="${lang === "text" ? "output" : ""}" tabindex="0"><code>${safe}</code></pre>`;
     },
+    // A phone gets the picture of a phone, because that of a wide screen cannot be read there.
     image({ href, text }) {
-      return `<img src="${pictures[`../../../docs/images/${href.split("/").pop()}`] ?? ""}" alt="${text}" loading="lazy">`;
+      const name = href.split("/").pop() ?? "";
+      const wide = pictures[`../../../docs/images/${name}`] ?? "";
+      const narrow = pictures[`../../../docs/images/phone/${name}`];
+      const source = narrow ? `<source media="(max-width: 900px)" srcset="${narrow}">` : "";
+      return `<picture>${source}<img src="${wide}" alt="${text}" loading="lazy"></picture>`;
     },
   },
 });

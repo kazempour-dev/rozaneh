@@ -1,6 +1,7 @@
 import { useSpeech } from "../i18n";
 import { to } from "../route";
-import { Card, LanguageButton, Page } from "../ui/parts";
+import { Icon } from "../ui/icons";
+import { LanguageButton, Page } from "../ui/parts";
 
 const items = ["services", "health", "backup", "settings", "help"] as const;
 
@@ -9,17 +10,19 @@ export function MorePage() {
   const { t } = useSpeech();
   return (
     <Page title={t("menu.more")} actions={<LanguageButton />}>
-      <Card>
-        <ul className="lines">
-          {items.map((item) => (
-            <li key={item}>
-              <a className="link" href={to(item)}>
-                {t(`menu.${item}`)}
-              </a>
-            </li>
-          ))}
-        </ul>
-      </Card>
+      <ul className="stack">
+        {items.map((item) => (
+          <li key={item}>
+            <a className="card tile" href={to(item)}>
+              <Icon of={item} />
+              <span>
+                <strong>{t(`menu.${item}`)}</strong>
+                <small>{t(`more.${item}`)}</small>
+              </span>
+            </a>
+          </li>
+        ))}
+      </ul>
     </Page>
   );
 }

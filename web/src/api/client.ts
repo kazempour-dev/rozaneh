@@ -10,6 +10,7 @@ export type Backups = Schema<"Backups">;
 export type Bundle = Schema<"Bundle">;
 export type Edge = Schema<"Edge">;
 export type Hiding = Schema<"Hiding">;
+export type OwnConfig = Schema<"OwnConfig">;
 export type Overview = Schema<"Overview">;
 export type Path = Schema<"Path">;
 export type PathHistory = Schema<"PathHistory">;
@@ -19,6 +20,7 @@ export type ServerSettings = Schema<"ServerSettings">;
 export type ServiceStatus = Schema<"ServiceStatus">;
 export type Session = Schema<"Session">;
 export type Settings = Schema<"Settings">;
+export type TunnelChoice = Schema<"TunnelChoice">;
 export type User = Schema<"User">;
 export type UserInput = Schema<"UserInput">;
 

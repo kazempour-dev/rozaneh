@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net"
 	"net/netip"
+	"slices"
 	"strings"
 
 	"github.com/kazempour-dev/rozaneh/internal/driver"
@@ -24,17 +25,40 @@ const (
 	GOST      Kind = "gost"
 	GOSTWS    Kind = "gost-ws"
 	Hysteria2 Kind = "hysteria2"
+	BackPack  Kind = "backpack"
 	DNS       Kind = "dns"
 )
 
+// Carrier is what a BackPack tunnel looks like from outside.
+type Carrier string
+
+// The carriers. An empty one is Stealth.
+const (
+	// Stealth looks like noise without a pattern.
+	Stealth Carrier = "stealth"
+	// Upload looks like a long upload over HTTP, and answers strangers like a web server.
+	Upload Carrier = "http"
+	// Socket is a WebSocket inside TLS.
+	Socket Carrier = "websocket"
+)
+
+// Carriers lists them in the order in which the panel shows them.
+var Carriers = []Carrier{Stealth, Upload, Socket}
+
+// BackPackUser runs BackPack. The firewall knows it by this name and lets it reach nothing but its tunnels.
+const BackPackUser = "rozaneh-bp"
+
 // Kinds lists all drivers in the order in which the panel shows them.
-var Kinds = []Kind{GOST, GOSTWS, Rathole, Hysteria2, DNS}
+var Kinds = []Kind{GOST, GOSTWS, Rathole, BackPack, Hysteria2, DNS}
 
 // UDP reports whether the tunnel runs over UDP.
 func (k Kind) UDP() bool { return k == Hysteria2 }
 
 // Reversible reports whether the exit can open the tunnel towards the edge.
 func (k Kind) Reversible() bool { return k == Rathole || k == GOST || k == GOSTWS }
+
+// ByExit reports whether only the exit can open the tunnel.
+func (k Kind) ByExit() bool { return k == Rathole || k == BackPack }
 
 // Host applies and removes plans. The agent implements it.
 type Host interface {
@@ -90,6 +114,8 @@ type Params struct {
 	// NoiseKey is the private key of the listening end and the public key for the dialling end.
 	NoiseKey string `json:"noiseKey,omitempty"`
 
+	Carrier Carrier `json:"carrier,omitempty"`
+
 	Domain    string   `json:"domain,omitempty"`
 	Resolvers []string `json:"resolvers,omitempty"`
 }
@@ -103,13 +129,15 @@ func (p Params) EntryAddress() netip.AddrPort { return driver.Local(p.Entry) }
 // listens reports whether this end accepts the connection between the servers.
 func (p Params) listens() bool { return p.OnEdge == p.dialledByExit() }
 
-func (p Params) dialledByExit() bool { return p.Kind == Rathole || p.Reverse }
+func (p Params) dialledByExit() bool { return p.Kind.ByExit() || p.Reverse }
 
 // New returns the driver for the parameters.
 func New(p Params) (Driver, error) {
 	switch p.Kind {
 	case Rathole:
 		return base{p, renderRathole}, nil
+	case BackPack:
+		return base{p, renderBackPack}, nil
 	case GOST, GOSTWS:
 		return base{p, renderGOST}, nil
 	case Hysteria2:
@@ -153,7 +181,14 @@ func (d base) Validate() error {
 	if p.Path != "" {
 		errs = append(errs, driver.CheckPath(p.Path))
 	}
-	if p.Kind != Rathole && (!isPEM(p.Self.Certificate) || !isPEM(p.Self.Key) || !isPEM(p.Peer)) {
+	if p.Carrier != "" && (p.Kind != BackPack || !slices.Contains(Carriers, p.Carrier)) {
+		errs = append(errs, errors.New("unknown carrier"))
+	}
+	// The firewall lets BackPack reach one address, so it needs to know it.
+	if p.Kind == BackPack && !p.OnEdge && net.ParseIP(p.Remote) == nil {
+		errs = append(errs, errors.New("BackPack needs the address of the edge"))
+	}
+	if !p.Kind.ByExit() && (!isPEM(p.Self.Certificate) || !isPEM(p.Self.Key) || !isPEM(p.Peer)) {
 		errs = append(errs, errors.New("tunnel certificates missing"))
 	}
 	return errors.Join(errs...)

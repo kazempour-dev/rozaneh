@@ -43,7 +43,8 @@ type Credentials struct {
 type User struct {
 	ID       string
 	Nickname string
-	// Alias is a random name for the cores, so that no nickname reaches their files.
+	// Alias names the user for the cores and is the username in apps that ask for one. It is
+	// random unless the owner has chosen it, and no nickname reaches the files of the cores.
 	Alias    string
 	BundleID string
 	// Services overrides the bundle when it is not empty.
@@ -167,6 +168,11 @@ func (u User) Validate() error {
 		}
 	}
 	return nil
+}
+
+// OneLine reports whether a text that is shown to people has at most size characters on one line.
+func OneLine(s string, size int) bool {
+	return utf8.ValidString(s) && utf8.RuneCountInString(s) <= size && strings.TrimSpace(s) == s && !strings.ContainsFunc(s, isControl)
 }
 
 // isControl also covers marks that can reorder text on the screen.

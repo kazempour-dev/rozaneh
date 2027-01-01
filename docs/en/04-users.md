@@ -7,9 +7,10 @@
 ![The page for a new user](../images/en-user-new.png)
 
 2. **Nickname:** never a real name. If someone gets hold of your server, they see these names. *Suggest one* gives you a neutral word.
-3. **Bundle:** what the person needs. If you are not sure, keep *Everyday*.
-4. **Data, duration and devices:** for a family, *No limit* is fine.
-5. Press *Create and get the link*.
+3. **Username and password:** apps for OpenConnect and OpenVPN ask for them. Choose your own, or leave both empty to get random ones.
+4. **Bundle:** what the person needs. If you are not sure, keep *Everyday*.
+5. **Data, duration and devices:** for a family, *No limit* is fine.
+6. Press *Create and get the link*.
 
 ## Bundles
 
@@ -36,13 +37,51 @@ The link opens the **connect page** of this person. It recognises the device, sh
 
 Ask everyone to save the **shutdown kit** from that page now. When the internet is cut, the page itself does not open any more: see [Prepare for a shutdown](07-shutdown.md).
 
+## Your own username and password for OpenConnect
+
+Open *Services*, *OpenConnect*. Under *Usernames and passwords* you see every user with their username; *Change* leads to the form. OpenVPN has the same list.
+
+- The username has 1 to 32 lower-case English letters and digits. Do not use a real name.
+- The password has 8 to 64 English letters, digits and the signs `_ . @ ! + = -`. Anybody can try to guess it, so make it long.
+- The password is also part of the Trojan, Hysteria 2 and Shadowsocks links. After a change, the user opens the personal page and connects once more.
+
+## Your name on the links
+
+Open *Services*, *Set up names and configurations*. Write your name or channel, and the address of your website. The name then stands in front of every link, and the personal page and many apps show the address.
+
+![Your name on the links](../images/en-names.png)
+
+**Nobody can lock the name inside a link,** in no panel: whoever has a copy can rename it on their own device. But apps take your names again whenever they update the personal link. Against selling on, limit the number of devices, and replace a link that got around.
+
+The name also tells everybody who runs the server. Leave it empty if nobody should know.
+
+## Automatic and manual configurations
+
+On the same page you choose who puts the VLESS, Trojan and Shadowsocks configurations together:
+
+| Mode | What users get |
+|---|---|
+| Automatic (recommended) | The ready-made ones of Rozaneh with tested settings, the strongest first. Links through the server in Iran whose tunnel works come first. |
+| Both | Yours first, then the ready-made ones |
+| Manual | Only yours, in place of VLESS, Trojan, Hysteria 2 and Shadowsocks. AmneziaWG, OpenConnect, OpenVPN and the DNS path stay. |
+
+Press *Add a configuration*, and choose the protocol, the port, the transport and the security:
+
+![A configuration of your own](../images/en-own.png)
+
+- Every setting has an explanation and a recommended value. Settings that do not work together are not offered, and neither are any without encryption.
+- All users get a new configuration at once, also through the server in Iran. They only update the personal link in their app.
+- *Undo* brings the earlier settings back.
+
+If you are not sure, stay with *Automatic*.
+
 ## Afterwards
 
 On the page of a user:
 
 | Button | What it does |
 |---|---|
-| Edit | Another bundle, other limits |
+| Edit | Another username or password, another bundle, other limits |
 | Pause, Resume | Stops the connection and opens it again. Nothing is deleted. |
 | Renew | Adds 30 days and starts the data count from zero |
 | Reset usage | Starts the data count from zero |

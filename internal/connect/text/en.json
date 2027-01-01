@@ -43,6 +43,7 @@
   "way.hysteria2": "Good for a connection that comes and goes.",
   "way.amneziawg": "Fast, and good for calls.",
   "way.openconnect": "Works with well-known company apps.",
+  "way.shadowsocks": "An older way that many apps know, but easy to block.",
   "way.openvpn": "Available everywhere, but easy to block.",
   "way.dns": "Slow, and only suited to text messages. Try it when the others are blocked.",
   "way.none": "There is no way ready for this device. Choose another device.",

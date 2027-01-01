@@ -50,6 +50,7 @@ With *Try the next way*, the page shows other apps too:
 | AmneziaWG | AmneziaWG | download the file and open it with the app |
 | OpenVPN | OpenVPN Connect | the same |
 | OpenConnect | Cisco Secure Client | type the address, name and password from the page |
+| Shadowsocks | the same app as for VLESS | nothing to do; the entry is in the same list |
 | DNS path | SlipNet (Android) | open the link with the app; only for text |
 
 If Cisco Secure Client shows a warning about the certificate, compare the fingerprint with the one on the page. Go on only if they are the same.

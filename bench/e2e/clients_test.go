@@ -18,6 +18,9 @@ import (
 
 const socks = "--socks5-hostname 127.0.0.1:1080 "
 
+// browse fetches a personal page as a browser does. Anything else gets the links for apps.
+const browse = "curl -fsS --cacert /srv/world/acme-root.pem -A Mozilla/5.0 -H 'Accept: text/html' "
+
 // visit loads the hidden page and a larger file through a way and checks where it comes out.
 func visit(client machine, how, from string) error {
 	out, err := client.tryFor(40*time.Second, "curl -fsS --max-time 15 "+how+"https://secret-site.bench/ip")
@@ -74,6 +77,10 @@ func xrayClient(t *testing.T, client machine, link string) {
 		stream["xhttpSettings"] = map[string]any{"path": q.Get("path"), "host": q.Get("host"), "mode": q.Get("mode")}
 	case "ws":
 		stream["wsSettings"] = map[string]any{"path": q.Get("path"), "host": q.Get("host")}
+	case "httpupgrade":
+		stream["httpupgradeSettings"] = map[string]any{"path": q.Get("path"), "host": q.Get("host")}
+	case "grpc":
+		stream["grpcSettings"] = map[string]any{"serviceName": q.Get("serviceName")}
 	}
 	outbound := map[string]any{"streamSettings": stream}
 	switch u.Scheme {
@@ -83,6 +90,16 @@ func xrayClient(t *testing.T, client machine, link string) {
 	case "trojan":
 		outbound["protocol"] = "trojan"
 		outbound["settings"] = map[string]any{"address": u.Hostname(), "port": port, "password": u.User.Username()}
+	case "ss":
+		method, password := u.User.Username(), ""
+		if secret, ok := u.User.Password(); ok {
+			password = secret
+		} else if raw, err := base64.RawURLEncoding.DecodeString(method); err == nil {
+			method, password, _ = strings.Cut(string(raw), ":")
+		}
+		delete(outbound, "streamSettings")
+		outbound["protocol"] = "shadowsocks"
+		outbound["settings"] = map[string]any{"address": u.Hostname(), "port": port, "method": method, "password": password}
 	default:
 		t.Fatalf("no Xray client for %s", u.Scheme)
 	}
@@ -197,9 +214,7 @@ func openConnectClient(t *testing.T, client machine, p links.Profile, page strin
 	}
 	pin := client.sh(`openssl s_client -connect ` + u.Host + ` </dev/null 2>/dev/null | openssl x509 >oc.pem
 print=$(openssl x509 -in oc.pem -noout -fingerprint -sha256 | cut -d= -f2 | tr -d : | tr A-F a-f)
-curl -fsS --cacert /srv/world/acme-root.pem ` + quote(page+"?device=windows") + ` >page.html
-curl -fsS --cacert /srv/world/acme-root.pem ` + quote(page+"?device=windows&way=1") + ` >>page.html
-for way in 2 3 4 5 6 7 8; do curl -fsS --cacert /srv/world/acme-root.pem ` + quote(page) + `"?device=windows&way=$way" >>page.html; done
+for way in 0 1 2 3 4 5 6 7 8; do ` + browse + quote(page) + `"?device=windows&way=$way"; done >page.html
 tr -d ': \n' <page.html | grep -qi "$print" || { echo "the page does not show $print"; exit 1; }
 openssl x509 -in oc.pem -noout -pubkey | openssl pkey -pubin -outform der | openssl dgst -sha256 -binary | base64`)
 	client.write("/root/oc-pass", []byte(p.Password+"\n"))

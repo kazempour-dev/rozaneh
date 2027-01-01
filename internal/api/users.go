@@ -33,7 +33,9 @@ type User struct {
 	// Crowded is true while the user is held back for having too many devices.
 	Crowded bool `json:"crowded"`
 	// Direct users get links straight to the server abroad, next to those through Iran.
-	Direct    bool        `json:"direct"`
+	Direct bool `json:"direct"`
+	// Username is for apps that ask for one, such as those of OpenConnect.
+	Username  string      `json:"username"`
 	ExpiresAt *time.Time  `json:"expiresAt,omitempty"`
 	CreatedAt time.Time   `json:"createdAt"`
 	State     model.State `json:"state" enum:"active,paused,expired,exhausted"`
@@ -55,12 +57,15 @@ type userInput struct {
 	Period   model.Period      `json:"period" enum:"once,daily,weekly,monthly"`
 	Devices  int               `json:"devices"`
 	Direct   bool              `json:"direct,omitempty"`
+	// Username and Password are left out to keep them, or to get random ones.
+	Username string `json:"username,omitempty" maxLength:"32"`
+	Password string `json:"password,omitempty" maxLength:"64"`
 	// ExpiresAt is left out for a user without an end.
 	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 }
 
 func (in userInput) core() core.UserInput {
-	u := core.UserInput{Nickname: in.Nickname, BundleID: in.Bundle, Services: in.Services, Quota: in.Quota, Period: in.Period, Devices: in.Devices, Direct: in.Direct}
+	u := core.UserInput{Nickname: in.Nickname, BundleID: in.Bundle, Services: in.Services, Quota: in.Quota, Period: in.Period, Devices: in.Devices, Direct: in.Direct, Username: in.Username, Password: in.Password}
 	if in.ExpiresAt != nil {
 		u.Expires = in.ExpiresAt.UTC()
 	}
@@ -71,7 +76,7 @@ func (a *API) show(u model.User) User {
 	connected, blocked := a.Core.Devices()
 	shown := User{
 		ID: u.ID, Nickname: u.Nickname, Bundle: u.BundleID, Services: u.Services, Quota: u.QuotaBytes, Period: u.Period, Used: u.UsedBytes,
-		Total: u.TotalBytes, Devices: u.Devices, Connected: connected[u.Alias].Devices, Relayed: connected[u.Alias].Relayed, Crowded: blocked[u.Alias], Direct: u.Direct, CreatedAt: u.CreatedAt, State: u.StateAt(time.Now()),
+		Total: u.TotalBytes, Devices: u.Devices, Connected: connected[u.Alias].Devices, Relayed: connected[u.Alias].Relayed, Crowded: blocked[u.Alias], Direct: u.Direct, Username: u.Alias, CreatedAt: u.CreatedAt, State: u.StateAt(time.Now()),
 	}
 	if shown.Services == nil {
 		shown.Services = []model.ServiceID{}

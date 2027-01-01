@@ -32,6 +32,7 @@ var cores = []item{
 	{"GOST", "3.3.3", "https://github.com/go-gost/gost", "MIT", "gost"},
 	{"Hysteria", "2.14.1", "https://github.com/HyNetworks/hysteria", "MIT", "hysteria"},
 	{"rathole", "0.5.0", "https://github.com/rathole-org/rathole", "Apache-2.0", "rathole"},
+	{"BackPack", "2.2.0", "https://github.com/AminMGMT/BackPack", "AGPL-3.0", "backpack"},
 	{"VayDNS", "0.3.0", "https://github.com/net2share/vaydns", "CC0-1.0", "vaydns"},
 	{"DNSTT", "20260501", "https://www.bamsoftware.com/software/dnstt/", "CC0-1.0", "dnstt"},
 	{"amneziawg-go", "3.1.20261221", "https://github.com/amnezia-vpn/amneziawg-go", "MIT", "amneziawg-go"},

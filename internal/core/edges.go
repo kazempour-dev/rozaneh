@@ -31,6 +31,8 @@ type EdgeSecrets struct {
 	// Reverse is true when the exit opens the tunnels towards the edge.
 	Reverse bool
 	Tunnels map[tunnel.Kind]TunnelSecrets
+	// Manual is the order and the settings that the owner has chosen. Without it, Rozaneh runs every tunnel and takes the best.
+	Manual []TunnelChoice
 	// Moved lists public ports that are taken on the edge, with their replacements.
 	Moved map[uint16]uint16
 	// Hidden is the edge's own domain behind a CDN. The edge never learns its token or its key.
@@ -76,6 +78,8 @@ type EdgeReport struct {
 	Guards bool `json:"guards"`
 	// Counts is true when the edge tells the devices of its clients apart.
 	Counts bool `json:"counts"`
+	// Kinds are the tunnels that the edge knows. Versions before the manual mode do not say it.
+	Kinds []tunnel.Kind `json:"kinds,omitempty"`
 }
 
 // Edges returns all edges with their secrets.
@@ -112,22 +116,39 @@ func (c *Core) AddEdge(ctx context.Context, name string, s EdgeSecrets) (Edge, e
 	s.Token, s.Moved = relay.NewToken(), map[uint16]uint16{}
 	s.Tunnels = map[tunnel.Kind]TunnelSecrets{}
 	state := c.State()
-	used := map[uint16]bool{}
-	for _, p := range state.Settings.Ports {
-		used[p] = true
-	}
-	for _, kind := range tunnel.Kinds {
-		t, err := newTunnel(used)
-		if err != nil {
-			return Edge{}, err
-		}
-		s.Tunnels[kind] = t
+	if err := s.addTunnels(state.Settings); err != nil {
+		return Edge{}, err
 	}
 	e := Edge{EdgeSecrets: s, Edge: store.Edge{ID: secret.Word(12), Name: name, Alias: secret.Word(10), CreatedAt: c.now(), LastSeen: c.now(), Report: json.RawMessage("{}")}}
 	if err := c.saveEdge(ctx, e); err != nil {
 		return Edge{}, err
 	}
 	return e, nil
+}
+
+// addTunnels makes the secrets of every tunnel that has none yet.
+func (s *EdgeSecrets) addTunnels(settings Settings) error {
+	used := map[uint16]bool{}
+	for _, p := range settings.Ports {
+		used[p] = true
+	}
+	for _, o := range settings.Own {
+		used[o.Port] = true
+	}
+	for _, t := range s.Tunnels {
+		used[t.Port], used[t.Entry] = true, true
+	}
+	for _, kind := range tunnel.Kinds {
+		if _, ok := s.Tunnels[kind]; ok {
+			continue
+		}
+		t, err := newTunnel(used)
+		if err != nil {
+			return err
+		}
+		s.Tunnels[kind] = t
+	}
+	return nil
 }
 
 func newTunnel(used map[uint16]bool) (TunnelSecrets, error) {
@@ -186,16 +207,17 @@ func (c *Core) RemoveEdge(ctx context.Context, id string) error {
 // tunnels returns the parameters of all tunnels for one end.
 func (e Edge) tunnels(s State, onEdge bool) []tunnel.Params {
 	var list []tunnel.Params
-	for _, kind := range tunnel.Kinds {
+	for _, choice := range e.Choices() {
+		kind := choice.Kind
 		secrets, ok := e.Tunnels[kind]
-		if !ok {
+		if !ok || !choice.On {
 			continue
 		}
 		p := tunnel.Params{
-			Kind: kind, Edge: e.Alias, OnEdge: onEdge, Reverse: e.Reverse && kind.Reversible(),
-			Port: secrets.Port, Entry: secrets.Entry, Ingress: s.Local.Ingress, Secret: secrets.Secret,
+			Kind: kind, Edge: e.Alias, OnEdge: onEdge, Reverse: choice.Reverse && kind.Reversible(), Carrier: choice.Carrier,
+			Port: choice.Port, Entry: secrets.Entry, Ingress: s.Local.Ingress, Secret: secrets.Secret,
 		}
-		dialledByExit := p.Reverse || kind == tunnel.Rathole
+		dialledByExit := p.Reverse || kind.ByExit()
 		if dialledByExit {
 			p.Remote, p.ServerName = e.Address.String(), secrets.EdgeName
 		} else {
@@ -240,11 +262,18 @@ func (e Edge) relays(s *State, r relayed) bool {
 	if r.hidden {
 		return e.behindCDN() && s.behind(r)
 	}
-	return !e.HiddenOnly && s.open(r.service)
+	return !e.HiddenOnly && s.opens(r)
 }
 
 // worked reports whether the edge has ever answered.
 func (e Edge) worked() bool { return e.ParseReport().Version != "" }
+
+// carries reports whether a tunnel of the edge, other than the slow DNS path, moves data now.
+func (e Edge) carries(now time.Time) bool {
+	return e.Online(now) && slices.ContainsFunc(e.ParseReport().Paths, func(p relay.Status) bool {
+		return p.Quality.Alive && tunnel.Kind(p.Name) != tunnel.DNS
+	})
+}
 
 // behindCDN reports whether the edge has a domain and can protect the ports behind it.
 func (e Edge) behindCDN() bool { return e.Hidden != nil && e.ParseReport().Guards }
@@ -262,12 +291,14 @@ func (c *Core) EdgeConfig(ctx context.Context, id string) (EdgeConfig, error) {
 		Relay:   relay.Config{Token: e.Token, Weights: s.Settings.Weights, Shutdown: s.Shutdown, BytesPerSecond: s.Settings.ShutdownRate, Devices: true},
 		Exits:   []string{net.JoinHostPort(s.Address.String(), strconv.Itoa(int(s.port(PortControl))))},
 	}
-	for _, t := range config.Desired.Tunnels {
-		config.Relay.Paths = append(config.Relay.Paths, relay.Path{
-			Name: string(t.Kind), Entry: t.EntryAddress(), LastResort: t.Kind == tunnel.DNS, UDP: t.Kind.UDP(),
-		})
+	for i, t := range config.Desired.Tunnels {
+		path := relay.Path{Name: string(t.Kind), Entry: t.EntryAddress(), LastResort: t.Kind == tunnel.DNS, UDP: t.Kind.UDP()}
+		if len(e.Manual) > 0 {
+			path.Rank = i
+		}
+		config.Relay.Paths = append(config.Relay.Paths, path)
 	}
-	for _, r := range relayedServices {
+	for _, r := range s.relayed() {
 		if !e.relays(&s, r) {
 			continue
 		}
@@ -299,8 +330,16 @@ func (c *Core) resolvers() []string {
 func (c *Core) SaveEdgeReport(ctx context.Context, id string, report EdgeReport) error {
 	now := c.now()
 	report = report.limited()
+	before, err := c.Edge(ctx, id)
+	if err != nil {
+		return err
+	}
 	if err := c.Store.SaveReport(ctx, id, now, encode(report)); err != nil {
 		return err
+	}
+	if !slices.Equal(before.ParseReport().Kinds, report.Kinds) {
+		// This server must open its end of the tunnels that the edge knows now.
+		c.SyncSoon()
 	}
 	for _, p := range report.Paths {
 		if !p.Quality.Known {
@@ -314,8 +353,8 @@ func (c *Core) SaveEdgeReport(ctx context.Context, id string, report EdgeReport)
 			return err
 		}
 	}
-	if len(report.Taken) == 0 {
-		return nil
+	if err := c.completeTunnels(ctx, id, report.Kinds); err != nil || len(report.Taken) == 0 {
+		return err
 	}
 	return c.ChangeEdge(ctx, id, func(e *Edge) error {
 		state := c.State()
@@ -323,7 +362,7 @@ func (c *Core) SaveEdgeReport(ctx context.Context, id string, report EdgeReport)
 			e.Moved = map[uint16]uint16{}
 		}
 		for _, taken := range report.Taken {
-			for _, r := range relayedServices {
+			for _, r := range state.relayed() {
 				usual := state.port(r.port)
 				if r.number == taken.Service && e.port(&state, r.port) == taken.Port {
 					e.Moved[usual] = e.otherPort(&state, r)
@@ -332,6 +371,16 @@ func (c *Core) SaveEdgeReport(ctx context.Context, id string, report EdgeReport)
 		}
 		return nil
 	})
+}
+
+// completeTunnels gives an edge the secrets of tunnels that came with an update. The
+// edge learns about a new tunnel only after it has said that it knows the kind.
+func (c *Core) completeTunnels(ctx context.Context, id string, kinds []tunnel.Kind) error {
+	e, err := c.Edge(ctx, id)
+	if err != nil || !slices.ContainsFunc(kinds, func(k tunnel.Kind) bool { _, ok := e.Tunnels[k]; return !ok }) {
+		return err
+	}
+	return c.ChangeEdge(ctx, id, func(e *Edge) error { return e.addTunnels(c.State().Settings) })
 }
 
 // otherPort picks a new public port for a service whose port is taken on the edge.
@@ -355,7 +404,9 @@ func (r EdgeReport) limited() EdgeReport {
 	known := func(name string) bool { return slices.Contains(tunnel.Kinds, tunnel.Kind(name)) }
 	r.Paths = slices.DeleteFunc(slices.Clone(r.Paths), func(p relay.Status) bool { return !known(p.Name) })
 	r.Paths = r.Paths[:min(len(r.Paths), len(tunnel.Kinds))]
-	r.Taken = r.Taken[:min(len(r.Taken), len(relayedServices))]
+	r.Taken = r.Taken[:min(len(r.Taken), len(relayedServices)+2*maxOwn)]
+	r.Kinds = slices.DeleteFunc(slices.Clone(r.Kinds), func(k tunnel.Kind) bool { return !known(string(k)) })
+	r.Kinds = r.Kinds[:min(len(r.Kinds), len(tunnel.Kinds))]
 	r.Problem = strings.ToValidUTF8(r.Problem[:min(len(r.Problem), maxProblem)], "")
 	r.Version = strings.ToValidUTF8(r.Version[:min(len(r.Version), maxVersion)], "")
 	return r

@@ -8,6 +8,7 @@ Rozaneh lowers some risks. It cannot remove them. Read this before you give anyo
 - **A server in Iran is the most dangerous part.** It is rented with a real identity and lies within reach of the authorities. Never rent one in your own name if you or your family live in Iran or travel there, unless you accept this risk. Never ask somebody else to do it without explaining it to them.
 - Laws differ between countries. Find out what applies to you.
 - Use the server for nothing else. No own site, no e-mail, no other domain that leads to you.
+- The name of your channel or website on the links tells everybody who sees a link who runs the server. Leave it empty if you are in danger.
 - Do not talk about your server in public groups, and do not publish links.
 - Turn on [passkeys or one-time codes](03-setup.md). Install updates.
 - Keep a [backup](09-care.md) outside the server, and its password somewhere else.

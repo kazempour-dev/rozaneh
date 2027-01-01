@@ -6,11 +6,14 @@
 |---|---|---|---|
 | Users' identity | Server seized or broken into | No client addresses, destinations or DNS queries are stored or logged; nicknames only; device limits use a salted hash in memory | Nicknames, traffic totals and expiry dates exist. Someone who controls the running server can watch live connections |
 | Users' identity | Edge in Iran seized | The edge holds no names, user list or links, and relays ciphertext. For counting devices it sends the exit a random-looking number, never the address | Its memory shows current client addresses. The person who rented it can be traced |
+| Owner's identity | The name on the links | Empty unless the owner writes one; the panel and the guide say that everybody who has a link can read it | A channel or website on the links leads to the owner |
 | Users' traffic | Censor watching the line | Mature encrypted protocols, no own cryptography | Timing and volume can reveal that a tunnel is used |
 | Server address | Active probing | REALITY, fallback site for unknown paths, hosts and passwords; random ports | A determined observer can still classify and block an address |
 | Origin address, abroad and in Iran | Lookup behind a CDN | "Hidden only" mode for each server, firewall for the CDN's ranges, leak check | An address used openly before may be known. The CDN sees users' addresses, and a CDN outside Iran closes when the international internet is cut. The host still sees where the server connects |
 | Panel | Password guessing, stolen session, cross-site requests | Argon2id, rate limits, TOTP, passkeys, strict cookies, CSRF check, strict CSP, secret path | An administrator's infected computer |
 | Server | Malicious VPN user | No access to localhost, private networks, metadata or other clients; no SMTP | The server's address is responsible for what users do |
+| Server, other servers | Edge in Iran seized, attacking through a tunnel | The edge reaches only the ingress. BackPack lets its other end name the address that is opened, so its program runs as a user of its own, whom the firewall lets reach the edge and the ingress only | The ingress itself |
+| Users' access | A weak password that the owner chose | At least 8 characters, no password twice; random ones unless the owner chooses | Trojan, Hysteria 2, Shadowsocks, OpenConnect and OpenVPN accept this password from anywhere |
 | Server | Bug in the panel | The panel has no root; the agent accepts typed operations and validates them again | A bug in the agent itself, or a kernel bug |
 | Installation | Changed downloads | Signed checksums, pinned SHA-256 for each core, TLS always verified | Compromise of GitHub or an upstream project before we pinned it |
 | Pairing | Stolen or guessed code | Single use, 15 minutes, limited tries, bound to both keys | Whoever reads the command first within its lifetime can join in place of the owner; the panel shows the joined server |

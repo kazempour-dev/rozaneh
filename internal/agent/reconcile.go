@@ -136,6 +136,9 @@ func (a *Agent) prepare(ctx context.Context, wanted Desired, plans []driver.Plan
 			return err
 		}
 	}
+	if err := CreateUsers(ctx, SystemUsers...); err != nil {
+		return err
+	}
 	rules, err := wanted.rules().Render()
 	if err != nil {
 		return err

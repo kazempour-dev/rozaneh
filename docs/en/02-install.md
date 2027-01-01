@@ -14,6 +14,8 @@ If the server says `curl: command not found`, first run `apt-get update && apt-g
 
 The script downloads the release, checks its signature and the checksum of every file, and installs it. If the signature is wrong, it stops and installs nothing. On a server with 2 processors and 4 GB of memory, the installation took **12 seconds** in our test. Before that it downloads about 215 MB, which takes some 20 seconds at 100 Mbit/s. Asking for the certificate can add up to a minute and a half when port 80 is closed.
 
+First it asks for the **username** and the **password** with which you want to open the panel. The password needs at least 12 characters and stays hidden while you type. If you only press Enter, you get a random one.
+
 Every message is shown in Persian and in English. At the end you see this, with your own values, and a QR code of the address:
 
 ```text
@@ -25,6 +27,8 @@ Asking for a trusted certificate for the address of this server...
   Password: ••••••••••••••••••••
 Rozaneh is ready. Open this address in your browser. This password is shown only once, so save it now.
 ```
+
+A password that you chose yourself is not printed.
 
 **Save the address, the username and the password now**, best in a password manager. The address is part of the secret: without its last part, visitors see an ordinary site.
 
@@ -48,7 +52,7 @@ Rozaneh: type a number and press Enter
   0) Leave
 ```
 
-If you are not root, put `sudo` before it. The password is stored only as a hash, so nobody can show it again, not even this menu. It makes a new one instead, and your users and settings stay as they are.
+If you are not root, put `sudo` before it. The password is stored only as a hash, so nobody can show it again, not even this menu. It sets a new one instead, yours or a random one, and your users and settings stay as they are.
 
 ### If a fingerprint is shown
 
@@ -120,7 +124,7 @@ Most people need none. Add them at the end of the command:
 |---|---|
 | `--address 203.0.113.10` | the public address, if it is not found |
 | `--port 8444` | the port of the panel (otherwise random) |
-| `--username NAME` | your username (otherwise random) |
+| `--username NAME` | your username (otherwise the installation asks) |
 | `--self-signed` | do not ask for a trusted certificate |
 | `--database postgres://...` | PostgreSQL instead of the built-in SQLite |
 | `--restore FILE` | bring back a backup: see [Care](09-care.md) |

@@ -28,6 +28,13 @@
     }
   },
   {
+    "name": "backpack", "version": "2.2.0", "licence": "AGPL-3.0", "source": "https://github.com/AminMGMT/BackPack",
+    "files": {
+      "amd64": {"url": "https://github.com/AminMGMT/BackPack/releases/download/v2.2.0/backpack_linux_amd64.tar.gz", "sha256": "c47da5c9523e1b4bfb7ffeb36237e720e502a9ca28e1462f85fb65ceac8b4dd8", "member": "backpack"},
+      "arm64": {"url": "https://github.com/AminMGMT/BackPack/releases/download/v2.2.0/backpack_linux_arm64.tar.gz", "sha256": "a608db0061947ae85f1f3ab16120b9d75c1fd7479356f930d37e31c8631bbaf2", "member": "backpack"}
+    }
+  },
+  {
     "name": "vaydns-server", "version": "0.3.0", "licence": "CC0-1.0", "source": "https://github.com/net2share/vaydns",
     "files": {
       "amd64": {"url": "https://github.com/net2share/vaydns/releases/download/v0.3.0/vaydns-server-linux-amd64", "sha256": "d5ee3483d80d14a186f00e332d2b4cf805e84e862fed0fd31342a9a3478dbc38"},

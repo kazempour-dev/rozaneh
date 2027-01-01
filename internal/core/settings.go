@@ -1,6 +1,7 @@
 package core
 
 import (
+	"cmp"
 	"context"
 	"crypto/tls"
 	"errors"
@@ -117,6 +118,11 @@ const (
 	EffectScores     EffectKind = "scores"
 	EffectDirect     EffectKind = "direct"
 	EffectOnlyIran   EffectKind = "onlyIran"
+	EffectNames      EffectKind = "names"
+	EffectAutomatic  EffectKind = "automatic"
+	EffectBoth       EffectKind = "both"
+	EffectManual     EffectKind = "manual"
+	EffectOwn        EffectKind = "own"
 )
 
 // Preview checks new settings and tells what they change for people.
@@ -126,10 +132,8 @@ func (c *Core) Preview(ctx context.Context, wanted Settings) ([]Effect, error) {
 	if err := wanted.validate(state); err != nil {
 		return nil, err
 	}
-	if wanted.RealityTarget != old.RealityTarget {
-		if err := checkTarget(ctx, wanted.RealityTarget); err != nil {
-			return nil, err
-		}
+	if err := wanted.checkSites(ctx, old); err != nil {
+		return nil, err
 	}
 	effects := []Effect{}
 	add := func(kind EffectKind, service model.ServiceID) {
@@ -144,6 +148,12 @@ func (c *Core) Preview(ctx context.Context, wanted Settings) ([]Effect, error) {
 		case wanted.Services[s.ID] && linksChange(old, wanted, s.ID):
 			add(EffectNewLinks, s.ID)
 		}
+	}
+	if mode := wanted.configs(); mode != old.configs() {
+		add(map[ConfigMode]EffectKind{ConfigsAutomatic: EffectAutomatic, ConfigsBoth: EffectBoth, ConfigsManual: EffectManual}[mode], "")
+	}
+	if !slices.Equal(wanted.Own, old.Own) {
+		add(EffectOwn, "")
 	}
 	if len(effects) > 0 || wanted.HiddenOnly != old.HiddenOnly {
 		add(EffectReconnect, "")
@@ -167,12 +177,29 @@ func (c *Core) Preview(ctx context.Context, wanted Settings) ([]Effect, error) {
 		}
 		add(kind, "")
 	}
+	if wanted.Brand != old.Brand || wanted.Website != old.Website || !maps.Equal(wanted.Names, old.Names) {
+		add(EffectNames, "")
+	}
 	return effects, nil
+}
+
+func (s Settings) configs() ConfigMode { return cmp.Or(s.Configs, ConfigsAutomatic) }
+
+// completePorts adds the ports of services that came with a later version.
+func (s *Settings) completePorts(from Settings) {
+	if s.Ports == nil {
+		s.Ports = map[PortName]uint16{}
+	}
+	for name, port := range from.Ports {
+		if s.Ports[name] == 0 {
+			s.Ports[name] = port
+		}
+	}
 }
 
 var portsOf = map[model.ServiceID][]PortName{
 	model.Reality: {PortReality}, model.XHTTP: {PortXHTTP, PortXHTTPHidden}, model.Trojan: {PortTrojan, PortTrojanHidden},
-	model.Hysteria2: {PortHysteria2}, model.AmneziaWG: {PortAmneziaWG}, model.OpenConnect: {PortOpenConnect},
+	model.Hysteria2: {PortHysteria2}, model.Shadowsocks: {PortShadowsocks}, model.AmneziaWG: {PortAmneziaWG}, model.OpenConnect: {PortOpenConnect},
 	model.OpenVPN: {PortOpenVPNUDP, PortOpenVPNTCP},
 }
 
@@ -199,6 +226,9 @@ func (s Settings) validate(state State) error {
 			return fmt.Errorf("%w: %d", ErrPort, p)
 		}
 	}
+	if err := errors.Join(s.validateNames(), s.validateOwn(seen)); err != nil {
+		return err
+	}
 	for id := range s.Services {
 		if _, ok := model.FindService(id); !ok {
 			return model.ErrService
@@ -223,7 +253,7 @@ func (c *Core) SaveSettings(ctx context.Context, wanted Settings) error {
 		return err
 	}
 	old := c.State().Settings
-	if err := c.change(ctx, func(s *State) error { s.Settings = wanted.clone(); return nil }); err != nil {
+	if err := c.change(ctx, func(s *State) error { s.Settings = wanted.numbered(old); return nil }); err != nil {
 		return err
 	}
 	if err := c.Store.Put(ctx, previousDocument, old); err != nil {
@@ -264,6 +294,7 @@ func (c *Core) Undo(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	old.completePorts(c.State().Settings)
 	if err := old.validate(c.State()); err != nil {
 		return err
 	}

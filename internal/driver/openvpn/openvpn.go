@@ -21,10 +21,11 @@ const SystemUser = "rozaneh-vpn"
 // AuthCommand is the subcommand of rozaneh that checks logins for OpenVPN.
 const AuthCommand = "openvpn-auth"
 
-// User logs in with an alias and a random password.
+// User logs in with an alias and a password.
 type User struct {
 	Alias string `json:"alias"`
-	// Hash is the SHA-256 of the password. The password has 128 random bits, so a slow hash adds nothing.
+	// Hash is the SHA-256 of the password. A slow hash would add nothing: whoever reads
+	// this file also reads the passwords in the configuration of Xray.
 	Hash string `json:"hash"`
 }
 

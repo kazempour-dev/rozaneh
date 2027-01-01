@@ -71,16 +71,26 @@ var (
 	aliasPattern  = regexp.MustCompile(`^[a-z0-9]{1,32}$`)
 	secretPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{16,64}$`)
 	domainPattern = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]([a-z0-9-]{0,61}[a-z0-9])$`)
-	pathPattern   = regexp.MustCompile(`^/[A-Za-z0-9/_-]{4,80}$`)
+	// passwordPattern also allows passwords that an owner has thought up. It leaves out everything with a meaning in a file or a link.
+	passwordPattern = regexp.MustCompile(`^[A-Za-z0-9_-][A-Za-z0-9_.@!+=-]{7,63}$`)
+	pathPattern     = regexp.MustCompile(`^/[A-Za-z0-9/_-]{4,80}$`)
 )
 
-// CheckAlias accepts the random names of users and edges.
+// CheckAlias accepts the names of users and edges, random or chosen.
 func CheckAlias(s string) error { return check(aliasPattern, "name", s) }
 
 // CheckSecret accepts generated passwords.
 func CheckSecret(s string) error {
 	if !secretPattern.MatchString(s) {
 		return fmt.Errorf("invalid secret")
+	}
+	return nil
+}
+
+// CheckPassword accepts the passwords of users, generated or chosen.
+func CheckPassword(s string) error {
+	if !passwordPattern.MatchString(s) {
+		return fmt.Errorf("invalid password")
 	}
 	return nil
 }

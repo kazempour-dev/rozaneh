@@ -31,6 +31,8 @@ type Path struct {
 	// LastResort paths carry traffic only when no other path is alive.
 	LastResort bool
 	UDP        bool
+	// Rank is the order that the owner wants. It is the same for all paths when Rozaneh chooses.
+	Rank int
 }
 
 // Port is a public port of the edge.
@@ -212,7 +214,7 @@ func (r *Relay) open(ctx context.Context, service uint16, client net.Addr) (net.
 	return nil, "", errors.New("no path to the exit works now")
 }
 
-// order lists the paths to try: the active one, living ones by score, then the rest.
+// order lists the paths to try: the active one, living ones by rank and score, then the rest.
 func (r *Relay) order() []Path {
 	states := make([]*pathState, 0, len(r.paths))
 	for _, p := range r.config.Paths {
@@ -233,6 +235,9 @@ func (r *Relay) order() []Path {
 	slices.SortStableFunc(states, func(a, b *pathState) int {
 		if d := rank(a) - rank(b); d != 0 {
 			return d
+		}
+		if a.Rank != b.Rank {
+			return a.Rank - b.Rank
 		}
 		if a.quality.Score < b.quality.Score {
 			return -1
@@ -276,7 +281,7 @@ func (r *Relay) choose() {
 	candidates := make([]score.Candidate, 0, len(r.paths))
 	for _, p := range r.config.Paths {
 		state := r.paths[p.Name]
-		candidates = append(candidates, score.Candidate{Name: p.Name, Quality: state.quality, LastResort: p.LastResort})
+		candidates = append(candidates, score.Candidate{Name: p.Name, Quality: state.quality, LastResort: p.LastResort, Rank: p.Rank})
 	}
 	r.chooser.Update(candidates)
 }

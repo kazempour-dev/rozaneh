@@ -4,7 +4,7 @@
     {
       "id": "v2rayng", "name": "v2rayNG", "platforms": ["android"], "licence": "GPL-3.0",
       "source": "https://github.com/2dust/v2rayNG/releases/latest", "page": "https://github.com/2dust/v2rayNG",
-      "services": ["reality", "xhttp", "trojan", "hysteria2"], "import": "links", "open": "v2rayng://install-config?url=", "encode": 2
+      "services": ["reality", "xhttp", "trojan", "hysteria2", "shadowsocks"], "import": "links", "open": "v2rayng://install-config?url=", "encode": 2
     },
     {
       "id": "slipnet", "name": "SlipNet", "platforms": ["android"], "licence": "AGPL-3.0",
@@ -31,7 +31,7 @@
     {
       "id": "streisand", "name": "Streisand", "platforms": ["ios"], "licence": "",
       "source": "https://apps.apple.com/us/app/streisand/id6450534064", "page": "https://apps.apple.com/us/app/streisand/id6450534064",
-      "services": ["reality", "xhttp", "trojan", "hysteria2"], "import": "links"
+      "services": ["reality", "xhttp", "trojan", "hysteria2", "shadowsocks"], "import": "links"
     },
     {
       "id": "amneziawg-ios", "name": "AmneziaWG", "platforms": ["ios", "macos"], "licence": "MIT",
@@ -51,7 +51,7 @@
     {
       "id": "v2rayn", "name": "v2rayN", "platforms": ["windows", "macos", "linux"], "licence": "GPL-3.0",
       "source": "https://github.com/2dust/v2rayN/releases/latest", "page": "https://github.com/2dust/v2rayN",
-      "services": ["reality", "xhttp", "trojan", "hysteria2"], "import": "links"
+      "services": ["reality", "xhttp", "trojan", "hysteria2", "shadowsocks"], "import": "links"
     },
     {
       "id": "amneziawg-windows", "name": "AmneziaWG", "platforms": ["windows"], "licence": "MIT",

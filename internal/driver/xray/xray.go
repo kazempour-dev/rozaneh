@@ -1,4 +1,4 @@
-// Package xray runs VLESS, Trojan and Hysteria 2 through one Xray-core process.
+// Package xray runs VLESS, Trojan, Shadowsocks and Hysteria 2 through one Xray-core process.
 package xray
 
 import (
@@ -30,6 +30,7 @@ const (
 	TagTrojan      = "trojan"
 	TagTrojanWS    = "trojan-hidden"
 	TagHysteria2   = "hysteria2"
+	TagShadowsocks = "shadowsocks"
 )
 
 // Params describe the wanted state of Xray. A nil part is switched off.
@@ -43,9 +44,12 @@ type Params struct {
 	Trojan       *TLS     `json:"trojan,omitempty"`
 	TrojanHidden *Hidden  `json:"trojanHidden,omitempty"`
 	Hysteria2    *Hy2     `json:"hysteria2,omitempty"`
+	Shadowsocks  *SS      `json:"shadowsocks,omitempty"`
+	// Own are the configurations that the owner has put together by hand.
+	Own []Own `json:"own,omitempty"`
 }
 
-// User is known to Xray by a random alias only.
+// User is known to Xray by the alias only, never by the nickname.
 type User struct {
 	Alias    string   `json:"alias"`
 	UUID     string   `json:"uuid"`
@@ -106,7 +110,7 @@ type Hy2 struct {
 func (p Params) Validate() error {
 	errs := []error{driver.CheckPort(p.APIPort), driver.CheckPort(p.FallbackPort)}
 	for _, u := range p.Users {
-		errs = append(errs, driver.CheckAlias(u.Alias), driver.CheckSecret(u.Password), driver.CheckSecret(u.UUID))
+		errs = append(errs, driver.CheckAlias(u.Alias), driver.CheckPassword(u.Password), driver.CheckSecret(u.UUID))
 	}
 	if p.Reality != nil {
 		errs = append(errs, driver.CheckPort(p.Reality.Port), p.Reality.validate())
@@ -133,6 +137,12 @@ func (p Params) Validate() error {
 	}
 	if p.Hysteria2 != nil {
 		errs = append(errs, driver.CheckPort(p.Hysteria2.Port), driver.CheckSecret(p.Hysteria2.Obfuscation), p.Hysteria2.Certificate.validate())
+	}
+	if p.Shadowsocks != nil {
+		errs = append(errs, p.Shadowsocks.validate())
+	}
+	for _, o := range p.Own {
+		errs = append(errs, o.validate())
 	}
 	return errors.Join(errs...)
 }
@@ -175,14 +185,16 @@ func (p Params) Render() (driver.Plan, error) {
 		Listen: []driver.Endpoint{{Network: "tcp", Address: driver.Local(p.APIPort)}},
 	}
 	for _, in := range p.inbounds() {
-		network := "tcp"
-		if in.Protocol == "hysteria" {
-			network = "udp"
+		networks := []string{"tcp"}
+		switch in.Protocol {
+		case "hysteria":
+			networks = []string{"udp"}
+		case shadowsocks:
+			networks = []string{"tcp", "udp"}
 		}
-		plan.Listen = append(plan.Listen, driver.Endpoint{
-			Network: network,
-			Address: netip.AddrPortFrom(netip.IPv6Unspecified(), in.Port),
-		})
+		for _, network := range networks {
+			plan.Listen = append(plan.Listen, driver.Endpoint{Network: network, Address: netip.AddrPortFrom(netip.IPv6Unspecified(), in.Port)})
+		}
 	}
 	return plan, nil
 }
@@ -191,7 +203,7 @@ func (p Params) Render() (driver.Plan, error) {
 func (p Params) UsersFile(tag string, u User) (driver.File, error) {
 	for _, in := range p.inbounds() {
 		if in.Tag == tag {
-			in.Settings.Users = []user{account(tag, u)}
+			in.Settings.Users = []user{p.account(tag, u)}
 			return driver.JSON("users.json", false, struct {
 				Inbounds []inbound `json:"inbounds"`
 			}{[]inbound{in}})
@@ -271,6 +283,13 @@ func (p Params) inbounds() []inbound {
 				FinalMask: &finalMask{UDP: []mask{{Type: "salamander", Settings: maskSettings{h.Obfuscation}}}},
 			})
 	}
+	if s := p.Shadowsocks; s != nil {
+		add(TagShadowsocks, shadowsocks, s.Port, s.settings(), streamSettings{})
+	}
+	for _, o := range p.Own {
+		protocol, settings, stream := o.parts(p.FallbackPort)
+		add(o.Tag(), protocol, o.Port, settings, stream)
+	}
 	return list
 }
 
@@ -278,13 +297,18 @@ func (p Params) accounts(tag string) []user {
 	list := []user{}
 	for _, u := range p.Users {
 		if slices.Contains(u.Tags, tag) {
-			list = append(list, account(tag, u))
+			list = append(list, p.account(tag, u))
 		}
 	}
 	return list
 }
 
-func account(tag string, u User) user {
+func (p Params) account(tag string, u User) user {
+	for _, o := range p.Own {
+		if o.Tag() == tag {
+			return o.account(u)
+		}
+	}
 	switch tag {
 	case TagReality:
 		return user{ID: u.UUID, Flow: "xtls-rprx-vision", Email: u.Alias}
@@ -292,6 +316,8 @@ func account(tag string, u User) user {
 		return user{ID: u.UUID, Email: u.Alias}
 	case TagHysteria2:
 		return user{Auth: u.Password, Email: u.Alias}
+	case TagShadowsocks:
+		return p.Shadowsocks.account(u)
 	}
 	return user{Password: u.Password, Email: u.Alias}
 }

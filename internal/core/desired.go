@@ -151,6 +151,11 @@ func (s *State) xray(live []model.User, users usersWith, edges []Edge) *xray.Par
 		p.Hysteria2 = &xray.Hy2{Port: s.port(PortHysteria2), Obfuscation: s.Obfuscation, Certificate: certificate}
 		add(model.Hysteria2, xray.TagHysteria2)
 	}
+	if s.open(model.Shadowsocks) {
+		p.Shadowsocks = &xray.SS{Port: s.port(PortShadowsocks), Cipher: xray.AES128, Key: s.ShadowsocksKey}
+		add(model.Shadowsocks, xray.TagShadowsocks)
+	}
+	p.Own = s.ownParams(certificate)
 	if domains := s.domains(edges); len(domains) > 0 {
 		behind := make([]xray.Certificate, len(domains))
 		for i, h := range domains {
@@ -165,10 +170,15 @@ func (s *State) xray(live []model.User, users usersWith, edges []Edge) *xray.Par
 			add(model.Trojan, xray.TagTrojanWS)
 		}
 	}
-	if len(tags) == 0 {
+	if len(tags) == 0 && len(p.Own) == 0 {
 		return nil
 	}
 	allowed := map[string][]string{}
+	for _, o := range p.Own {
+		for _, u := range live {
+			allowed[u.Alias] = append(allowed[u.Alias], o.Tag())
+		}
+	}
 	for id, list := range tags {
 		for _, u := range users[id] {
 			allowed[u.Alias] = append(allowed[u.Alias], list...)
@@ -320,6 +330,8 @@ type relayed struct {
 	port    PortName
 	// hidden services are reached through a CDN only.
 	hidden bool
+	// own belongs to a configuration that the owner has put together.
+	own bool
 }
 
 var relayedServices = []relayed{
@@ -335,6 +347,8 @@ var relayedServices = []relayed{
 	{number: relay.FirstService + 9, service: model.XHTTP, network: "tcp", port: PortXHTTPHidden, hidden: true},
 	{number: relay.FirstService + 10, service: model.Trojan, network: "tcp", port: PortTrojanHidden, hidden: true},
 	{number: relay.FirstService + 11, network: "tcp", port: PortPageHidden, hidden: true},
+	{number: relay.FirstService + 12, service: model.Shadowsocks, network: "tcp", port: PortShadowsocks},
+	{number: relay.FirstService + 13, service: model.Shadowsocks, network: "udp", port: PortShadowsocks},
 }
 
 // behind reports whether a service runs for the domains behind a CDN.
@@ -350,8 +364,8 @@ func (s *State) ingress(edges []Edge) *relay.IngressConfig {
 		c.Tokens = append(c.Tokens, e.Token)
 		hidden = hidden || e.Hidden != nil
 	}
-	for _, r := range relayedServices {
-		if (r.hidden && hidden && s.behind(r)) || (!r.hidden && s.open(r.service)) {
+	for _, r := range s.relayed() {
+		if (r.hidden && hidden && s.behind(r)) || (!r.hidden && s.opens(r)) {
 			c.Targets[r.number] = relay.Target{Network: r.network, Address: driver.Local(s.port(r.port))}
 		}
 	}

@@ -3,6 +3,7 @@ package auth
 import (
 	"errors"
 	"path/filepath"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -177,5 +178,27 @@ func TestManyGuessesAtOnceAreLimited(t *testing.T) {
 	l.forgive(address, now)
 	if !l.begin(address, now) || l.begin(address, now) {
 		t.Error("a correct attempt must free exactly one place")
+	}
+}
+
+func TestChangeUsername(t *testing.T) {
+	s, _ := service(t)
+	ctx := t.Context()
+	if err := s.ChangeUsername(ctx, address, "wrong", "another"); !errors.Is(err, ErrWrong) {
+		t.Errorf("without the password: %v", err)
+	}
+	for _, bad := range []string{"ab", "with space", strings.Repeat("x", 41), "line\nbreak"} {
+		if err := s.ChangeUsername(ctx, address, password, bad); !errors.Is(err, ErrUsername) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+	if err := s.ChangeUsername(ctx, address, password, "another"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.SignIn(ctx, address, name, password); !errors.Is(err, ErrWrong) {
+		t.Errorf("the old name still works: %v", err)
+	}
+	if _, err := s.SignIn(ctx, address, "another", password); err != nil {
+		t.Error(err)
 	}
 }

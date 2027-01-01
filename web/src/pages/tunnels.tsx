@@ -9,6 +9,7 @@ import { Ask, Card, Page, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { Words } from "../ui/terms";
 import { CheckField, SettingsEditor } from "./settings-editor";
+import { TunnelsOf } from "./tunnel-choice";
 
 export function TunnelsPage() {
   const { t } = useSpeech();
@@ -43,7 +44,7 @@ export function TunnelsPage() {
       ))}
       <Card title={t("tunnels.kinds")}>
         <dl className="stack">
-          {(["gost", "gost-ws", "rathole", "hysteria2", "dns"] as const).map((kind) => (
+          {(["gost", "gost-ws", "rathole", "backpack", "hysteria2", "dns"] as const).map((kind) => (
             <div key={kind}>
               <dt>
                 <strong dir="auto">{t(`path.${kind}`)}</strong>
@@ -120,6 +121,7 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
           <code className="ltr">{edge.problem}</code>
         </details>
       )}
+      <TunnelsOf edge={edge} reload={reload} key={String(edge.manual)} />
       {editing ? (
         <Form
           submit={async () => {
@@ -136,7 +138,7 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
                 <input id={id} className="input" dir="auto" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
                 <p className="help">{t("edge.name.help")}</p>
               </div>
-              <CheckField label="edge.reverse" help="edge.reverse.help" checked={reverse} set={setReverse} />
+              {!edge.manual && <CheckField label="edge.reverse" help="edge.reverse.help" checked={reverse} set={setReverse} />}
               <div className="row">
                 <button type="submit" className="button main" disabled={busy}>
                   {t("save")}

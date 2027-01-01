@@ -37,12 +37,12 @@ export function NewUserPage() {
   );
 }
 
-export function UserPage({ id, fresh }: { id: string; fresh: boolean }) {
+export function UserPage({ id, fresh, edit }: { id: string; fresh: boolean; edit: boolean }) {
   const { t, date } = useSpeech();
   const { say } = useNotices();
   const question = useCallback(() => ask(api.GET("/users/{id}", { params: { path: { id } } })), [id]);
   const { data: user, error, reload } = useQuery(question, 10000);
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(edit);
   if (!user) {
     return (
       <Page title={t("user")}>
@@ -53,6 +53,35 @@ export function UserPage({ id, fresh }: { id: string; fresh: boolean }) {
       </Page>
     );
   }
+  const editor = (
+    <Card title={t("user.edit")}>
+      {editing ? (
+        <UserForm
+          key={user.id}
+          user={user}
+          button="save"
+          submit={async (input) => {
+            await ask(api.PUT("/users/{id}", { params: { path: { id } }, body: input }));
+            say("saved");
+            setEditing(false);
+            await reload();
+          }}
+        />
+      ) : (
+        <>
+          <p className="soft">
+            <Bundle user={user} />
+          </p>
+          <div className="row">
+            <button type="button" className="button" onClick={() => setEditing(true)}>
+              {t("edit")}
+            </button>
+            <BundlesLink />
+          </div>
+        </>
+      )}
+    </Card>
+  );
   return (
     <Page
       title={user.nickname}
@@ -65,6 +94,7 @@ export function UserPage({ id, fresh }: { id: string; fresh: boolean }) {
       }
     >
       {fresh && <NextSteps />}
+      {edit && editor}
       <div className="columns">
         <Links id={id} state={user.state} key={user.state} />
         <div className="stack">
@@ -78,6 +108,9 @@ export function UserPage({ id, fresh }: { id: string; fresh: boolean }) {
               <Fact name="devices">
                 <Devices user={user} />
               </Fact>
+              <Fact name="username">
+                <code className="ltr">{user.username}</code>
+              </Fact>
               <Fact name="user.since">{date(user.createdAt)}</Fact>
             </dl>
             {user.crowded && <p className="bad">{t("user.crowded")}</p>}
@@ -85,33 +118,7 @@ export function UserPage({ id, fresh }: { id: string; fresh: boolean }) {
           <Actions user={user} done={reload} />
         </div>
       </div>
-      <Card title={t("user.edit")}>
-        {editing ? (
-          <UserForm
-            key={user.id}
-            user={user}
-            button="save"
-            submit={async (input) => {
-              await ask(api.PUT("/users/{id}", { params: { path: { id } }, body: input }));
-              say("saved");
-              setEditing(false);
-              await reload();
-            }}
-          />
-        ) : (
-          <>
-            <p className="soft">
-              <Bundle user={user} />
-            </p>
-            <div className="row">
-              <button type="button" className="button" onClick={() => setEditing(true)}>
-                {t("edit")}
-              </button>
-              <BundlesLink />
-            </div>
-          </>
-        )}
-      </Card>
+      {!edit && editor}
     </Page>
   );
 }

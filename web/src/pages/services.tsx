@@ -37,6 +37,14 @@ export function ServicesPage() {
       ) : (
         <Waiting error={error} retry={reload} />
       )}
+      <Card title={t("configs")}>
+        <p>{t("configs.text")}</p>
+        <div>
+          <a className="button main" href={to("services", "configs")}>
+            {t("configs.open")}
+          </a>
+        </div>
+      </Card>
       <Card title={t("services.hidden")}>
         <p>{t("services.hidden.text")}</p>
         <div>

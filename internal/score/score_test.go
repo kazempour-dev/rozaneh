@@ -123,3 +123,26 @@ func TestEstimate(t *testing.T) {
 		}
 	}
 }
+
+func TestRank(t *testing.T) {
+	fast, slow := Quality{Alive: true, Score: 10}, Quality{Alive: true, Score: 500}
+	dead := Quality{Score: math.Inf(1)}
+	c := Chooser{Weights: DefaultWeights}
+	paths := func(first, second Quality) []Candidate {
+		return []Candidate{{Name: "first", Quality: first, Rank: 0}, {Name: "second", Quality: second, Rank: 1}, {Name: "dns", Quality: fast, LastResort: true, Rank: 2}}
+	}
+	if got := c.Update(paths(slow, fast)); got != "first" {
+		t.Fatalf("the order of the owner lost to speed: %s", got)
+	}
+	if got := c.Update(paths(dead, fast)); got != "second" {
+		t.Fatalf("a dead path stays: %s", got)
+	}
+	for round := 1; round < DefaultWeights.Rounds; round++ {
+		if got := c.Update(paths(slow, fast)); got != "second" {
+			t.Fatalf("round %d: one good measurement is too little to go back to %s", round, got)
+		}
+	}
+	if got := c.Update(paths(slow, fast)); got != "first" {
+		t.Fatalf("the first path works again, but %s is used", got)
+	}
+}

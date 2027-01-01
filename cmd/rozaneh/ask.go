@@ -63,6 +63,11 @@ func askPassword(ctx context.Context) (string, error) {
 		return "", err
 	}
 	console.Say("backupPassword")
+	return askHidden(ctx)
+}
+
+// askHidden reads from the terminal without showing what is typed.
+func askHidden(ctx context.Context) (string, error) {
 	fd := int(os.Stdin.Fd())
 	before, err := term.GetState(fd)
 	if err != nil {

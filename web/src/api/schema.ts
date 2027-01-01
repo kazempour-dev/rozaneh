@@ -228,6 +228,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/edges/{id}/tunnels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["chooseTunnels"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/hiding": {
         parameters: {
             query?: never;
@@ -510,6 +526,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["confirmAuthenticator"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/security/username": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["changeUsername"];
         delete?: never;
         options?: never;
         head?: never;
@@ -924,6 +956,9 @@ export interface components {
             name?: string;
             response: unknown;
         };
+        ChooseTunnelsBody: {
+            tunnels: components["schemas"]["TunnelChoice"][] | null;
+        };
         Codes: {
             codes: string[] | null;
         };
@@ -964,11 +999,14 @@ export interface components {
             id: string;
             /** Format: date-time */
             lastSeen: string;
+            manual: boolean;
             name: string;
             online: boolean;
             paths: components["schemas"]["Path"][] | null;
             problem?: string;
             reverse: boolean;
+            selects: boolean;
+            tunnels: components["schemas"]["TunnelChoice"][] | null;
             version: string;
         };
         EditEdgeBody: {
@@ -1062,6 +1100,28 @@ export interface components {
             update?: string;
             version: string;
         };
+        OwnConfig: {
+            /** @enum {string} */
+            cipher?: "2022-blake3-aes-128-gcm" | "2022-blake3-aes-256-gcm" | "chacha20-ietf-poly1305";
+            /** @enum {string} */
+            fingerprint?: "chrome" | "firefox" | "safari" | "edge" | "ios";
+            id?: string;
+            name: string;
+            on: boolean;
+            path?: string;
+            /** Format: int32 */
+            port: number;
+            /** @enum {string} */
+            protocol: "vless" | "trojan" | "shadowsocks";
+            /** @enum {string} */
+            security?: "reality" | "tls";
+            site?: string;
+            /** Format: int32 */
+            slot?: number;
+            /** @enum {string} */
+            transport?: "raw" | "websocket" | "grpc" | "httpupgrade" | "xhttp";
+            vision?: boolean;
+        };
         PanelAddress: {
             domain: string;
             /** Format: date-time */
@@ -1145,11 +1205,18 @@ export interface components {
         };
         ServerSettings: {
             address: string;
+            brand?: string;
             canUndo: boolean;
             cdnPorts: number[] | null;
+            /** @enum {string} */
+            configs?: "automatic" | "both" | "manual";
             directLinks?: boolean;
             hiddenOnly: boolean;
+            names?: {
+                [key: string]: string;
+            };
             order: string[] | null;
+            own?: components["schemas"]["OwnConfig"][] | null;
             ports: {
                 [key: string]: number;
             };
@@ -1160,6 +1227,7 @@ export interface components {
             };
             /** Format: int64 */
             shutdownRate: number;
+            website?: string;
             weights: components["schemas"]["Weights"];
         };
         ServiceStatus: {
@@ -1185,8 +1253,15 @@ export interface components {
             audience: "family" | "group";
         };
         Settings: {
+            brand?: string;
+            /** @enum {string} */
+            configs?: "automatic" | "both" | "manual";
             directLinks?: boolean;
             hiddenOnly: boolean;
+            names?: {
+                [key: string]: string;
+            };
+            own?: components["schemas"]["OwnConfig"][] | null;
             ports: {
                 [key: string]: number;
             };
@@ -1196,6 +1271,7 @@ export interface components {
             };
             /** Format: int64 */
             shutdownRate: number;
+            website?: string;
             weights: components["schemas"]["Weights"];
         };
         Status: {
@@ -1217,6 +1293,16 @@ export interface components {
             id: string;
             name: string;
             scope: string;
+        };
+        TunnelChoice: {
+            /** @enum {string} */
+            carrier?: "stealth" | "http" | "websocket";
+            /** @enum {string} */
+            kind: "gost" | "gost-ws" | "rathole" | "backpack" | "hysteria2" | "dns";
+            on: boolean;
+            /** Format: int32 */
+            port?: number;
+            reverse: boolean;
         };
         User: {
             bundle: string;
@@ -1244,6 +1330,7 @@ export interface components {
             total: number;
             /** Format: int64 */
             used: number;
+            username: string;
         };
         UserInput: {
             bundle: string;
@@ -1253,16 +1340,22 @@ export interface components {
             /** Format: date-time */
             expiresAt?: string;
             nickname: string;
+            password?: string;
             /** @enum {string} */
             period: "once" | "daily" | "weekly" | "monthly";
             /** Format: int64 */
             quota: number;
             services: string[] | null;
+            username?: string;
         };
         UserLinks: {
             page: string;
             profiles: components["schemas"]["Profile"][] | null;
             qr: string;
+        };
+        UsernameChangeBody: {
+            password: string;
+            username: string;
         };
         Versions: {
             check: boolean;
@@ -1821,6 +1914,39 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    chooseTunnels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChooseTunnelsBody"];
+            };
+        };
         responses: {
             /** @description No Content */
             204: {
@@ -2519,6 +2645,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Codes"];
                 };
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    changeUsername: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UsernameChangeBody"];
+            };
+        };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Error */
             default: {

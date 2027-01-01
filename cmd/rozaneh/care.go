@@ -153,7 +153,7 @@ func username(ctx context.Context, c *core.Core) (string, error) {
 
 // replaceAdmin ends every other way to sign in, because whoever asks for it may have lost them all.
 func (o installOptions) replaceAdmin(ctx context.Context, done string) error {
-	next, err := o.administrator()
+	next, err := o.administrator(ctx)
 	if err != nil {
 		return err
 	}
@@ -164,8 +164,7 @@ func (o installOptions) replaceAdmin(ctx context.Context, done string) error {
 	if err := printPlace(ctx); err != nil {
 		return err
 	}
-	console.Value("username", next.name)
-	console.Value("password", next.password)
+	next.show()
 	console.Say(done)
 	return nil
 }

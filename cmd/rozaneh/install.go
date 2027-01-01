@@ -76,7 +76,7 @@ func install(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
-	first, err := o.administrator()
+	first, err := o.administrator(ctx)
 	if err != nil {
 		return err
 	}
@@ -133,12 +133,34 @@ func (o installOptions) config(ctx context.Context) (core.Config, error) {
 	return c, err
 }
 
-type administrator struct{ name, password string }
+type administrator struct {
+	name, password string
+	// chosen passwords are not shown again.
+	chosen bool
+}
 
-func (o installOptions) administrator() (administrator, error) {
-	a := administrator{o.username, secret.Token(15)}
+func (a administrator) show() {
+	console.Value("username", a.name)
+	if a.chosen {
+		console.Say("passwordChosen")
+		return
+	}
+	console.Value("password", a.password)
+}
+
+// administrator takes name and password from the options, asks a person for the rest, and makes up what stays empty.
+func (o installOptions) administrator(ctx context.Context) (administrator, error) {
+	a := administrator{name: o.username}
+	if atTerminal() && o.backup == "" {
+		if err := o.ask(ctx, &a); err != nil {
+			return a, err
+		}
+	}
 	if a.name == "" {
 		a.name = secret.Word(8)
+	}
+	if a.password == "" {
+		a.password = secret.Token(15)
 	}
 	if o.passwordFile != "" {
 		data, err := os.ReadFile(o.passwordFile)
@@ -146,11 +168,52 @@ func (o installOptions) administrator() (administrator, error) {
 			return a, err
 		}
 		a.password = strings.TrimSpace(string(data))
-		if len([]rune(a.password)) < 12 {
-			return a, auth.ErrPassword
-		}
 	}
-	return a, nil
+	return a, auth.CheckAdmin(a.name, a.password)
+}
+
+// ask lets the owner choose a name and a password. Enter takes a random one.
+func (o installOptions) ask(ctx context.Context, a *administrator) error {
+	for a.name == "" {
+		console.Say("askUsername")
+		name, err := askLine(ctx)
+		if err != nil {
+			return err
+		}
+		if name == "" {
+			break
+		}
+		if auth.CheckAdmin(name, secret.Token(15)) != nil {
+			console.Say("badUsername")
+			continue
+		}
+		a.name = name
+	}
+	for o.passwordFile == "" && !a.chosen {
+		console.Say("askPassword")
+		password, err := askHidden(ctx)
+		if err != nil {
+			return err
+		}
+		if password == "" {
+			break
+		}
+		if auth.CheckAdmin("admin", password) != nil {
+			console.Say("badPassword")
+			continue
+		}
+		console.Say("askAgain")
+		again, err := askHidden(ctx)
+		if err != nil {
+			return err
+		}
+		if again != password {
+			console.Say("differentPasswords")
+			continue
+		}
+		a.password, a.chosen = password, true
+	}
+	return nil
 }
 
 // firstStart prepares the database before the panel runs for the first time.
@@ -180,8 +243,7 @@ func (o installOptions) firstStart(ctx context.Context, config *core.Config, fir
 	if err := printPlace(ctx); err != nil {
 		return err
 	}
-	console.Value("username", first.name)
-	console.Value("password", first.password)
+	first.show()
 	console.Say("installed")
 	console.Say("manage")
 	return nil

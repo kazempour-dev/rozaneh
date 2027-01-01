@@ -40,7 +40,7 @@ func TestPrivacy(t *testing.T) {
 	client := boot(t, "client", "tools", "iran", clientAddr)
 	link := func(id model.ServiceID, match string) string { return p.profile(u.ID, id, match).Text }
 	page := p.links(u.ID).Page
-	client.sh("curl -fsS --cacert /srv/world/acme-root.pem " + quote(page) + " >/dev/null")
+	client.sh(browse + quote(page) + " >/dev/null")
 	proxies := []func(){
 		func() { xrayClient(t, client, link(model.Reality, "")) },
 		func() { xrayClient(t, client, link(model.XHTTP, "")) },

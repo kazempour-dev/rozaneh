@@ -64,7 +64,7 @@ export function SetupPage() {
             </>
           )}
         </Form>
-        <div className="scene hide-small">
+        <div className="scene">
           <DarkWall looks={["waiting", "ready", "lit"]}>
             <strong>{t("setup.wall")}</strong>
             <br />

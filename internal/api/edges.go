@@ -33,6 +33,10 @@ type Edge struct {
 	HiddenOnly bool   `json:"hiddenOnly"`
 	// Counts is false for an old version that cannot tell devices apart.
 	Counts bool `json:"counts"`
+	// Manual is true when the owner has set the tunnels, and Selects when the edge is new enough for it.
+	Manual  bool                `json:"manual"`
+	Selects bool                `json:"selects"`
+	Tunnels []core.TunnelChoice `json:"tunnels"`
 }
 
 // Path is one window of the wall.
@@ -79,6 +83,7 @@ func showEdge(e core.Edge, now time.Time) Edge {
 	shown := Edge{
 		ID: e.ID, Name: e.Name, Address: e.Address.String(), Online: e.Online(now), Reverse: e.Reverse, LastSeen: e.LastSeen,
 		Version: report.Version, Problem: report.Problem, Paths: []Path{}, HiddenOnly: e.HiddenOnly, Counts: report.Counts,
+		Manual: len(e.Manual) > 0, Selects: e.Selects(), Tunnels: e.Choices(),
 	}
 	if e.Hidden != nil {
 		shown.Domain = e.Hidden.Domain
@@ -123,6 +128,13 @@ type (
 			HiddenOnly *bool `json:"hiddenOnly,omitempty"`
 		}
 	}
+	chooseTunnels struct {
+		ByID
+		Body struct {
+			// Tunnels are in the order of the owner. An empty list leaves the choice to Rozaneh.
+			Tunnels []core.TunnelChoice `json:"tunnels" maxItems:"10"`
+		}
+	}
 	replyCode struct {
 		Body struct {
 			Code string `json:"code" maxLength:"1024"`
@@ -143,6 +155,9 @@ func (a *API) edgeOperations(h huma.API) {
 			}
 			return e.SetHiddenOnly(*in.Body.HiddenOnly)
 		}))
+	})
+	register(h, admin, http.MethodPut, "/edges/{id}/tunnels", "chooseTunnels", func(ctx context.Context, in *chooseTunnels) (*none, error) {
+		return a.done(ctx, "edgeTunnels", in.ID, a.Core.ChooseTunnels(ctx, in.ID, in.Body.Tunnels))
 	})
 	register(h, admin, http.MethodDelete, "/edges/{id}", "removeEdge", func(ctx context.Context, in *ByID) (*none, error) {
 		return a.done(ctx, "edgeRemove", "", a.Core.RemoveEdge(ctx, in.ID))

@@ -293,6 +293,25 @@
         ],
         "type": "object"
       },
+      "ChooseTunnelsBody": {
+        "additionalProperties": false,
+        "properties": {
+          "tunnels": {
+            "items": {
+              "$ref": "#/components/schemas/TunnelChoice"
+            },
+            "maxItems": 10,
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "tunnels"
+        ],
+        "type": "object"
+      },
       "Codes": {
         "additionalProperties": false,
         "properties": {
@@ -460,6 +479,9 @@
             "format": "date-time",
             "type": "string"
           },
+          "manual": {
+            "type": "boolean"
+          },
           "name": {
             "type": "string"
           },
@@ -481,6 +503,18 @@
           "reverse": {
             "type": "boolean"
           },
+          "selects": {
+            "type": "boolean"
+          },
+          "tunnels": {
+            "items": {
+              "$ref": "#/components/schemas/TunnelChoice"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "version": {
             "type": "string"
           }
@@ -495,7 +529,10 @@
           "version",
           "paths",
           "hiddenOnly",
-          "counts"
+          "counts",
+          "manual",
+          "selects",
+          "tunnels"
         ],
         "type": "object"
       },
@@ -855,6 +892,91 @@
         ],
         "type": "object"
       },
+      "OwnConfig": {
+        "additionalProperties": false,
+        "properties": {
+          "cipher": {
+            "enum": [
+              "2022-blake3-aes-128-gcm",
+              "2022-blake3-aes-256-gcm",
+              "chacha20-ietf-poly1305"
+            ],
+            "type": "string"
+          },
+          "fingerprint": {
+            "enum": [
+              "chrome",
+              "firefox",
+              "safari",
+              "edge",
+              "ios"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "path": {
+            "type": "string"
+          },
+          "port": {
+            "format": "int32",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "protocol": {
+            "enum": [
+              "vless",
+              "trojan",
+              "shadowsocks"
+            ],
+            "type": "string"
+          },
+          "security": {
+            "enum": [
+              "reality",
+              "tls"
+            ],
+            "type": "string"
+          },
+          "site": {
+            "type": "string"
+          },
+          "slot": {
+            "format": "int32",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "transport": {
+            "enum": [
+              "raw",
+              "websocket",
+              "grpc",
+              "httpupgrade",
+              "xhttp"
+            ],
+            "type": "string"
+          },
+          "vision": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "on",
+          "port",
+          "protocol"
+        ],
+        "type": "object"
+      },
       "PanelAddress": {
         "additionalProperties": false,
         "properties": {
@@ -1185,6 +1307,9 @@
           "address": {
             "type": "string"
           },
+          "brand": {
+            "type": "string"
+          },
           "canUndo": {
             "type": "boolean"
           },
@@ -1200,16 +1325,40 @@
               "null"
             ]
           },
+          "configs": {
+            "enum": [
+              "automatic",
+              "both",
+              "manual"
+            ],
+            "type": "string"
+          },
           "directLinks": {
             "type": "boolean"
           },
           "hiddenOnly": {
             "type": "boolean"
           },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
           "order": {
             "items": {
               "type": "string"
             },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "own": {
+            "items": {
+              "$ref": "#/components/schemas/OwnConfig"
+            },
+            "maxItems": 20,
             "type": [
               "array",
               "null"
@@ -1239,6 +1388,9 @@
           "shutdownRate": {
             "format": "int64",
             "type": "integer"
+          },
+          "website": {
+            "type": "string"
           },
           "weights": {
             "$ref": "#/components/schemas/Weights"
@@ -1350,11 +1502,38 @@
       "Settings": {
         "additionalProperties": false,
         "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "configs": {
+            "enum": [
+              "automatic",
+              "both",
+              "manual"
+            ],
+            "type": "string"
+          },
           "directLinks": {
             "type": "boolean"
           },
           "hiddenOnly": {
             "type": "boolean"
+          },
+          "names": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "own": {
+            "items": {
+              "$ref": "#/components/schemas/OwnConfig"
+            },
+            "maxItems": 20,
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "ports": {
             "additionalProperties": {
@@ -1377,6 +1556,9 @@
           "shutdownRate": {
             "format": "int64",
             "type": "integer"
+          },
+          "website": {
+            "type": "string"
           },
           "weights": {
             "$ref": "#/components/schemas/Weights"
@@ -1466,6 +1648,48 @@
         ],
         "type": "object"
       },
+      "TunnelChoice": {
+        "additionalProperties": false,
+        "properties": {
+          "carrier": {
+            "enum": [
+              "stealth",
+              "http",
+              "websocket"
+            ],
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "gost",
+              "gost-ws",
+              "rathole",
+              "backpack",
+              "hysteria2",
+              "dns"
+            ],
+            "type": "string"
+          },
+          "on": {
+            "type": "boolean"
+          },
+          "port": {
+            "format": "int32",
+            "maximum": 65535,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reverse": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "on",
+          "reverse"
+        ],
+        "type": "object"
+      },
       "User": {
         "additionalProperties": false,
         "properties": {
@@ -1536,6 +1760,9 @@
           "used": {
             "format": "int64",
             "type": "integer"
+          },
+          "username": {
+            "type": "string"
           }
         },
         "required": [
@@ -1552,6 +1779,7 @@
           "relayed",
           "crowded",
           "direct",
+          "username",
           "createdAt",
           "state"
         ],
@@ -1579,6 +1807,10 @@
             "maxLength": 200,
             "type": "string"
           },
+          "password": {
+            "maxLength": 64,
+            "type": "string"
+          },
           "period": {
             "enum": [
               "once",
@@ -1601,6 +1833,10 @@
               "array",
               "null"
             ]
+          },
+          "username": {
+            "maxLength": 32,
+            "type": "string"
           }
         },
         "required": [
@@ -1636,6 +1872,24 @@
           "page",
           "qr",
           "profiles"
+        ],
+        "type": "object"
+      },
+      "UsernameChangeBody": {
+        "additionalProperties": false,
+        "properties": {
+          "password": {
+            "maxLength": 1000,
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 100,
+            "type": "string"
+          }
+        },
+        "required": [
+          "password",
+          "username"
         ],
         "type": "object"
       },
@@ -2292,6 +2546,47 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/EditEdgeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
+      }
+    },
+    "/edges/{id}/tunnels": {
+      "put": {
+        "operationId": "chooseTunnels",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "maxLength": 100,
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChooseTunnelsBody"
               }
             }
           },
@@ -3014,6 +3309,36 @@
               }
             },
             "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        }
+      }
+    },
+    "/security/username": {
+      "post": {
+        "operationId": "changeUsername",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsernameChangeBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
           },
           "default": {
             "content": {

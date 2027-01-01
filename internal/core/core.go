@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"net/netip"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -119,6 +120,8 @@ func New(ctx context.Context, s *store.Store, config Config, a Agent) (*Core, er
 	}
 	c.state.Listen, c.state.Path = config.Listen, config.Path
 	c.state.assignPorts()
+	c.state.addMissingKeys()
+	c.state.Recommended.completePorts(c.state.Settings)
 	return c, s.Put(ctx, stateDocument, c.state)
 }
 
@@ -141,7 +144,7 @@ func (s State) clone() State {
 }
 
 func (s Settings) clone() Settings {
-	s.Services, s.Ports = maps.Clone(s.Services), maps.Clone(s.Ports)
+	s.Services, s.Ports, s.Names, s.Own = maps.Clone(s.Services), maps.Clone(s.Ports), maps.Clone(s.Names), slices.Clone(s.Own)
 	return s
 }
 

@@ -19,6 +19,7 @@ const ports: Record<string, string[]> = {
   hysteria2: ["hysteria2"],
   amneziawg: ["amneziawg"],
   openconnect: ["openconnect"],
+  shadowsocks: ["shadowsocks"],
   openvpn: ["openvpn-udp", "openvpn-tcp"],
 };
 
@@ -48,6 +49,7 @@ export function ServicePage({ id }: { id: string }) {
         </p>
       </Card>
       {id === "dns" && <DomainWizard changed={reload} />}
+      {(id === "openconnect" || id === "openvpn") && <Logins />}
       {ports[id] && (
         <Card title={t("menu.settings")}>
           <SettingsEditor>
@@ -63,6 +65,35 @@ export function ServicePage({ id }: { id: string }) {
         </Card>
       )}
     </Page>
+  );
+}
+
+/** The username of everybody, and the way to change it. */
+function Logins() {
+  const { t } = useSpeech();
+  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/users")), []));
+  return (
+    <Card title={t("logins")}>
+      <p className="soft">{t("logins.text")}</p>
+      {!data && <Waiting error={error} retry={reload} />}
+      <ul className="lines">
+        {list(data).map((u) => (
+          <li key={u.id}>
+            <bdi className="grow">{u.nickname}</bdi>
+            <code className="ltr">{u.username}</code>
+            <a className="link" href={to("users", u.id, "edit")}>
+              {t("logins.change")}
+              <span className="unseen">: {u.nickname}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+      <div>
+        <a className="button" href={to("users", "new")}>
+          {t("user.add")}
+        </a>
+      </div>
+    </Card>
   );
 }
 

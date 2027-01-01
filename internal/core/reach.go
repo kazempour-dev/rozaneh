@@ -80,7 +80,7 @@ func (c *Core) ConnectPage(ctx context.Context, token string) (connect.Page, err
 		return connect.Page{}, err
 	}
 	s := c.State()
-	page := connect.Page{User: u, Profiles: profiles, Trusted: s.PanelPair.Trusted || s.Hidden != nil}
+	page := connect.Page{User: u, Profiles: profiles, Trusted: s.PanelPair.Trusted || s.Hidden != nil, Brand: s.Settings.Brand, Website: s.Settings.Website}
 	if pair, _ := s.identity(); !pair.Trusted {
 		page.Fingerprint = pair.Fingerprint()
 	}

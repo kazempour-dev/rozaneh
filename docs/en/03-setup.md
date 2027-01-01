@@ -53,13 +53,19 @@ Without a passkey, turn on one-time codes: a thief then needs your password *and
 3. Type the 6-digit code that the app shows.
 4. **Save the recovery codes** that appear. Each of them lets you in once if your phone is lost. Keep them outside the phone and the server.
 
+## Change your username and password
+
+Both are in *Settings*, under the security of your account. The username needs 3 to 40 characters without spaces, the password at least 12 characters. Changing it asks for the current password.
+
+![The settings](../images/en-settings.png)
+
 ## I cannot get in
 
 | What is lost | What to do |
 |---|---|
 | The password, or the phone with the codes | On the sign-in page, choose *Sign in with a recovery code*. |
 | The password | Connect to the server and run `rozaneh reset-password`. The username stays the same; all other sign-ins, passkeys and codes end. |
-| Everything | Connect to the server and run `rozaneh reset-admin`. It shows a new username and password, and ends all other sign-ins, passkeys and codes. Your users are not affected. |
+| Everything | Connect to the server and run `rozaneh reset-admin`. It asks for a new username and password, or makes random ones, and ends all other sign-ins, passkeys and codes. Your users are not affected. |
 | The address of the panel | Connect to the server and run `rozaneh status`. The last two lines show the address and your username. |
 
 After several wrong passwords, the panel makes you wait for a few minutes.

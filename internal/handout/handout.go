@@ -27,7 +27,7 @@ const (
 )
 
 // needed are the files of a version that an edge uses.
-var needed = []string{"rozaneh", "cores/rathole", "cores/gost", "cores/hysteria", "cores/vaydns-client", "LICENSE", "THIRD_PARTY.md"}
+var needed = []string{"rozaneh", "cores/rathole", "cores/backpack", "cores/gost", "cores/hysteria", "cores/vaydns-client", "LICENSE", "THIRD_PARTY.md"}
 
 // Archs are the supported architectures.
 var Archs = []string{"amd64", "arm64"}

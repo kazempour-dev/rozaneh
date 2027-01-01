@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
+	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 	"github.com/kazempour-dev/rozaneh/internal/slipnet"
 )
@@ -74,6 +75,9 @@ type DNS struct {
 
 // Server is everything that all users share.
 type Server struct {
+	// Brand stands in front of the name of every link, and Names replace the usual names of services.
+	Brand string
+	Names map[model.ServiceID]string
 	// Hosts lists servers in Iran first: they are more likely to be reachable.
 	Hosts         []Host
 	Reality       Port
@@ -87,6 +91,18 @@ type Server struct {
 	OpenVPN       map[string]uint16
 	OpenVPNConfig func(network, address string, port uint16) string
 	DNS           *DNS
+	Shadowsocks   Shadowsocks
+	// Own are the configurations that the owner has put together by hand.
+	Own []Own
+	// OnlyOwn leaves out the ready-made services of the same core.
+	OnlyOwn bool
+}
+
+// Shadowsocks tells where the ready-made Shadowsocks runs. Port zero means that it is off.
+type Shadowsocks struct {
+	Port   uint16
+	Cipher xray.Cipher
+	Key    []byte
 }
 
 // Kind tells what a profile is made of.
@@ -118,9 +134,12 @@ type Profile struct {
 
 // Build returns the profiles of a user, from the most to the least resistant service.
 func Build(s Server, u model.User, peer awg.Peer, offers func(model.ServiceID) bool) []Profile {
-	b := builder{server: s, user: u, peer: peer}
+	b := builder{server: s, user: u, peer: peer, taken: map[string]bool{}}
+	for _, o := range s.Own {
+		b.eachHost(Port{Port: o.Port, Reality: o.Reality, TLS: o.TLS}, func(h Host, p Port) { b.own(o, h, p) })
+	}
 	for _, service := range model.Catalogue {
-		if !offers(service.ID) {
+		if !offers(service.ID) || (s.OnlyOwn && sameCore(service.ID)) {
 			continue
 		}
 		switch service.ID {
@@ -144,6 +163,10 @@ func Build(s Server, u model.User, peer awg.Peer, offers func(model.ServiceID) b
 			if s.OpenConnect != nil {
 				b.eachHost(*s.OpenConnect, b.openConnect)
 			}
+		case model.Shadowsocks:
+			b.eachHost(Port{Port: s.Shadowsocks.Port}, func(h Host, p Port) {
+				b.shadowsocks(b.title(model.Shadowsocks, "Shadowsocks", h.Label, false), h, p.Port, s.Shadowsocks.Cipher, s.Shadowsocks.Key)
+			})
 		case model.OpenVPN:
 			b.openVPN()
 		case model.DNS:
@@ -158,6 +181,13 @@ type builder struct {
 	user     model.User
 	peer     awg.Peer
 	profiles []Profile
+	// taken are the names in use. Apps need a different name for every link.
+	taken map[string]bool
+}
+
+// sameCore reports whether a service belongs to the kind that an owner can also put together by hand.
+func sameCore(id model.ServiceID) bool {
+	return slices.Contains([]model.ServiceID{model.Reality, model.XHTTP, model.Trojan, model.Hysteria2, model.Shadowsocks}, id)
 }
 
 func (b *builder) add(p Profile) { b.profiles = append(b.profiles, p) }
@@ -173,30 +203,51 @@ func (b *builder) eachHost(p Port, build func(Host, Port)) {
 	}
 }
 
-func title(name string, h Host) string {
-	if h.Label == "" {
-		return name
+// title names a link: the brand, the name of the service, and the place where it leads.
+func (b *builder) title(service model.ServiceID, usual, label string, cdn bool, variant ...string) string {
+	name := usual
+	if own := b.server.Names[service]; own != "" {
+		name = own
 	}
-	return name + " (" + h.Label + ")"
+	return b.name(strings.Join(append([]string{name}, variant...), " "), label, cdn)
 }
 
-func (h Hidden) title(name string) string {
-	if h.Label == "" {
-		return name + " (CDN)"
+func (b *builder) name(name, label string, cdn bool) string {
+	var place []string
+	if label != "" {
+		place = append(place, label)
 	}
-	return name + " (" + h.Label + ", CDN)"
+	if cdn {
+		place = append(place, "CDN")
+	}
+	if len(place) > 0 {
+		name += " (" + strings.Join(place, ", ") + ")"
+	}
+	if b.server.Brand != "" {
+		name = b.server.Brand + " - " + name
+	}
+	free := name
+	for i := 2; b.taken[free]; i++ {
+		free = name + " " + strconv.Itoa(i)
+	}
+	b.taken[free] = true
+	return free
+}
+
+func hostPort(host string, port uint16) string {
+	return net.JoinHostPort(host, strconv.Itoa(int(port)))
 }
 
 func share(scheme, user, host string, port uint16, query url.Values, name string) string {
 	u := url.URL{
-		Scheme: scheme, User: url.User(user), Host: net.JoinHostPort(host, strconv.Itoa(int(port))),
+		Scheme: scheme, User: url.User(user), Host: hostPort(host, port),
 		RawQuery: query.Encode(), Fragment: name,
 	}
 	return u.String()
 }
 
 func (b *builder) reality(h Host, p Port) {
-	name := title("VLESS REALITY", h)
+	name := b.title(model.Reality, "VLESS REALITY", h.Label, false)
 	q := url.Values{
 		"type": {"tcp"}, "encryption": {"none"}, "flow": {"xtls-rprx-vision"}, "security": {"reality"},
 		"sni": {p.Reality.ServerName}, "pbk": {p.PublicKey}, "sid": {p.ShortID}, "fp": {"chrome"},
@@ -219,7 +270,7 @@ func (b *builder) reality(h Host, p Port) {
 }
 
 func (b *builder) xhttp(h Host, p Port) {
-	name := title("VLESS XHTTP", h)
+	name := b.title(model.XHTTP, "VLESS XHTTP", h.Label, false)
 	q := url.Values{
 		"type": {"xhttp"}, "encryption": {"none"}, "security": {"reality"}, "path": {p.Path}, "mode": {"auto"},
 		"sni": {p.Reality.ServerName}, "pbk": {p.PublicKey}, "sid": {p.ShortID}, "fp": {"chrome"},
@@ -235,7 +286,7 @@ func (b *builder) xhttp(h Host, p Port) {
 }
 
 func (b *builder) xhttpHidden(h Hidden) {
-	name := h.title("VLESS XHTTP")
+	name := b.title(model.XHTTP, "VLESS XHTTP", h.Label, true)
 	q := url.Values{
 		"type": {"xhttp"}, "encryption": {h.Encryption}, "security": {"tls"}, "path": {h.Path}, "mode": {"auto"},
 		"host": {h.Domain}, "sni": {h.Domain}, "fp": {"chrome"}, "alpn": {"h2"},
@@ -251,7 +302,7 @@ func (b *builder) xhttpHidden(h Hidden) {
 }
 
 func (b *builder) trojan(h Host, p Port) {
-	name := title("Trojan", h)
+	name := b.title(model.Trojan, "Trojan", h.Label, false)
 	q := url.Values{"type": {"tcp"}, "security": {"tls"}, "sni": {p.TLS.ServerName}, "fp": {"chrome"}, "alpn": {"h2,http/1.1"}}
 	if p.Pin != "" {
 		q.Set("pcs", p.Pin)
@@ -270,7 +321,7 @@ func (b *builder) trojan(h Host, p Port) {
 }
 
 func (b *builder) trojanHidden(h Hidden) {
-	name := h.title("Trojan")
+	name := b.title(model.Trojan, "Trojan", h.Label, true)
 	q := url.Values{
 		"type": {"ws"}, "security": {"tls"}, "path": {h.Path}, "host": {h.Domain}, "sni": {h.Domain}, "fp": {"chrome"}, "alpn": {"http/1.1"},
 	}
@@ -289,7 +340,7 @@ func (b *builder) trojanHidden(h Hidden) {
 }
 
 func (b *builder) hysteria2(h Host, p Port) {
-	name := title("Hysteria 2", h)
+	name := b.title(model.Hysteria2, "Hysteria 2", h.Label, false)
 	q := url.Values{"sni": {p.TLS.ServerName}, "obfs": {"salamander"}, "obfs-password": {p.Obfuscation}}
 	if p.Pin != "" {
 		q.Set("pinSHA256", p.Pin)
@@ -315,7 +366,7 @@ func (b *builder) amnezia() {
 		return
 	}
 	for _, h := range b.server.Hosts {
-		name := title("AmneziaWG", h)
+		name := b.title(model.AmneziaWG, "AmneziaWG", h.Label, false)
 		endpoint := net.JoinHostPort(h.Address, strconv.Itoa(int(h.port(p.Port))))
 		o := p.Obfuscation
 		b.add(Profile{
@@ -347,7 +398,7 @@ func (b *builder) openConnect(h Host, p Port) {
 		address += "/?" + p.Path
 	}
 	b.add(Profile{
-		Service: model.OpenConnect, Name: title("OpenConnect", h), Kind: KindLogin, Text: address,
+		Service: model.OpenConnect, Name: b.title(model.OpenConnect, "OpenConnect", h.Label, false), Kind: KindLogin, Text: address,
 		Address: address, Username: b.user.Alias, Password: b.user.Credentials.Password,
 	})
 }
@@ -363,7 +414,7 @@ func (b *builder) openVPN() {
 		}
 		for _, h := range b.server.Hosts {
 			b.add(Profile{
-				Service: model.OpenVPN, Name: title("OpenVPN "+strings.ToUpper(network), h), Kind: KindFile,
+				Service: model.OpenVPN, Name: b.title(model.OpenVPN, "OpenVPN", h.Label, false, strings.ToUpper(network)), Kind: KindFile,
 				FileName: "vpn-" + network + "-" + fileLabel(h) + ".ovpn", Text: b.server.OpenVPNConfig(network, h.Address, h.port(port)),
 			})
 		}
@@ -375,18 +426,19 @@ func (b *builder) dns() {
 	if d == nil {
 		return
 	}
-	add := func(name string, transport slipnet.Transport, domain, key string) {
+	add := func(number string, transport slipnet.Transport, domain, key string) {
 		if domain == "" {
 			return
 		}
+		name := b.title(model.DNS, "DNS", "", false, number)
 		p := slipnet.Profile{
 			Transport: transport, Name: name, Domain: domain, PublicKey: key, Resolvers: d.Resolvers,
 			Username: b.user.Alias, Password: b.user.Credentials.Password,
 		}
 		b.add(Profile{Service: model.DNS, Name: name, Kind: KindLink, Text: p.URI()})
 	}
-	add("DNS 1", slipnet.VayDNS, d.VayDNSDomain, d.VayDNSKey)
-	add("DNS 2", slipnet.DNSTT, d.DNSTTDomain, d.DNSTTKey)
+	add("1", slipnet.VayDNS, d.VayDNSDomain, d.VayDNSKey)
+	add("2", slipnet.DNSTT, d.DNSTTDomain, d.DNSTTKey)
 }
 
 func (t TLS) singBox(alpn ...string) map[string]any {

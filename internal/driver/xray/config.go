@@ -48,20 +48,25 @@ type inbound struct {
 	Port           uint16         `json:"port"`
 	Protocol       string         `json:"protocol"`
 	Settings       settings       `json:"settings"`
-	StreamSettings streamSettings `json:"streamSettings"`
+	StreamSettings streamSettings `json:"streamSettings,omitzero"`
 }
 
 type settings struct {
-	Version    int        `json:"version,omitempty"`
-	Users      []user     `json:"users"`
-	Decryption string     `json:"decryption,omitempty"`
-	Fallbacks  []fallback `json:"fallbacks,omitempty"`
+	Version    int    `json:"version,omitempty"`
+	Users      []user `json:"users"`
+	Decryption string `json:"decryption,omitempty"`
+	// Network, Method and Password belong to Shadowsocks.
+	Network   string     `json:"network,omitempty"`
+	Method    string     `json:"method,omitempty"`
+	Password  string     `json:"password,omitempty"`
+	Fallbacks []fallback `json:"fallbacks,omitempty"`
 }
 
 type user struct {
 	ID       string `json:"id,omitempty"`
 	Flow     string `json:"flow,omitempty"`
 	Password string `json:"password,omitempty"`
+	Method   string `json:"method,omitempty"`
 	Auth     string `json:"auth,omitempty"`
 	Email    string `json:"email"`
 }
@@ -72,11 +77,13 @@ type fallback struct {
 
 type streamSettings struct {
 	Method    string            `json:"method"`
-	Security  string            `json:"security"`
+	Security  string            `json:"security,omitempty"`
 	Reality   *realitySettings  `json:"realitySettings,omitempty"`
 	TLS       *tlsSettings      `json:"tlsSettings,omitempty"`
 	XHTTP     *pathSettings     `json:"xhttpSettings,omitempty"`
 	WebSocket *pathSettings     `json:"wsSettings,omitempty"`
+	Upgrade   *pathSettings     `json:"httpupgradeSettings,omitempty"`
+	GRPC      *grpcSettings     `json:"grpcSettings,omitempty"`
 	Hysteria  *hysteriaSettings `json:"hysteriaSettings,omitempty"`
 	FinalMask *finalMask        `json:"finalmask,omitempty"`
 	Socket    *socketSettings   `json:"sockopt,omitempty"`
@@ -106,6 +113,10 @@ type certificate struct {
 
 type pathSettings struct {
 	Path string `json:"path"`
+}
+
+type grpcSettings struct {
+	ServiceName string `json:"serviceName"`
 }
 
 type hysteriaSettings struct {

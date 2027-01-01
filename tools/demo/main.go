@@ -25,6 +25,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/backup"
 	"github.com/kazempour-dev/rozaneh/internal/certs"
 	"github.com/kazempour-dev/rozaneh/internal/core"
+	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 	"github.com/kazempour-dev/rozaneh/internal/panel"
 	"github.com/kazempour-dev/rozaneh/internal/relay"
@@ -206,7 +207,7 @@ func addEdge(ctx context.Context, c *core.Core, s *store.Store) error {
 			}
 		}
 	}
-	report := core.EdgeReport{Version: release.Version, Paths: paths(0), Guards: true, Counts: true}
+	report := core.EdgeReport{Version: release.Version, Paths: paths(0), Guards: true, Counts: true, Kinds: tunnel.Kinds}
 	if err := c.SaveEdgeReport(ctx, e.ID, report); err != nil {
 		return err
 	}
@@ -236,7 +237,7 @@ func paths(ago time.Duration) []relay.Status {
 		gostWS.Quality.Alive, gostWS.Quality.Loss, gostWS.Cause = false, 100, score.CauseReset
 	}
 	return []relay.Status{
-		{Name: "gost", Active: true, Quality: good(92)}, {Name: "rathole", Quality: good(118)}, gostWS, hysteria, {Name: "dns", Quality: good(640)},
+		{Name: "gost", Active: true, Quality: good(92)}, {Name: "rathole", Quality: good(118)}, {Name: "backpack", Quality: good(97)}, gostWS, hysteria, {Name: "dns", Quality: good(640)},
 	}
 }
 

@@ -12,7 +12,7 @@
 <body data-copied="{{.T "copied"}}">
 <header>
 {{template "window" .Open}}
-<div><h1>{{.Title}}</h1>{{if .Left}}<p>{{.Left}}</p>{{end}}</div>
+<div>{{if .Website}}<p class="brand"><a href="{{.Website}}" rel="noreferrer noopener" dir="auto">{{.Brand}}</a></p>{{else if .Brand}}<p class="brand" dir="auto">{{.Brand}}</p>{{end}}<h1>{{.Title}}</h1>{{if .Left}}<p>{{.Left}}</p>{{end}}</div>
 </header>
 <main>
 {{if not .Open}}
