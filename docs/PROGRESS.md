@@ -13,6 +13,7 @@ Names on the links, chosen usernames and passwords, configurations and tunnels b
 - In the first run, tests with a server in Iran failed because the computer went to sleep; they passed when they were repeated. `TestHiddenEdge` did not know the port of BackPack, `TestChosenTunnels` looked before a change had arrived, and `TestLifecycle` signed in to the moved server with a name from after the backup. The tests were corrected and repeated, `TestLifecycle` on Ubuntu 24.04 only; on the other three systems it had passed up to this last step
 - `TestOwnConfigs` moved data with eleven own configurations, each directly and through the server in Iran. `TestChosenTunnels` did it with every look of BackPack, blocked the first tunnel of a manual order, and tried to leave the cage of BackPack
 - By hand in a virtual machine: a server abroad and a server in Iran of 0.1.4, updated one after the other to 0.1.6, and back. The old link worked at every step
+- After the release, in a virtual machine with Ubuntu 24.04: the published 0.1.5 was updated to the published 0.1.6, and its services ran. This version was not tried on real servers
 
 ## Version 0.1.5
 
