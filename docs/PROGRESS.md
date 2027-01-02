@@ -11,7 +11,8 @@ A new design of the panel, when each user was last online, and which devices are
 - `make check` and `make web-test` (162 tests): PASS
 - All 17 tests of `make bench`: PASS in one run. After it was started, only colours and distances in the panel and the pictures of the guides changed
 - `TestServices` opened the personal link with the headers of apps and checked that the panel names the device of a connection, how it is connected, and when the user was last online. `TestPrivacy` passed with these new values
-- **Not tested:** the names of devices with real apps on real phones; the button that updates a server in Iran, with a published release; and this version on real servers or from inside Iran
+- After the release, in virtual machines with Ubuntu 24.04: the published 0.4.0 was installed on an empty system. A server abroad of the published 0.3.0 was updated to it, and then its server in Iran with the button in the panel, which checked the real signature. They stayed connected, and all five tunnels between them passed the test
+- **Not tested:** the names of devices with real apps on real phones, and this version on real servers or from inside Iran
 
 ## Version 0.3.0
 
