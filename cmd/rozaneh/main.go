@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/signal"
+	"strconv"
 	"strings"
 	"syscall"
 
@@ -20,6 +21,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/dnspath"
 	"github.com/kazempour-dev/rozaneh/internal/driver/openvpn"
 	"github.com/kazempour-dev/rozaneh/internal/edge"
+	"github.com/kazempour-dev/rozaneh/internal/mtproto"
 	"github.com/kazempour-dev/rozaneh/internal/panel"
 	"github.com/kazempour-dev/rozaneh/internal/relay"
 	"github.com/kazempour-dev/rozaneh/internal/release"
@@ -51,6 +53,7 @@ var commands = map[string]command{
 	"edge":              {run: runEdge, internal: true},
 	"dns-router":        {run: runRouter, internal: true},
 	"dns-proxy":         {run: withPath(dnspath.RunProxy), internal: true},
+	"telegram-proxy":    {run: runTelegram, internal: true},
 	"dns-entry":         {run: withPath(dnspath.RunEntry), internal: true},
 	"ingress":           {run: withPath(relay.RunIngress), internal: true},
 	openvpn.AuthCommand: {run: openVPNAuth, internal: true},
@@ -178,6 +181,17 @@ func withPath(run func(context.Context, string) error) func(context.Context, []s
 		}
 		return run(ctx, args[0])
 	}
+}
+
+func runTelegram(ctx context.Context, args []string) error {
+	if len(args) != 2 {
+		return errArguments
+	}
+	port, err := strconv.ParseUint(args[0], 10, 16)
+	if err != nil {
+		return err
+	}
+	return mtproto.Run(ctx, uint16(port), args[1])
 }
 
 func runRouter(ctx context.Context, args []string) error {

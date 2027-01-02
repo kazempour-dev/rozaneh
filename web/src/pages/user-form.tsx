@@ -9,6 +9,7 @@ import { Waiting } from "../ui/parts";
 import { Words } from "../ui/terms";
 import { usePlanName, usePlans } from "./plans";
 import { CheckField } from "./settings-editor";
+import { serviceName } from "../ui/service";
 
 export const gigabyte = 2 ** 30;
 const day = 24 * 60 * 60 * 1000;
@@ -202,7 +203,7 @@ export function UserForm({ user, submit, button }: Props) {
                       name={`${id}-service`}
                       checked={chosen.includes(s.id)}
                       onChange={() => setChosen(chosen.includes(s.id) ? chosen.filter((x) => x !== s.id) : [...chosen, s.id])}
-                      title={s.id === "dns" ? t("service.dns") : s.name}
+                      title={serviceName(t, s)}
                       text={s.on ? undefined : t("off")}
                     />
                   ))}

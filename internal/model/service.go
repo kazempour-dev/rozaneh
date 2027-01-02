@@ -17,6 +17,7 @@ const (
 	OpenConnect ServiceID = "openconnect"
 	Shadowsocks ServiceID = "shadowsocks"
 	OpenVPN     ServiceID = "openvpn"
+	Telegram    ServiceID = "telegram"
 	DNS         ServiceID = "dns"
 )
 
@@ -50,6 +51,7 @@ var Catalogue = []Service{
 	{ID: Trojan, Name: "Trojan", Resistance: High, Hideable: true, OnByDefault: true},
 	{ID: Hysteria2, Name: "Hysteria 2", Resistance: Medium, OnByDefault: true},
 	{ID: AmneziaWG, Name: "AmneziaWG", Resistance: Medium, OnByDefault: true},
+	{ID: Telegram, Name: "Telegram", Resistance: Medium, OnByDefault: true},
 	{ID: OpenConnect, Name: "OpenConnect", Resistance: Medium},
 	{ID: Shadowsocks, Name: "Shadowsocks", Resistance: Low},
 	{ID: OpenVPN, Name: "OpenVPN", Resistance: Low},
@@ -83,9 +85,9 @@ func (b Bundle) Includes(id ServiceID) bool {
 // in the panel; administrators can change what they contain.
 func BuiltinBundles() []Bundle {
 	return []Bundle{
-		{ID: "everyday", Name: "everyday", Builtin: true, Services: []ServiceID{Reality, XHTTP, Trojan, AmneziaWG, DNS}},
-		{ID: "calls", Name: "calls", Builtin: true, Services: []ServiceID{Hysteria2, AmneziaWG, Reality}},
-		{ID: "hard", Name: "hard", Builtin: true, Services: []ServiceID{Reality, XHTTP, Trojan, DNS}},
+		{ID: "everyday", Name: "everyday", Builtin: true, Services: []ServiceID{Reality, XHTTP, Trojan, AmneziaWG, Telegram, DNS}},
+		{ID: "calls", Name: "calls", Builtin: true, Services: []ServiceID{Hysteria2, AmneziaWG, Reality, Telegram}},
+		{ID: "hard", Name: "hard", Builtin: true, Services: []ServiceID{Reality, XHTTP, Trojan, Telegram, DNS}},
 		{ID: "everything", Name: "everything", Builtin: true, All: true},
 	}
 }

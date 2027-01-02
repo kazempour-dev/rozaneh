@@ -10,7 +10,9 @@ import { useNotices } from "../ui/notices";
 import { Words } from "../ui/terms";
 import { ServiceWord } from "./overview";
 import { ServiceSwitch } from "./services";
+import { TelegramUsers } from "./telegram-links";
 import { PortField, SettingsEditor, TargetField } from "./settings-editor";
+import { serviceName } from "../ui/service";
 
 const ports: Record<string, string[]> = {
   reality: ["reality"],
@@ -21,6 +23,7 @@ const ports: Record<string, string[]> = {
   openconnect: ["openconnect"],
   shadowsocks: ["shadowsocks"],
   openvpn: ["openvpn-udp", "openvpn-tcp"],
+  telegram: ["telegram"],
 };
 
 export function ServicePage({ id }: { id: string }) {
@@ -36,7 +39,7 @@ export function ServicePage({ id }: { id: string }) {
     );
   }
   return (
-    <Page title={id === "dns" ? t("service.dns") : service.name} guide={id === "dns" ? "shutdown" : "users"} actions={<Back />}>
+    <Page title={serviceName(t, service)} guide={id === "dns" ? "shutdown" : id === "telegram" ? "telegram" : "users"} actions={<Back />}>
       <Guide service={service} />
       <Card>
         <div className="row spread">
@@ -49,6 +52,7 @@ export function ServicePage({ id }: { id: string }) {
         </p>
       </Card>
       {id === "dns" && <DomainWizard changed={reload} />}
+      {id === "telegram" && <TelegramUsers />}
       {(id === "openconnect" || id === "openvpn") && <Logins />}
       {ports[id] && (
         <Card title={t("menu.settings")}>
@@ -58,7 +62,7 @@ export function ServicePage({ id }: { id: string }) {
                 {ports[id]?.map((name) => (
                   <PortField key={name} name={name} {...parts} />
                 ))}
-                {(id === "reality" || id === "xhttp") && <TargetField {...parts} />}
+                {["reality", "xhttp", "telegram"].includes(id) && <TargetField {...parts} />}
               </>
             )}
           </SettingsEditor>

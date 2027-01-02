@@ -10,6 +10,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
 	"github.com/kazempour-dev/rozaneh/internal/driver/dns"
+	"github.com/kazempour-dev/rozaneh/internal/driver/mtproto"
 	"github.com/kazempour-dev/rozaneh/internal/driver/ocserv"
 	"github.com/kazempour-dev/rozaneh/internal/driver/openvpn"
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
@@ -26,6 +27,7 @@ type Desired struct {
 	AmneziaWG   *awg.Params          `json:"amneziawg,omitempty"`
 	OpenConnect *ocserv.Params       `json:"openconnect,omitempty"`
 	OpenVPN     []openvpn.Params     `json:"openvpn,omitempty"`
+	Telegram    *mtproto.Params      `json:"telegram,omitempty"`
 	DNS         *dns.Params          `json:"dns,omitempty"`
 	Ingress     *relay.IngressConfig `json:"ingress,omitempty"`
 	Tunnels     []tunnel.Params      `json:"tunnels,omitempty"`
@@ -45,7 +47,7 @@ const (
 )
 
 // SystemUsers are created at installation, and by the agent after an update that brings a new one. They own nothing and cannot log in.
-var SystemUsers = []string{xray.SystemUser, openvpn.SystemUser, dns.SystemUser, IngressUser, tunnel.BackPackUser}
+var SystemUsers = []string{xray.SystemUser, openvpn.SystemUser, dns.SystemUser, IngressUser, tunnel.BackPackUser, mtproto.SystemUser}
 
 // plans checks every part and renders it.
 func (d Desired) plans() ([]driver.Plan, error) {
@@ -61,6 +63,9 @@ func (d Desired) plans() ([]driver.Plan, error) {
 	}
 	for _, p := range d.OpenVPN {
 		services = append(services, p)
+	}
+	if d.Telegram != nil {
+		services = append(services, d.Telegram)
 	}
 	for _, p := range d.Tunnels {
 		t, err := tunnel.New(p)
@@ -133,6 +138,10 @@ func (d Desired) rules() firewall.Rules {
 	if d.Xray != nil {
 		r.Confined = append(r.Confined, xray.SystemUser)
 		r.LocalPorts = append(r.LocalPorts, d.Xray.FallbackPort)
+	}
+	if d.Telegram != nil {
+		r.Confined = append(r.Confined, mtproto.SystemUser)
+		r.PublicPorts = append(r.PublicPorts, d.Telegram.Port)
 	}
 	if d.DNS != nil {
 		r.Confined = append(r.Confined, dns.SystemUser)

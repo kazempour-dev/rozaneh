@@ -8,6 +8,7 @@ import { Card, Page, Waiting } from "../ui/parts";
 import { Words } from "../ui/terms";
 import { serviceState } from "./overview";
 import { Causes } from "./tunnels";
+import { serviceName } from "../ui/service";
 
 const spans = [24, 72, 168] as const;
 
@@ -57,7 +58,7 @@ export function HealthPage() {
                 const { key, good } = serviceState(s);
                 return (
                   <li key={s.id}>
-                    <span dir="auto">{s.id === "dns" ? t("service.dns") : s.name}</span>
+                    <span dir="auto">{serviceName(t, s)}</span>
                     <strong className={good ? "good" : key === "service.broken" ? "bad" : "soft"}>{t(good ? "health.runs" : key)}</strong>
                   </li>
                 );

@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"net/netip"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
+	"github.com/kazempour-dev/rozaneh/internal/links"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 	"github.com/kazempour-dev/rozaneh/internal/relay"
 	"github.com/kazempour-dev/rozaneh/internal/release"
@@ -266,6 +268,90 @@ func TestTooManyDevices(t *testing.T) {
 	c.poll(t.Context())
 	if !h.serves(u) {
 		t.Fatal("the block did not end")
+	}
+}
+
+// A family must need no new link after an update: the page that they have gets the proxy.
+func TestUpdateBringsTheTelegramProxy(t *testing.T) {
+	c, h, _ := start(t)
+	ctx := t.Context()
+	own := model.Bundle{ID: "own", Name: "own", Services: []model.ServiceID{model.Reality}}
+	must(t, c.Store.SaveBundle(ctx, own))
+	everyday := model.BuiltinBundles()[0]
+	everyday.Services = []model.ServiceID{model.Trojan, model.DNS}
+	must(t, c.Store.SaveBundle(ctx, everyday))
+	must(t, c.change(ctx, func(s *State) error {
+		for _, settings := range []*Settings{&s.Settings, &s.Recommended} {
+			delete(settings.Services, model.Telegram)
+			delete(settings.Ports, PortTelegram)
+		}
+		return nil
+	}))
+	c, err := New(ctx, c.Store, config, h)
+	must(t, err)
+	s := c.State()
+	if !s.on(model.Telegram) || !s.Recommended.Services[model.Telegram] || s.port(PortTelegram) == 0 || s.Recommended.Ports[PortTelegram] != s.port(PortTelegram) {
+		t.Fatalf("the proxy is missing in %+v", s.Settings)
+	}
+	bundles, err := c.bundles(ctx)
+	must(t, err)
+	if b := bundles["everyday"]; !slices.Equal(b.Services, []model.ServiceID{model.Trojan, model.DNS, model.Telegram}) {
+		t.Errorf("the everyday bundle has %v", b.Services)
+	}
+	if b := bundles["own"]; b.Includes(model.Telegram) {
+		t.Error("a bundle of the owner was changed")
+	}
+
+	// Whoever switches it off keeps it off, whatever starts again.
+	settings := s.Settings
+	settings.Services[model.Telegram] = false
+	must(t, c.SaveSettings(ctx, settings))
+	must(t, c.Store.SaveBundle(ctx, everyday))
+	c, err = New(ctx, c.Store, config, h)
+	must(t, err)
+	bundles, err = c.bundles(ctx)
+	must(t, err)
+	if s := c.State(); s.on(model.Telegram) || bundles["everyday"].Includes(model.Telegram) {
+		t.Error("the proxy came back by itself")
+	}
+}
+
+func TestTelegramProxy(t *testing.T) {
+	c, h, _ := start(t)
+	ctx := t.Context()
+	u := add(t, c, UserInput{Nickname: "a"})
+	p := h.desired.Telegram
+	if p == nil || len(p.Users) != 1 || p.Users[0].Name != u.Alias || p.Site != "example.com:443" {
+		t.Fatalf("the agent gets %+v", p)
+	}
+	link := func() string {
+		u, err := c.Store.User(ctx, u.ID)
+		must(t, err)
+		profiles, err := c.Profiles(ctx, u)
+		must(t, err)
+		i := slices.IndexFunc(profiles, func(p links.Profile) bool { return p.Service == model.Telegram })
+		if i < 0 {
+			return ""
+		}
+		return profiles[i].Text
+	}
+	first := link()
+	if want := "ee" + p.Users[0].Secret + hex.EncodeToString([]byte("example.com")); !strings.HasSuffix(first, want) {
+		t.Errorf("the link %s does not end with %s", first, want)
+	}
+	must(t, c.Act(ctx, Revoke, []string{u.ID}, 0, ""))
+	if next := link(); next == first || !strings.Contains(next, h.desired.Telegram.Users[0].Secret) {
+		t.Errorf("the old proxy link still works: %s", next)
+	}
+	settings := c.State().Settings
+	settings.RealityTarget = "www.example.org:443"
+	effects, err := c.Preview(ctx, settings)
+	if err == nil && !slices.Contains(effects, Effect{EffectNewLinks, string(model.Telegram)}) {
+		t.Errorf("another site changes the link, but the preview says %v", effects)
+	}
+	must(t, c.Act(ctx, Pause, []string{u.ID}, 0, ""))
+	if len(h.desired.Telegram.Users) != 0 {
+		t.Error("a paused user may go on")
 	}
 }
 
@@ -571,11 +657,12 @@ func TestHiddenPortMovesWithinTheCDN(t *testing.T) {
 	e := hiddenEdge(t, c, EdgeReport{Guards: true})
 	before, err := c.EdgeConfig(t.Context(), e.ID)
 	must(t, err)
-	taken := before.Relay.Ports[len(before.Relay.Ports)-1]
+	last := slices.IndexFunc(before.Relay.Ports, func(p relay.Port) bool { return p.Port == hiddenPorts(before)[2] })
+	taken := before.Relay.Ports[last]
 	must(t, c.SaveEdgeReport(t.Context(), e.ID, EdgeReport{Guards: true, Taken: []relay.Port{taken}}))
 	after, err := c.EdgeConfig(t.Context(), e.ID)
 	must(t, err)
-	moved := after.Relay.Ports[len(after.Relay.Ports)-1]
+	moved := after.Relay.Ports[last]
 	if moved.Service != taken.Service || moved.Port == taken.Port || !slices.Contains(CDNPorts, moved.Port) || len(hiddenPorts(after)) != 3 {
 		t.Fatalf("port %d moved to %d", taken.Port, moved.Port)
 	}

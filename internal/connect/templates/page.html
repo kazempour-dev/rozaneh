@@ -56,6 +56,20 @@
 {{if $.Next}}<a class="next" href="{{$.Next}}">{{$.T "next"}}</a>{{else}}<a class="next" href="{{$.Link}}">{{$.T "next.first"}}</a>{{end}}
 </section>
 {{else}}<p>{{.T "way.none"}}</p>{{end}}
+{{if .Telegram}}
+<section class="telegram">
+<h2>{{.T "telegram.title"}}</h2>
+<p>{{.T "telegram.text"}}</p>
+{{range .Telegram}}
+<a class="button main" href="{{.Tap}}">{{$.T "telegram.tap"}}<small dir="ltr">{{.Name}}</small></a>
+<details><summary>{{$.T "telegram.other"}}</summary>
+<div class="copybox"><textarea readonly dir="ltr" rows="3" aria-label="{{.Name}}">{{.Text}}</textarea>
+<button type="button" class="copy quiet" hidden>{{$.T "copy"}}</button></div>
+{{.QR}}<p class="note">{{$.T "telegram.qr"}}</p></details>
+{{end}}
+<p class="note">{{.T "telegram.after"}}</p>
+</section>
+{{end}}
 <section class="kit">
 <h2>{{.T "kit.title"}}</h2>
 <p>{{.T "kit.text"}}</p>

@@ -74,6 +74,7 @@ const (
 	PortShadowsocks  PortName = "shadowsocks"
 	PortOpenVPNUDP   PortName = "openvpn-udp"
 	PortOpenVPNTCP   PortName = "openvpn-tcp"
+	PortTelegram     PortName = "telegram"
 	PortXHTTPHidden  PortName = "xhttp-hidden"
 	PortTrojanHidden PortName = "trojan-hidden"
 	PortPageHidden   PortName = "page-hidden"
@@ -82,7 +83,7 @@ const (
 
 // PortNames lists the ports in the order in which the panel shows them.
 var PortNames = []PortName{
-	PortReality, PortXHTTP, PortTrojan, PortHysteria2, PortAmneziaWG, PortOpenConnect, PortShadowsocks, PortOpenVPNUDP, PortOpenVPNTCP,
+	PortReality, PortXHTTP, PortTrojan, PortHysteria2, PortAmneziaWG, PortOpenConnect, PortShadowsocks, PortOpenVPNUDP, PortOpenVPNTCP, PortTelegram,
 	PortXHTTPHidden, PortTrojanHidden, PortPageHidden, PortControl,
 }
 
@@ -297,8 +298,9 @@ func random(n int) int {
 	return int(v.Int64())
 }
 
-// addMissing makes the secrets and lists that an older version did not know.
-func (s *State) addMissing() {
+// addMissing makes the secrets and lists that an older version did not know. It
+// returns the services that are new here and belong to the first setup.
+func (s *State) addMissing() (fresh []model.ServiceID) {
 	if len(s.ShadowsocksKey) == 0 {
 		s.ShadowsocksKey = make([]byte, xray.KeySize)
 		rand.Read(s.ShadowsocksKey)
@@ -306,6 +308,19 @@ func (s *State) addMissing() {
 	if s.Plans == nil {
 		s.Plans = model.UsualPlans()
 	}
+	for _, service := range model.Catalogue {
+		if _, known := s.Settings.Services[service.ID]; known || !service.OnByDefault {
+			continue
+		}
+		for _, settings := range []*Settings{&s.Settings, &s.Recommended} {
+			if settings.Services == nil {
+				settings.Services = map[model.ServiceID]bool{}
+			}
+			settings.Services[service.ID] = true
+		}
+		fresh = append(fresh, service.ID)
+	}
+	return fresh
 }
 
 // assignPorts gives every service without a port a free random one.

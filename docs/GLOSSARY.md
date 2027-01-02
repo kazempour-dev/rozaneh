@@ -37,6 +37,7 @@ One word for each concept, in the panel, the personal page, the installer and th
 | offline bundle | بستهٔ آفلاین | Files for a server without internet. |
 | token | توکن | |
 | backup | پشتیبان | |
+| Telegram proxy | پروکسی تلگرام | The service for the Telegram app alone. |
 | bot | ربات | The Telegram bot of the owner. |
 | admin of the bot | مدیر ربات | A Telegram account that the bot answers. |
 | alert | هشدار | A message of the bot about a problem. |

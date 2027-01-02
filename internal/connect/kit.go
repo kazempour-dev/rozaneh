@@ -12,6 +12,7 @@ type kit struct {
 	*view
 	Language, Direction string
 	Sections            []kitSection
+	Telegram            []telegramLink
 	Official            *App
 }
 
@@ -34,7 +35,7 @@ type kitItem struct {
 // kit collects the resistant ways of a user. OpenVPN is left out: it is among
 // the first to be blocked.
 func (v *view) kit() kit {
-	k := kit{view: v, Language: v.language, Direction: "rtl"}
+	k := kit{view: v, Language: v.language, Direction: "rtl", Telegram: v.telegram()}
 	if v.language == "en" {
 		k.Direction = "ltr"
 	}

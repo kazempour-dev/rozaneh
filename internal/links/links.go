@@ -4,6 +4,7 @@ package links
 
 import (
 	"encoding/base64"
+	"encoding/hex"
 	"net"
 	"net/netip"
 	"net/url"
@@ -92,6 +93,7 @@ type Server struct {
 	OpenVPNConfig func(network, address string, port uint16) string
 	DNS           *DNS
 	Shadowsocks   Shadowsocks
+	Telegram      Telegram
 	// Own are the configurations that the owner has put together by hand.
 	Own []Own
 	// OnlyOwn leaves out the ready-made services of the same core.
@@ -103,6 +105,14 @@ type Shadowsocks struct {
 	Port   uint16
 	Cipher xray.Cipher
 	Key    []byte
+}
+
+// Telegram tells where the proxy of the Telegram app runs. Port zero means that it is off.
+type Telegram struct {
+	Port uint16
+	Key  []byte
+	// Site is the name that the app shows to whoever watches the line.
+	Site string
 }
 
 // Kind tells what a profile is made of.
@@ -167,6 +177,8 @@ func Build(s Server, u model.User, peer awg.Peer, offers func(model.ServiceID) b
 			b.eachHost(Port{Port: s.Shadowsocks.Port}, func(h Host, p Port) {
 				b.shadowsocks(b.title(model.Shadowsocks, "Shadowsocks", h.Label, false), h, p.Port, s.Shadowsocks.Cipher, s.Shadowsocks.Key)
 			})
+		case model.Telegram:
+			b.eachHost(Port{Port: s.Telegram.Port}, b.telegram)
 		case model.OpenVPN:
 			b.openVPN()
 		case model.DNS:
@@ -403,6 +415,17 @@ func (b *builder) openConnect(h Host, p Port) {
 	})
 }
 
+// borrowedSite marks a secret that carries the name of a site behind the key.
+const borrowedSite = 0xee
+
+func (b *builder) telegram(h Host, p Port) {
+	t := b.server.Telegram
+	secret := append(append([]byte{borrowedSite}, t.Key...), t.Site...)
+	// The app wants this order and plain values.
+	link := "tg://proxy?server=" + url.QueryEscape(h.Address) + "&port=" + strconv.Itoa(int(p.Port)) + "&secret=" + hex.EncodeToString(secret)
+	b.add(Profile{Service: model.Telegram, Name: b.title(model.Telegram, "Telegram", h.Label, false), Kind: KindLink, Text: link})
+}
+
 func (b *builder) openVPN() {
 	if b.server.OpenVPNConfig == nil {
 		return
@@ -463,7 +486,7 @@ func (t TLS) clash(proxy map[string]any) map[string]any {
 func Base64(profiles []Profile) string {
 	var lines []string
 	for _, p := range profiles {
-		if p.Kind == KindLink && p.Service != model.DNS {
+		if p.Kind == KindLink && p.Service != model.DNS && p.Service != model.Telegram {
 			lines = append(lines, p.Text)
 		}
 	}

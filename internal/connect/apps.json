@@ -7,6 +7,11 @@
       "services": ["reality", "xhttp", "trojan", "hysteria2", "shadowsocks"], "import": "links", "open": "v2rayng://install-config?url=", "encode": 2
     },
     {
+      "id": "telegram", "name": "Telegram", "platforms": ["android", "ios", "windows", "macos", "linux"], "licence": "GPL-2.0, GPL-3.0",
+      "source": "https://telegram.org/apps", "page": "https://telegram.org/apps",
+      "services": ["telegram"], "import": "link"
+    },
+    {
       "id": "slipnet", "name": "SlipNet", "platforms": ["android"], "licence": "AGPL-3.0",
       "source": "https://github.com/anonvector/SlipNet/releases/latest", "page": "https://github.com/anonvector/SlipNet",
       "services": ["dns"], "import": "link", "open": "",

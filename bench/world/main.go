@@ -28,9 +28,16 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "app" {
+		if err := app(os.Args[2:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	dir := flag.String("dir", "/srv/world", "folder for the authority")
 	self := flag.String("self", "11.1.0.10", "address of websites, DNS and the API")
 	front := flag.String("cdn", "11.1.0.20", "address of the CDN")
+	centre := flag.String("telegram", "149.154.167.91", "address of data centre 4 of Telegram")
 	flag.Parse()
 	ca, err := openAuthority(*dir)
 	if err != nil {
@@ -50,6 +57,7 @@ func main() {
 		// Well-known hosts that prove an open route abroad.
 		run(func() error { return web(address+":443", http.NotFoundHandler()).ListenAndServe() })
 	}
+	run(func() error { return centres(*centre + ":443") })
 	run(func() error { return echo(*self + ":7") })
 	for _, port := range []int{443, 2053, 2083, 2087, 2096, 8443} {
 		server := web(net.JoinHostPort(*front, strconv.Itoa(port)), d.cdn(ca, port, *front))

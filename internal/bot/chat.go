@@ -208,6 +208,27 @@ func (t talk) show(u model.User, text string) {
 	}
 }
 
+// telegram sends the links of the proxy. Telegram itself opens the form with this address, wherever the message is forwarded to.
+func (t talk) telegram(u model.User) {
+	back := row(telegram.Button{Text: "👤 " + u.Nickname, Data: "user:" + u.ID}, t.button("menu.back", "menu"))
+	profiles, err := t.core.Profiles(t.ctx, u)
+	if err != nil {
+		t.answer(t.t("failed"), telegram.Keyboard{back})
+		return
+	}
+	var list []string
+	for _, p := range profiles {
+		if query, ok := strings.CutPrefix(p.Text, "tg://proxy?"); ok {
+			list = append(list, p.Name+":\nhttps://t.me/proxy?"+query)
+		}
+	}
+	if len(list) == 0 {
+		t.answer(t.t("telegram.none", "name", u.Nickname), telegram.Keyboard{back})
+		return
+	}
+	_ = t.client.Send(t.ctx, t.admin.ID, t.t("telegram", "name", u.Nickname, "links", strings.Join(list, "\n\n")), telegram.Keyboard{back})
+}
+
 const perPage = 8
 
 func (t talk) users() []model.User {
@@ -296,6 +317,9 @@ func (t talk) about(action, id string) {
 	case action == "link":
 		t.show(u, t.t("link", "name", u.Nickname, "link", t.core.PageAddress(u)))
 		return
+	case action == "telegram":
+		t.telegram(u)
+		return
 	case !known:
 		t.card(u)
 		return
@@ -334,9 +358,10 @@ func (t talk) card(u model.User) {
 		hold = t.button("act.resume", "resume:"+u.ID)
 	}
 	t.answer(t.user(u, connected[u.Alias].Devices, t.now()), telegram.Keyboard{
-		row(t.button("act.link", "link:"+u.ID), hold),
-		row(t.button("act.renew", "renew:"+u.ID), t.button("act.reset", "reset:"+u.ID)),
-		row(t.button("act.revoke", "revoke:"+u.ID), t.button("act.delete", "delete:"+u.ID)),
+		row(t.button("act.link", "link:"+u.ID), t.button("act.telegram", "telegram:"+u.ID)),
+		row(hold, t.button("act.renew", "renew:"+u.ID)),
+		row(t.button("act.reset", "reset:"+u.ID), t.button("act.revoke", "revoke:"+u.ID)),
+		row(t.button("act.delete", "delete:"+u.ID)),
 		row(t.button("act.back", "list:0"), t.button("menu.back", "menu")),
 	})
 }

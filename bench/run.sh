@@ -74,4 +74,4 @@ cp "$share/published/$file" "$mirror/$earlier/"
 go run ./tools/release sums -version "${earlier#v}" -out "$mirror/$earlier" -key "$share/mirror.key"
 echo "${earlier#v}" >"$mirror/EARLIER"
 
-bench/vm.sh sh e2e "mkdir -p /var/bench && cd /var/bench && /mnt/share/e2e.test -test.v -test.timeout 90m -test.run '${1:-.}'"
+bench/vm.sh sh e2e "mkdir -p /var/bench && cd /var/bench && /mnt/share/e2e.test -test.v -test.timeout 120m -test.run '${1:-.}'"

@@ -67,11 +67,15 @@ type way struct {
 	Profiles []links.Profile
 }
 
-// waysFor lists the services of a user from most to least resistant. The slow
+// waysFor lists the services of a user from most to least resistant, without
+// the proxy of Telegram, which helps a single app and stands on its own. The slow
 // DNS path comes last: it suits only days when nothing else works.
 func waysFor(device string, profiles []links.Profile, apps []App) []way {
 	var ways []way
 	for _, p := range profiles {
+		if p.Service == model.Telegram {
+			continue
+		}
 		i := slices.IndexFunc(ways, func(w way) bool { return w.Service == p.Service })
 		if i >= 0 {
 			ways[i].Profiles = append(ways[i].Profiles, p)

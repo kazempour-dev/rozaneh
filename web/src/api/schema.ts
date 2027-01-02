@@ -1444,6 +1444,11 @@ export interface components {
         SwitchServiceBody: {
             on: boolean;
         };
+        TelegramLink: {
+            link: string;
+            name: string;
+            qr: string;
+        };
         ToVersionBody: {
             version: string;
         };
@@ -1516,6 +1521,7 @@ export interface components {
             page: string;
             profiles: components["schemas"]["Profile"][] | null;
             qr: string;
+            telegram: components["schemas"]["TelegramLink"][] | null;
         };
         UsernameChangeBody: {
             password: string;

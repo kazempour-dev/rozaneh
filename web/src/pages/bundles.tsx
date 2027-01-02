@@ -8,6 +8,7 @@ import { Choice, Form } from "../ui/form";
 import { Ask, Card, Page, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { useBundleName, useBundles } from "./user-form";
+import { serviceName } from "../ui/service";
 
 const blank: Bundle = { id: "", name: "", builtin: false, all: false, services: [] };
 
@@ -93,7 +94,7 @@ function ServiceNames({ ids }: { ids: string[] }) {
   const { data } = useServices();
   return list(data?.services)
     .filter((s) => ids.includes(s.id))
-    .map((s) => (s.id === "dns" ? t("service.dns") : s.name))
+    .map((s) => (serviceName(t, s)))
     .join(t("comma"));
 }
 
@@ -133,7 +134,7 @@ function Editor({ bundle, done }: { bundle: Bundle; done: () => Promise<void> })
                   name={`${id}-service`}
                   checked={chosen.includes(s.id)}
                   onChange={() => setChosen(chosen.includes(s.id) ? chosen.filter((x) => x !== s.id) : [...chosen, s.id])}
-                  title={s.id === "dns" ? t("service.dns") : s.name}
+                  title={serviceName(t, s)}
                 />
               ))}
             </div>

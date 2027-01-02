@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -42,6 +43,7 @@ func sample(t *testing.T, edit ...func(*Server)) []Profile {
 		OpenVPN:       map[string]uint16{"udp": 8006, "tcp": 8007},
 		OpenVPNConfig: func(network, address string, _ uint16) string { return network + " " + address },
 		Shadowsocks:   Shadowsocks{Port: 8008, Cipher: xray.AES128, Key: key},
+		Telegram:      Telegram{Port: 8009, Key: []byte("0123456789abcdef"), Site: "www.example.org"},
 		DNS:           &DNS{VayDNSDomain: "t.example.com", VayDNSKey: "ab", Resolvers: []netip.AddrPort{netip.MustParseAddrPort("1.1.1.1:53")}},
 	}
 	for _, f := range edit {
@@ -71,6 +73,19 @@ func TestBuildCoversEveryServiceInOrder(t *testing.T) {
 		if order[i] != s.ID {
 			t.Errorf("place %d: got %s, want %s", i, order[i], s.ID)
 		}
+	}
+}
+
+func TestTelegramLink(t *testing.T) {
+	var got []string
+	for _, p := range sample(t) {
+		if p.Service == model.Telegram {
+			got = append(got, p.Text)
+		}
+	}
+	const secret = "&port=8009&secret=ee303132333435363738396162636465667777772e6578616d706c652e6f7267"
+	if want := []string{"tg://proxy?server=192.0.2.9" + secret, "tg://proxy?server=2001%3Adb8%3A%3A1" + secret}; !slices.Equal(got, want) {
+		t.Errorf("got %v, want %v", got, want)
 	}
 }
 
@@ -127,7 +142,7 @@ func TestNames(t *testing.T) {
 		if !strings.HasPrefix(p.Name, "کانال من - ") {
 			t.Errorf("%s lacks the brand", p.Name)
 		}
-		if u, err := url.Parse(p.Text); p.Kind == KindLink && p.Service != model.DNS && (err != nil || u.Fragment != p.Name) {
+		if u, err := url.Parse(p.Text); p.Kind == KindLink && p.Service != model.DNS && p.Service != model.Telegram && (err != nil || u.Fragment != p.Name) {
 			t.Errorf("the link of %s carries another name: %v", p.Name, err)
 		}
 	}

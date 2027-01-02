@@ -21,6 +21,7 @@ One Go binary, `rozaneh`, plays every role. Third-party cores run as separate pr
 | `rozaneh-edge` | `rozaneh` | On an edge: relay, probes, connection to the exit |
 | `rozaneh-dns-router`, `rozaneh-dns-proxy` | dynamic | Port 53 by domain; proxy behind the DNS path |
 | `rozaneh-xray`, `rozaneh-awg`, ... | one for each core | The services |
+| `rozaneh-telegram` | `rozaneh-tg` | Proxy for the Telegram app |
 | `rozaneh-tunnel-*` | dynamic; `rozaneh-bp` for BackPack | One for each tunnel |
 
 ## Desired state
@@ -51,6 +52,7 @@ Changes of users go to the running cores without a restart where the core allows
 | `internal/relay` | Edge relay, exit ingress, probes |
 | `internal/edge` | Pairing and control between edge and exit |
 | `internal/dnspath` | DNS router and proxy |
+| `internal/mtproto` | Proxy for the Telegram app, one secret for each user |
 | `internal/cdn` | Hiding behind a domain |
 | `internal/backup`, `internal/importer`, `internal/release` | Backup and move, 3x-ui import, updates |
 

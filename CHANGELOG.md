@@ -2,6 +2,7 @@
 
 ## 0.2.0
 
+- A proxy for Telegram, in Rozaneh itself: messages, photos and videos without a VPN, also through the server in Iran and all of its tunnels. Every user has a secret of their own with the same limits, and a button on the personal page and in the shutdown kit opens Telegram with it. To others it looks like an ordinary secure site. Calls do not pass through a Telegram proxy
 - Iranian sites open without the VPN, in the apps that take a whole configuration: sing-box and the Clash family. The guide tells how to do the same in Hiddify and v2rayNG
 - Torrents are blocked. *Services*, *Iranian sites, torrents and advertising* allows them again
 - Advertising and harmful sites can be blocked for everybody. This is off until you turn it on
@@ -13,7 +14,9 @@
 - The page *Tunnels* lists every tunnel. Before, BackPack was missing without a word when the server in Iran ran a version before 0.1.6. Now the page says so and leads to the command that updates it
 - The log of the administrator names what was done with users. Before, it said "something else"
 
-**After the update,** Iranian sites open directly and torrents are blocked, also on servers that ran before. Apps follow when they update the personal link the next time. Both can be changed in the panel.
+**After the update,** the Telegram proxy runs on a new port, and users find its button on the personal page that they already have. If the hosting company has a firewall of its own, open that port there; its number is under *Services*, *Telegram proxy*.
+
+Iranian sites open directly and torrents are blocked, also on servers that ran before. Apps follow when they update the personal link the next time. Both can be changed in the panel.
 
 Update the server abroad first, then the server in Iran with a new command from the page *Tunnels*. Without the second step, BackPack and the choice of tunnels stay unavailable.
 

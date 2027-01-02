@@ -97,7 +97,7 @@ func TestOwnConfigs(t *testing.T) {
 	settings.Configs = ConfigsManual
 	settings.Own = c.State().Settings.Own[1:]
 	must(t, c.SaveSettings(ctx, settings))
-	if got := names(t, c, u); !slices.Equal(got, []string{"@my - Two"}) {
+	if got := names(t, c, u); !slices.Equal(got, []string{"@my - Two", "@my - Telegram"}) {
 		t.Fatalf("by hand: %v", got)
 	}
 	if kept := c.State().Settings.Own[0]; kept != first {

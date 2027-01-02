@@ -2,6 +2,7 @@ package core
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -18,11 +19,13 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
 	"github.com/kazempour-dev/rozaneh/internal/driver/dns"
+	"github.com/kazempour-dev/rozaneh/internal/driver/mtproto"
 	"github.com/kazempour-dev/rozaneh/internal/driver/ocserv"
 	"github.com/kazempour-dev/rozaneh/internal/driver/openvpn"
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
 	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/model"
+	proxy "github.com/kazempour-dev/rozaneh/internal/mtproto"
 	"github.com/kazempour-dev/rozaneh/internal/relay"
 	"github.com/kazempour-dev/rozaneh/internal/secret"
 )
@@ -35,6 +38,8 @@ func unitsOf(id model.ServiceID) []string {
 		return []string{ocserv.UnitName}
 	case model.OpenVPN:
 		return []string{openvpn.Params{Protocol: "udp"}.UnitName(), openvpn.Params{Protocol: "tcp"}.UnitName()}
+	case model.Telegram:
+		return []string{mtproto.UnitName}
 	case model.DNS:
 		return []string{dns.RouterUnit, dns.ProxyUnit, dns.VayDNSUnit}
 	}
@@ -83,6 +88,9 @@ func (c *Core) desired(ctx context.Context, s State) (agent.Desired, string, err
 	}
 	if s.open(model.OpenVPN) {
 		d.OpenVPN = s.openVPN(users[model.OpenVPN])
+	}
+	if s.open(model.Telegram) {
+		d.Telegram = s.telegram(users[model.Telegram])
 	}
 	if s.dnsOn() {
 		if d.DNS, err = s.dns(users[model.DNS], edges); err != nil {
@@ -262,6 +270,20 @@ func (s *State) openVPN(users []model.User) []openvpn.Params {
 	}
 }
 
+func (s *State) telegram(users []model.User) *mtproto.Params {
+	p := mtproto.Params{Port: s.port(PortTelegram), Site: s.Settings.RealityTarget, Users: []proxy.User{}}
+	for _, u := range users {
+		p.Users = append(p.Users, proxy.User{Name: u.Alias, Secret: hex.EncodeToString(telegramKey(u))})
+	}
+	return &p
+}
+
+// telegramKey follows from the password, so that a new link also ends the old proxy.
+func telegramKey(u model.User) []byte {
+	sum := sha256.Sum256([]byte("telegram" + u.Credentials.Password))
+	return sum[:proxy.SecretSize]
+}
+
 func (s *State) dns(users []model.User, edges []Edge) (*dns.Params, error) {
 	listen, err := publicInterfaces(s.Networks)
 	if err != nil {
@@ -349,6 +371,7 @@ var relayedServices = []relayed{
 	{number: relay.FirstService + 11, network: "tcp", port: PortPageHidden, hidden: true},
 	{number: relay.FirstService + 12, service: model.Shadowsocks, network: "tcp", port: PortShadowsocks},
 	{number: relay.FirstService + 13, service: model.Shadowsocks, network: "udp", port: PortShadowsocks},
+	{number: relay.FirstService + 14, service: model.Telegram, network: "tcp", port: PortTelegram},
 }
 
 // behind reports whether a service runs for the domains behind a CDN.

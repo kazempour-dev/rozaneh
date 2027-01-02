@@ -63,6 +63,9 @@ func TestPrivacy(t *testing.T) {
 		must(t, client, "a VPN", "", exitAddr)
 		client.disconnect()
 	}
+	if err := telegramApp(client, p.telegramLink(u.ID, ""), 10000); err != nil {
+		t.Error(err)
+	}
 	slipnetClient(client, link(model.DNS, "DNS 1"))
 	eventually(t, 60*time.Second, "DNS", func() error { return smallPage(client) })
 	client.disconnect()

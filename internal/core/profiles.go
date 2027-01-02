@@ -65,8 +65,8 @@ func (c *Core) Profiles(ctx context.Context, u model.User) ([]links.Profile, err
 // directLabel marks the links straight to this server, once there is another way.
 const directLabel = "Direct"
 
-// fast reports whether a way is more than the slow path for emergencies.
-func fast(p links.Profile) bool { return p.Service != model.DNS }
+// fast reports whether a way carries everything at full speed: not the path for emergencies, and not the proxy of a single app.
+func fast(p links.Profile) bool { return p.Service != model.DNS && p.Service != model.Telegram }
 
 func edgeLabel(i int) string { return "Iran " + strconv.Itoa(i+1) }
 
@@ -156,6 +156,9 @@ func (s *State) links(u model.User, edges []Edge) (links.Server, error) {
 	}
 	if s.on(model.Trojan) {
 		result.TrojanHidden = s.hidden(edges, PortTrojanHidden)
+	}
+	if s.open(model.Telegram) {
+		result.Telegram = links.Telegram{Port: s.port(PortTelegram), Key: telegramKey(u), Site: target}
 	}
 	if s.open(model.AmneziaWG) {
 		result.AmneziaWG = &awg.Params{Port: s.port(PortAmneziaWG), PrivateKey: s.AWGKey, Obfuscation: s.AWGObfuscation, Network: s.Networks.AmneziaWG}

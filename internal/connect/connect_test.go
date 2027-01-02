@@ -36,11 +36,14 @@ func sample() Page {
 			{Service: model.AmneziaWG, Name: "AmneziaWG", Kind: links.KindFile, FileName: "wg-0.conf", Text: "[Interface]\nPrivateKey = x\n"},
 			{Service: model.OpenConnect, Name: "OpenConnect", Kind: links.KindLogin, Address: "https://192.0.2.1:9443/?x", Username: "abc", Password: "pw"},
 			{Service: model.OpenVPN, Name: "OpenVPN UDP", Kind: links.KindFile, FileName: "vpn-udp-0.ovpn", Text: "client\n"},
+			{Service: model.Telegram, Name: "Telegram (Iran 1)", Kind: links.KindLink, Text: telegramLinkText},
 			{Service: model.DNS, Name: "DNS 1", Kind: links.KindLink, Text: "slipnet://YWJj"},
 		},
 		Fingerprint: strings.Repeat("ab", 32),
 	}
 }
+
+const telegramLinkText = "tg://proxy?server=192.0.2.1&port=7000&secret=ee00"
 
 const browser = "Mozilla/5.0 (X11; Linux x86_64; rv:146.0) Gecko/20100101 Firefox/146.0"
 
@@ -170,6 +173,25 @@ func TestKit(t *testing.T) {
 		if strings.Contains(body, no) {
 			t.Errorf("the kit contains %q", no)
 		}
+	}
+}
+
+func TestTelegramStandsOnItsOwn(t *testing.T) {
+	const tap = `href="tg://proxy?server=192.0.2.1&amp;port=7000&amp;secret=ee00"`
+	for _, path := range []string{"/", "/kit/notes.html"} {
+		if w, ok := get(t, sample(), "/"+token+path); !ok || !strings.Contains(w.Body.String(), tap) || !strings.Contains(w.Body.String(), "فقط تلگرام") {
+			t.Errorf("no button for Telegram on %s", path)
+		}
+	}
+	for _, w := range waysFor("android", sample().Profiles, Apps()) {
+		if w.Service == model.Telegram {
+			t.Error("the proxy stands among the VPNs")
+		}
+	}
+	page := sample()
+	page.Profiles = page.Profiles[:1]
+	if w, _ := get(t, page, "/"+token+"/"); strings.Contains(w.Body.String(), "فقط تلگرام") {
+		t.Error("a user without the proxy sees its section")
 	}
 }
 

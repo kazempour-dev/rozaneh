@@ -19,7 +19,7 @@ func TestUpgrade(t *testing.T) {
 	exit := boot(t, "exit", "noble", "abroad", exitAddr)
 	earlier := strings.TrimSpace(exit.sh("cat /share/mirror/EARLIER"))
 	p := installServer(t, exit, fromMirror, "--version "+earlier)
-	p.setUp()
+	family := p.setUp()
 	p.switchOn(model.OpenConnect, model.OpenVPN)
 	if v, err := p.versions(); err != nil || v.Current != earlier {
 		t.Fatalf("the server has version %q, not %s: %v", v.Current, earlier, err)
@@ -56,8 +56,16 @@ func TestUpgrade(t *testing.T) {
 		works(what)
 	}
 	update("after the update")
-	if after := p.links(u.ID); !reflect.DeepEqual(after, before) {
+	after := p.links(u.ID)
+	if len(before.Telegram) != 0 || len(after.Telegram) != 0 {
+		t.Errorf("a user with chosen services has %d proxy links before and %d after", len(before.Telegram), len(after.Telegram))
+	}
+	after.Telegram = before.Telegram
+	if !reflect.DeepEqual(after, before) {
 		t.Errorf("the links changed:\n%+v\n%+v", before, after)
+	}
+	if err := telegramApp(client, p.telegramLink(family.ID, "Iran"), 10000); err != nil {
+		t.Errorf("the proxy of an everyday user after the update: %v", err)
 	}
 	if s := p.settings(); s.Torrents || s.IranByVPN || s.Filter != netrule.NoFilter {
 		t.Errorf("the new settings are %+v", s)

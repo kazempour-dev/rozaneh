@@ -8,6 +8,7 @@ import { Ask, Card, LanguageButton, Page, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { Words } from "../ui/terms";
 import { type Look, Wall, Window } from "../ui/wall";
+import { serviceName } from "../ui/service";
 
 export function OverviewPage() {
   const { t } = useSpeech();
@@ -85,7 +86,7 @@ function Body({ data, reload }: { data: Overview; reload: () => Promise<void> })
             {list(data.services).map((s) => (
               <li key={s.id}>
                 <a href={to("services", s.id)} className="plain grow">
-                  <strong dir="auto">{s.id === "dns" ? t("service.dns") : s.name}</strong>
+                  <strong dir="auto">{serviceName(t, s)}</strong>
                 </a>
                 <span className="soft small grow">{t("service.resistance", { level: t(`resistance.${s.resistance}` as Key) })}</span>
                 <ServiceWord service={s} />
@@ -146,7 +147,7 @@ function OwnWall({ services }: { services: ServiceStatus[] }) {
         .map((s) => {
           const look: Look = s.busy ? "lit" : s.running ? "ready" : s.needsDomain || s.closed ? "waiting" : "closed";
           const state = s.running ? (s.busy ? "path.state.lit" : "service.ready") : serviceState(s).key;
-          return <Window key={s.id} name={s.id === "dns" ? t("service.dns") : s.name} look={look} state={t(state)} detail={t(`good.${s.id}` as Key)} />;
+          return <Window key={s.id} name={serviceName(t, s)} look={look} state={t(state)} detail={t(`good.${s.id}` as Key)} />;
         })}
     </Wall>
   );

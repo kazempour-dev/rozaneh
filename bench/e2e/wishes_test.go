@@ -266,6 +266,10 @@ func TestBot(t *testing.T) {
 		}
 		return nil
 	})
+	owner.taps("telegram:" + u.ID)
+	if sent, link := owner.gets("The Telegram proxy of"), p.telegramLink(u.ID, ""); !strings.Contains(fmt.Sprint(sent["text"]), strings.TrimPrefix(link, "tg://")) {
+		t.Errorf("the bot says %v, the panel %s", sent["text"], link)
+	}
 	owner.taps("pause:" + u.ID)
 	eventually(t, 30*time.Second, "a pause from Telegram", func() error {
 		if visit(client, socks, exitAddr) == nil {
@@ -309,7 +313,8 @@ func TestBot(t *testing.T) {
 	if list := stranger.heard(); len(list) != 1 {
 		t.Errorf("a stranger got %d answers: %v", len(list), list)
 	}
-	if out, _ := exit.try("grep -rac bench-bot /var/lib/rozaneh/rozaneh.db; journalctl --no-pager | grep -c bench-bot"); strings.Trim(out, "0\n ") != "" {
+	// The journal also holds the commands of this test.
+	if out, _ := exit.try("grep -ral bench-bot /var/lib/rozaneh /etc/rozaneh /run; journalctl --no-pager -u 'rozaneh*' | grep bench-bot"); strings.TrimSpace(out) != "" {
 		t.Errorf("the token lies readable on the server: %s", out)
 	}
 	p.do("DELETE", "/bot", nil, nil)

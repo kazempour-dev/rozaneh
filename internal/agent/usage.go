@@ -21,9 +21,11 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/driver/awg"
 	"github.com/kazempour-dev/rozaneh/internal/driver/dns"
+	"github.com/kazempour-dev/rozaneh/internal/driver/mtproto"
 	"github.com/kazempour-dev/rozaneh/internal/driver/ocserv"
 	"github.com/kazempour-dev/rozaneh/internal/driver/openvpn"
 	"github.com/kazempour-dev/rozaneh/internal/model"
+	proxy "github.com/kazempour-dev/rozaneh/internal/mtproto"
 )
 
 // Usage is what one user has moved since the last question, and how many
@@ -137,6 +139,9 @@ func (a *Agent) Usage(ctx context.Context) (Traffic, error) {
 	}
 	for _, p := range d.OpenVPN {
 		errs = append(errs, c.readOpenVPN(ctx, p.UnitName()))
+	}
+	if d.Telegram != nil {
+		errs = append(errs, c.readTelegram(ctx))
 	}
 	if d.DNS != nil {
 		errs = append(errs, c.readProxy(ctx))
@@ -273,11 +278,12 @@ func (c *counters) readOpenVPN(ctx context.Context, unitName string) error {
 	return nil
 }
 
-func (c *counters) readProxy(ctx context.Context) error {
+// askUsage reads what one of Rozaneh's own proxies tells on its socket.
+func askUsage(ctx context.Context, socket string, usage any) error {
 	client := http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
 		DisableKeepAlives: true,
 		DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
-			return (&net.Dialer{}).DialContext(ctx, "unix", "/run/"+dns.ProxyUnit+"/control.sock")
+			return (&net.Dialer{}).DialContext(ctx, "unix", socket)
 		},
 	}}
 	request, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://proxy/usage", nil)
@@ -289,8 +295,26 @@ func (c *counters) readProxy(ctx context.Context) error {
 		return err
 	}
 	defer response.Body.Close()
+	return json.NewDecoder(response.Body).Decode(usage)
+}
+
+func (c *counters) readTelegram(ctx context.Context) error {
+	var usage map[string]proxy.Usage
+	if err := askUsage(ctx, mtproto.Control, &usage); err != nil {
+		return err
+	}
+	for name, u := range usage {
+		c.add(model.Telegram, name, u.Up, u.Down)
+		for address, last := range u.Addresses {
+			c.address(name, address, last)
+		}
+	}
+	return nil
+}
+
+func (c *counters) readProxy(ctx context.Context) error {
 	var usage map[string]dnspath.Usage
-	if err := json.NewDecoder(response.Body).Decode(&usage); err != nil {
+	if err := askUsage(ctx, "/run/"+dns.ProxyUnit+"/control.sock", &usage); err != nil {
 		return err
 	}
 	for name, u := range usage {

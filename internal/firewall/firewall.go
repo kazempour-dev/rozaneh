@@ -20,6 +20,8 @@ type Rules struct {
 	Confined []string
 	// LocalPorts are the loopback ports that confined users need.
 	LocalPorts []uint16
+	// PublicPorts are services for everybody that VPN clients may reach at the public address of this server too.
+	PublicPorts []uint16
 	// Caged system users may open connections to the listed places only.
 	Caged map[string][]netip.AddrPort
 	// CDNPorts accept connections from CDNRanges and from this server only.
@@ -65,6 +67,10 @@ table inet rozaneh {
 	chain input {
 		type filter hook input priority filter - 5; policy accept;
 		iifname "rz*" ct state established,related accept
+{{- if .PublicPorts}}
+		iifname "rz*" ip daddr != { {{v4 .Private}} } tcp dport { {{range .PublicPorts}}{{.}}, {{end}}} accept
+		iifname "rz*" ip6 daddr != { {{v6 .Private}} } tcp dport { {{range .PublicPorts}}{{.}}, {{end}}} accept
+{{- end}}
 		iifname "rz*" drop
 {{- if .CDNPorts}}
 		iif lo accept

@@ -8,6 +8,7 @@ import { Switch } from "../ui/form";
 import { Ask, Card, Page, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { ServiceWord } from "./overview";
+import { serviceName } from "../ui/service";
 
 export function ServicesPage() {
   const { t } = useSpeech();
@@ -22,7 +23,7 @@ export function ServicesPage() {
               <li key={s.id}>
                 <div className="grow">
                   <a className="link" dir="auto" href={to("services", s.id)}>
-                    {s.id === "dns" ? t("service.dns") : s.name}
+                    {serviceName(t, s)}
                   </a>
                   <p className="soft small">
                     {t(`good.${s.id}` as Key)} {t("service.resistance", { level: t(`resistance.${s.resistance}` as Key) })}
@@ -70,7 +71,7 @@ export function ServiceSwitch({ service: s, reload }: { service: ServiceStatus; 
   const { say, attempt } = useNotices();
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
-  const name = s.id === "dns" ? t("service.dns") : s.name;
+  const name = serviceName(t, s);
   const turn = async (on: boolean) => {
     await ask(api.PUT("/services/{id}", { params: { path: { id: s.id } }, body: { on } }));
     say(on ? "service.nowOn" : "service.nowOff", { name });

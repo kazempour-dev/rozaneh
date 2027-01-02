@@ -1853,6 +1853,26 @@
         ],
         "type": "object"
       },
+      "TelegramLink": {
+        "additionalProperties": false,
+        "properties": {
+          "link": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "qr": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "link",
+          "qr"
+        ],
+        "type": "object"
+      },
       "ToVersionBody": {
         "additionalProperties": false,
         "properties": {
@@ -2117,12 +2137,22 @@
           },
           "qr": {
             "type": "string"
+          },
+          "telegram": {
+            "items": {
+              "$ref": "#/components/schemas/TelegramLink"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "required": [
           "page",
           "qr",
-          "profiles"
+          "profiles",
+          "telegram"
         ],
         "type": "object"
       },

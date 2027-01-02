@@ -121,9 +121,37 @@ func New(ctx context.Context, s *store.Store, config Config, a Agent) (*Core, er
 	}
 	c.state.Listen, c.state.Path = config.Listen, config.Path
 	c.state.assignPorts()
-	c.state.addMissing()
+	if err := c.offer(ctx, c.state.addMissing()); err != nil {
+		return nil, err
+	}
 	c.state.Recommended.completePorts(c.state.Settings)
 	return c, s.Put(ctx, stateDocument, c.state)
+}
+
+// offer puts the services of a new version into the bundles that had them from
+// the start in that version, so that people need nothing but their old page.
+func (c *Core) offer(ctx context.Context, fresh []model.ServiceID) error {
+	if len(fresh) == 0 {
+		return nil
+	}
+	stored, err := c.bundles(ctx)
+	if err != nil {
+		return err
+	}
+	for _, usual := range model.BuiltinBundles() {
+		b, ok := stored[usual.ID]
+		for _, id := range fresh {
+			if ok && !usual.All && usual.Includes(id) && !b.Includes(id) {
+				b.Services = append(b.Services, id)
+			}
+		}
+		if ok && len(b.Services) > len(stored[usual.ID].Services) {
+			if err := c.Store.SaveBundle(ctx, b); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // State returns a copy of the state.

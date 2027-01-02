@@ -34,6 +34,10 @@ When you change the domains of the DNS path or replace a link, the person needs 
 
 There is no app for the DNS path on the iPhone. Computers use the command-line program of SlipNet.
 
+## Prepare the Telegram proxy too
+
+For a family that only wants Telegram, the [Telegram proxy](13-telegram.md) is the simplest way. Its links are on the personal page and in this kit. When the internet abroad is closed, only the link through the server in Iran works.
+
 ## 3. When it happens
 
 1. If you can reach the panel, turn on *Shutdown mode* on the home page. Messaging gets priority, heavy traffic is slowed down for everyone, and the DNS path stays open.

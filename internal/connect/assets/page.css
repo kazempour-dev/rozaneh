@@ -43,6 +43,7 @@ form { display: grid; gap: 10px; }
 .position { font-weight: 700; color: var(--text); }
 .kit { border-radius: 16px; background: #E9A23B; color: #10292E; padding: 20px; }
 .kit h2 { font-weight: 800; }
+.telegram { border-radius: 16px; background: var(--card); border: 1px solid var(--line); padding: 18px; }
 .warning { border-radius: 16px; background: var(--card); border: 1.5px solid #E9A23B; padding: 18px; }
 .copybox { display: grid; gap: 8px; }
 textarea { width: 100%; padding: 10px; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); color: var(--text); font: 14px/1.5 monospace; resize: vertical; }

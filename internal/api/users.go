@@ -57,6 +57,15 @@ type UserLinks struct {
 	Page     string          `json:"page"`
 	QR       string          `json:"qr"`
 	Profiles []links.Profile `json:"profiles"`
+	// Telegram are the links for the Telegram app alone, one for each server.
+	Telegram []TelegramLink `json:"telegram"`
+}
+
+// TelegramLink opens the proxy in the Telegram app.
+type TelegramLink struct {
+	Name string `json:"name"`
+	Link string `json:"link"`
+	QR   string `json:"qr"`
 }
 
 type userInput struct {
@@ -181,7 +190,15 @@ func (a *API) userOperations(h huma.API) {
 		}
 		profiles, err := a.Core.Profiles(ctx, u)
 		page := a.Core.PageAddress(u)
-		return reply(UserLinks{Page: page, QR: qr(page), Profiles: profiles}, err)
+		result := UserLinks{Page: page, QR: qr(page), Profiles: []links.Profile{}, Telegram: []TelegramLink{}}
+		for _, p := range profiles {
+			if p.Service == model.Telegram {
+				result.Telegram = append(result.Telegram, TelegramLink{Name: p.Name, Link: p.Text, QR: qr(p.Text)})
+			} else {
+				result.Profiles = append(result.Profiles, p)
+			}
+		}
+		return reply(result, err)
 	})
 	register(h, read, http.MethodGet, "/bundles", "listBundles", func(ctx context.Context, _ *none) (*body[[]model.Bundle], error) {
 		return reply(a.Core.Store.Bundles(ctx))

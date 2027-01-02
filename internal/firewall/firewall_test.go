@@ -70,7 +70,22 @@ func TestCage(t *testing.T) {
 func full() Rules {
 	return Rules{
 		Networks: ranges("10.99.0.0/18", "fd00:1::/64"), Confined: []string{"alice"}, LocalPorts: []uint16{5000},
-		NoTorrents: true, Filter: netrule.Ads,
+		NoTorrents: true, Filter: netrule.Ads, PublicPorts: []uint16{6000},
+	}
+}
+
+// A phone with the VPN on comes to the proxy of the same server through the tunnel.
+func TestPublicPorts(t *testing.T) {
+	r := full()
+	r.PublicPorts = []uint16{7000}
+	text, err := r.Render()
+	if err != nil {
+		t.Fatal(err)
+	}
+	chain, _, _ := strings.Cut(text[strings.Index(text, "chain input"):], "}\n	chain")
+	accept, drop := strings.Index(chain, "tcp dport { 7000, } accept"), strings.Index(chain, `iifname "rz*" drop`)
+	if accept < 0 || drop < accept || strings.Count(chain, "7000") != 2 || !strings.Contains(chain, `ip daddr != { 0.0.0.0/8, 10.0.0.0/8`) {
+		t.Errorf("wrong rules:\n%s", chain)
 	}
 }
 

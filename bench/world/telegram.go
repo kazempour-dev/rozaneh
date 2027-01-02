@@ -17,7 +17,9 @@ const botToken = "123456:bench-bot"
 type telegram struct {
 	mu      sync.Mutex
 	updates []map[string]any
-	heard   []map[string]any
+	// read is how many updates the bot has confirmed. Telegram forgets those.
+	read  int
+	heard []map[string]any
 }
 
 func (g *telegram) handler() http.Handler {
@@ -65,7 +67,8 @@ func (g *telegram) handler() http.Handler {
 func (g *telegram) wait(r *http.Request, offset int, patience time.Duration) []map[string]any {
 	for end := time.Now().Add(patience); ; {
 		g.mu.Lock()
-		fresh := append([]map[string]any{}, g.updates[min(max(offset-1, 0), len(g.updates)):]...)
+		g.read = min(max(offset-1, g.read), len(g.updates))
+		fresh := append([]map[string]any{}, g.updates[g.read:]...)
 		g.mu.Unlock()
 		if len(fresh) > 0 || time.Now().After(end) || r.Context().Err() != nil {
 			return fresh

@@ -122,7 +122,7 @@ func server(t *testing.T, system string) (p *panel, world machine, u api.User) {
 	p.switchOn(model.OpenConnect, model.OpenVPN)
 	addDNSDomain(t, p, world, "quiet.bench")
 	p.healthy()
-	return p, world, p.addUser("somebody", model.Reality, model.XHTTP, model.Trojan, model.Hysteria2, model.AmneziaWG, model.OpenConnect, model.OpenVPN, model.DNS)
+	return p, world, p.addUser("somebody", model.Reality, model.XHTTP, model.Trojan, model.Hysteria2, model.AmneziaWG, model.OpenConnect, model.OpenVPN, model.DNS, model.Telegram)
 }
 
 // TestOnlineEdge joins a server in Iran with the command of the panel and then

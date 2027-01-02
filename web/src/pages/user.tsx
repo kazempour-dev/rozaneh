@@ -7,6 +7,7 @@ import { go, to } from "../route";
 import { Ask, Card, CopyBox, Flow, Page, QR, useCopy, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { Devices, Until, Usage, UserState } from "./users";
+import { TelegramLinks } from "./telegram-links";
 import { BundlesLink, useBundleName, useBundles, UserForm } from "./user-form";
 
 export function NewUserPage() {
@@ -219,30 +220,39 @@ function Links({ id, state }: { id: string; state: User["state"] }) {
   const { data, error, reload } = useQuery(question);
   if (!data) return <Waiting error={error} retry={reload} />;
   const profiles = list(data.profiles);
+  const telegram = list(data.telegram);
   return (
-    <Card title={t("links")}>
-      <p>{t("links.text")}</p>
-      <CopyBox text={data.page} label={t("links")} />
-      <div className="row">
-        <QR svg={data.qr} label={t("links.qr")} />
-        <p className="soft grow">{t("links.qr.text")}</p>
-      </div>
-      {state !== "active" && <p className="bad">{t("links.closed")}</p>}
-      <p className="note">{t("links.kit")}</p>
-      <details>
-        <summary>{t("links.each")}</summary>
-        <p className="soft">{t("links.each.text")}</p>
-        <p className="help">{t("links.apps")}</p>
-        {profiles.length === 0 && <p>{t("links.none")}</p>}
-        <ul className="lines">
-          {profiles.map((p) => (
-            <li key={p.name + p.kind}>
-              <ProfileBox profile={p} />
-            </li>
-          ))}
-        </ul>
-      </details>
-    </Card>
+    <>
+      <Card title={t("links")}>
+        <p>{t("links.text")}</p>
+        <CopyBox text={data.page} label={t("links")} />
+        <div className="row">
+          <QR svg={data.qr} label={t("links.qr")} />
+          <p className="soft grow">{t("links.qr.text")}</p>
+        </div>
+        {state !== "active" && <p className="bad">{t("links.closed")}</p>}
+        <p className="note">{t("links.kit")}</p>
+        <details>
+          <summary>{t("links.each")}</summary>
+          <p className="soft">{t("links.each.text")}</p>
+          <p className="help">{t("links.apps")}</p>
+          {profiles.length === 0 && <p>{t("links.none")}</p>}
+          <ul className="lines">
+            {profiles.map((p) => (
+              <li key={p.name + p.kind}>
+                <ProfileBox profile={p} />
+              </li>
+            ))}
+          </ul>
+        </details>
+      </Card>
+      {telegram.length > 0 && (
+        <Card title={t("service.telegram")}>
+          <p>{t("telegram.links.text")}</p>
+          <TelegramLinks links={telegram} />
+        </Card>
+      )}
+    </>
   );
 }
 

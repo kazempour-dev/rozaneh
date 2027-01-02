@@ -30,6 +30,7 @@ Never used a server? Start with [Choose a server](docs/en/01-server.md). No inte
 - **Several ways at once.** When one is closed, traffic moves to another by itself. Each way is tested with real data, not only with an open port.
 - **A second server in Iran, if you want.** Joined with one pasted command, even when it cannot reach abroad. Rozaneh chooses the tunnel, or you do.
 - **Automatic or by hand.** Rozaneh makes tested configurations, or you build your own with VLESS, Trojan and Shadowsocks. Your name or channel can stand on every link.
+- **A proxy for Telegram.** Whoever needs Telegram only connects it with one tap and no VPN, also through the server in Iran.
 - **Ready for a shutdown.** A slow path inside DNS for text messages, and a file for every user that opens without internet.
 - **Hidden behind a domain.** Selected services can run behind a CDN, on the server abroad and on the one in Iran.
 - **Easy to manage, easy to remove.** The command `rozaneh` on the server opens a short menu: the address and username, a new password, backup, update, and uninstalling.
@@ -61,6 +62,7 @@ Rozaneh stores no addresses of users, no visited sites and no DNS queries, and i
 | Trojan | It looks like an ordinary secure site | high | yes |
 | Hysteria 2 | Good for a connection that comes and goes | medium | no |
 | AmneziaWG | Fast, and good for calls | medium | no |
+| Telegram proxy | Telegram without a VPN, except calls | medium | no |
 | OpenConnect | Works with well-known company apps | medium | no |
 | Shadowsocks | For old apps; off until you turn it on | low | no |
 | OpenVPN | Available everywhere, but easy to block | low | no |
@@ -84,6 +86,7 @@ Between your servers: GOST (TLS and WebSocket), rathole, BackPack, Hysteria 2 an
 10. [Problems and fixes](docs/en/10-problems.md)
 11. [Safety for you and your users](docs/en/11-safety.md)
 12. [A Telegram bot for the owner](docs/en/12-bot.md)
+13. [Telegram proxy](docs/en/13-telegram.md)
 
 The panel contains the same guides, so they open without GitHub too.
 

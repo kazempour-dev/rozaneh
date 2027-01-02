@@ -255,11 +255,11 @@ func (s *Settings) completePorts(from Settings) {
 var portsOf = map[model.ServiceID][]PortName{
 	model.Reality: {PortReality}, model.XHTTP: {PortXHTTP, PortXHTTPHidden}, model.Trojan: {PortTrojan, PortTrojanHidden},
 	model.Hysteria2: {PortHysteria2}, model.Shadowsocks: {PortShadowsocks}, model.AmneziaWG: {PortAmneziaWG}, model.OpenConnect: {PortOpenConnect},
-	model.OpenVPN: {PortOpenVPNUDP, PortOpenVPNTCP},
+	model.OpenVPN: {PortOpenVPNUDP, PortOpenVPNTCP}, model.Telegram: {PortTelegram},
 }
 
 func linksChange(old, wanted Settings, id model.ServiceID) bool {
-	if (id == model.Reality || id == model.XHTTP) && old.RealityTarget != wanted.RealityTarget {
+	if (id == model.Reality || id == model.XHTTP || id == model.Telegram) && old.RealityTarget != wanted.RealityTarget {
 		return true
 	}
 	return slices.ContainsFunc(portsOf[id], func(p PortName) bool { return old.Ports[p] != wanted.Ports[p] })

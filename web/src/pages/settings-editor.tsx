@@ -109,7 +109,7 @@ function Preview({ effects, close, run }: { effects: Effect[]; close: () => void
       <ul className="text">
         {effects.length === 0 && <li>{t("preview.nothing")}</li>}
         {effects.map((e) => (
-          <li key={e.kind + (e.service ?? "")}>{t(`effect.${e.kind}` as Key, { name: names[e.service ?? ""] ?? t("service.dns") })}</li>
+          <li key={e.kind + (e.service ?? "")}>{t(`effect.${e.kind}` as Key, { name: names[e.service ?? ""] ?? t(e.service === "telegram" ? "service.telegram" : "service.dns") })}</li>
         ))}
       </ul>
       <p className="soft">{t("preview.undo")}</p>

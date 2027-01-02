@@ -274,6 +274,7 @@ type index struct {
 	Title, Left                string
 	Devices                    []option
 	Way                        *shownWay
+	Telegram                   []telegramLink
 	Next, Kit, Other, Download string
 	Subscriptions              []option
 	Trusted                    bool
@@ -290,6 +291,23 @@ type shownWay struct {
 	Logins         []links.Profile
 	Trust          string
 	CommandLine    bool
+}
+
+// telegramLink is the proxy of the Telegram app on one server.
+type telegramLink struct {
+	Name, Text string
+	Tap        template.URL
+	QR         template.HTML
+}
+
+func (v *view) telegram() []telegramLink {
+	var list []telegramLink
+	for _, p := range v.page.Profiles {
+		if p.Service == model.Telegram {
+			list = append(list, telegramLink{p.Name, p.Text, template.URL(p.Text), qr(p.Text)}) //nolint:gosec // Built from generated links, never from input.
+		}
+	}
+	return list
 }
 
 type namedFile struct{ Name, URL string }
@@ -328,6 +346,7 @@ func (v *view) index() index {
 			d.Next = v.link("", v.language, n+1)
 		}
 	}
+	d.Telegram = v.telegram()
 	host := "https://" + v.request.Host + v.base
 	d.Subscriptions = []option{
 		{Name: v.T("sub.base64"), ID: host + "sub"}, {Name: v.T("sub.singbox"), ID: host + "sing-box"}, {Name: v.T("sub.clash"), ID: host + "clash"},

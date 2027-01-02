@@ -282,6 +282,8 @@ func TestCareForUsers(t *testing.T) {
 	if x := s.hears("Paused"); !x.offers("resume:" + u.ID) {
 		t.Errorf("a paused user offers %+v", x.buttons)
 	}
+	s.tap(owner, "telegram:"+u.ID)
+	s.hears("has no Telegram proxy")
 	s.tap(owner, "renew:"+u.ID)
 	s.hears("60 days, from the first connection")
 
