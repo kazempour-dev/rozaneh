@@ -14,6 +14,7 @@ The server in Iran is updated from the panel, and all tunnels are tested with on
 - The race detector found another: a server in Iran read its configuration while a new one was being written
 - `TestEdgeOrders` updated a server in Iran over a slow way that broke in the middle of the download, refused an archive that had been changed, and tested all six tunnels in 51 seconds
 - The check of signatures inside Rozaneh has tests with the published files of 0.2.0
+- After the release, in virtual machines with Ubuntu 24.04: the published 0.3.0 was installed on an empty system. A server abroad and a server in Iran of the published 0.2.0 were updated one after the other, the second with a new command; they stayed connected at every step, and the button tested the five tunnels between them
 - **Not tested:** the button with a published release, which is possible only from the release after 0.3.0, because its bench uses a test key; and this version on real servers, on real slow networks or from inside Iran
 
 ## Version 0.2.0
