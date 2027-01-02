@@ -12,7 +12,8 @@ A proxy for Telegram, a bot for the owner with alerts and backups, Iranian sites
 - All tests of `make bench`: PASS. In the full run, `TestBot` failed because its search for the token found its own command; the pattern was corrected and the test passed when it was repeated. Before the full run, `TestTelegram` failed because it tried a user who had not reached the proxy yet; the test now waits for them
 - `TestTelegram` uses an app and a data centre of the bench, not the real ones. It moved data directly, inside AmneziaWG, through the server in Iran, and through it with only DNS left. It paused a user, renewed a secret, counted the devices, and visited the port as a stranger, who saw the real site
 - `TestBot` talks to an imitation of the interface for bots
-- **Not tested:** the proxy with the real Telegram app and the real Telegram servers, the bot with the real Telegram, and this version on real servers or from inside Iran
+- After the release, in virtual machines with Ubuntu 24.04: the published 0.2.0 was installed on an empty system, and the published 0.1.6 was updated to it. Through the proxy of the new installation, the first question of the Telegram protocol reached all five real data centres, and each gave the right answer
+- **Not tested:** the proxy with the real Telegram app, the bot with the real Telegram, and this version on real servers or from inside Iran
 
 ## Version 0.1.6
 
