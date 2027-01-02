@@ -313,8 +313,8 @@ func TestBot(t *testing.T) {
 	if list := stranger.heard(); len(list) != 1 {
 		t.Errorf("a stranger got %d answers: %v", len(list), list)
 	}
-	// The journal also holds the commands of this test.
-	if out, _ := exit.try("grep -ral bench-bot /var/lib/rozaneh /etc/rozaneh /run; journalctl --no-pager -u 'rozaneh*' | grep bench-bot"); strings.TrimSpace(out) != "" {
+	// The journal and /run also hold the commands of this test, so the pattern does not match itself.
+	if out, _ := exit.try("grep -ral 'bench-bo[t]' /var/lib/rozaneh /etc/rozaneh /run; journalctl --no-pager -u 'rozaneh*' | grep 'bench-bo[t]'"); strings.TrimSpace(out) != "" {
 		t.Errorf("the token lies readable on the server: %s", out)
 	}
 	p.do("DELETE", "/bot", nil, nil)

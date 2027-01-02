@@ -1,8 +1,18 @@
 # Progress
 
-Updated on 2027-01-01. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
+Updated on 2027-01-02. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
 
 `v0.1.0` is published as a pre-release from commit `3222e09`.
+
+## Version 0.2.0
+
+A proxy for Telegram, a bot for the owner with alerts and backups, Iranian sites without the VPN, filters for torrents and names, plans, and several users at once.
+
+- `make check` and `make web-test` (130 tests): PASS
+- All tests of `make bench`: PASS. In the full run, `TestBot` failed because its search for the token found its own command; the pattern was corrected and the test passed when it was repeated. Before the full run, `TestTelegram` failed because it tried a user who had not reached the proxy yet; the test now waits for them
+- `TestTelegram` uses an app and a data centre of the bench, not the real ones. It moved data directly, inside AmneziaWG, through the server in Iran, and through it with only DNS left. It paused a user, renewed a secret, counted the devices, and visited the port as a stranger, who saw the real site
+- `TestBot` talks to an imitation of the interface for bots
+- **Not tested:** the proxy with the real Telegram app and the real Telegram servers, the bot with the real Telegram, and this version on real servers or from inside Iran
 
 ## Version 0.1.6
 
@@ -64,4 +74,4 @@ A domain for the server in Iran, Ubuntu 26.04, BBR between the servers, a menu o
 ## Next
 
 - Try the release by hand on real servers and phones, and collect what fails.
-- The items for `v0.2.0` have not been started.
+- More tunnels to the server in Iran have been compared, and none has been chosen yet.
