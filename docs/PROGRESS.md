@@ -6,7 +6,7 @@ Updated on 2027-01-02. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
 
 ## Version 0.3.0
 
-Not published yet. The server in Iran is updated from the panel, and all tunnels are tested with one button.
+The server in Iran is updated from the panel, and all tunnels are tested with one button.
 
 - `make check` and `make web-test` (138 tests): PASS
 - All tests of `make bench`: PASS, in several runs. In the full run, `TestOnlineEdge/devices` failed in its cleaning up: it stopped a connection that had already ended with the access of the user, as it should. The test was corrected and passed when it was repeated
