@@ -105,6 +105,21 @@ func (p *Path) Quality(w Weights) Quality {
 
 func milliseconds(d time.Duration) float64 { return float64(d) / float64(time.Millisecond) }
 
+const (
+	// typical is the size of a page with pictures. Opening it takes some round trips first.
+	typical    = 1 << 20
+	roundTrips = 4
+)
+
+// Cost estimates the seconds that a typical page needs over a tested path. Loss
+// counts more than its share, because every lost packet makes the others wait.
+func Cost(q Quality, bytesPerSecond int64) float64 {
+	if !q.Alive || bytesPerSecond <= 0 {
+		return math.Inf(1)
+	}
+	return (roundTrips*q.RTT.Seconds() + typical/float64(bytesPerSecond)) * (1 + q.Loss/10)
+}
+
 // Candidate is a path that the chooser can pick.
 type Candidate struct {
 	Name    string

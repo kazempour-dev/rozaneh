@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.3.0
+
+- The server in Iran is updated with a button on the page *Tunnels*. The new version travels through the tunnel and goes on where it stopped when the way breaks. The server in Iran checks the signature by itself, and returns to the old version if the new one is not healthy
+- A test of all tunnels: delay, loss and speed in both directions, the best tunnel first. One button puts the tunnels in this order
+- Updates no longer download the program cosign, which saves 148 MB each time. The signature is checked as before, inside Rozaneh
+- An update no longer returns to the old version only because the network blocks one of the tunnels. Until now, a server in Iran whose network closes UDP could not be updated at all
+- A server in Iran reads its configuration safely while a new one arrives
+
+**After the update,** versions before 0.3.0 on the server in Iran do not know the button yet. Update the server abroad first, then make a new command on the page *Tunnels* and run it on the server in Iran. This is the last time.
+
 ## 0.2.0
 
 - A proxy for Telegram, in Rozaneh itself: messages, photos and videos without a VPN, also through the server in Iran and all of its tunnels. Every user has a secret of their own with the same limits, and a button on the personal page and in the shutdown kit opens Telegram with it. To others it looks like an ordinary secure site. Calls do not pass through a Telegram proxy

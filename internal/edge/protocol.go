@@ -17,6 +17,7 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/certs"
 	"github.com/kazempour-dev/rozaneh/internal/core"
+	"github.com/kazempour-dev/rozaneh/internal/release"
 )
 
 // Invitation is what the edge gets together with the program.
@@ -30,6 +31,8 @@ type Invitation struct {
 	Name        string `json:"name"`
 	// Secret is set in offline invitations. It is worth nothing after its first use.
 	Secret string `json:"secret,omitempty"`
+	// Source is the mirror that signs new versions, when the exit has one of its own.
+	Source release.Source `json:"source,omitzero"`
 }
 
 // The requests between edge and exit. The edge always asks.
@@ -46,10 +49,13 @@ type (
 		// Revision is what the edge has applied.
 		Revision string          `json:"revision"`
 		Report   core.EdgeReport `json:"report"`
+		// Received is the last order that the edge has taken.
+		Received string `json:"received,omitempty"`
 	}
 	syncAnswer struct {
 		Revision string           `json:"revision"`
 		Config   *core.EdgeConfig `json:"config,omitempty"`
+		Order    *Order           `json:"order,omitempty"`
 	}
 )
 
@@ -57,7 +63,9 @@ const (
 	pathPair = "/v1/pair"
 	pathSync = "/v1/sync"
 	// holdTime is how long the exit waits for a change before it answers.
-	holdTime    = 15 * time.Second
+	holdTime = 15 * time.Second
+	// holdBusy is the same while the panel shows how something goes on.
+	holdBusy    = 3 * time.Second
 	requestTime = 40 * time.Second
 	maxBody     = 4 << 20
 )

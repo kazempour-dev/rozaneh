@@ -188,6 +188,68 @@ test("every tunnel is shown, also when an old server in Iran does not know it", 
   await inspect(page);
 });
 
+test("a server in Iran is updated from the panel", async ({ inside: page, t }, info) => {
+  let update: object | undefined;
+  let asked = 0;
+  let change: object = { behind: true, version: "0.2.0", obeys: false };
+  await page.route("**/api/edges", async (route) => {
+    const list = (await (await route.fetch()).json()) as object[];
+    await route.fulfill({ json: list.map((e) => ({ ...e, ...change, update })) });
+  });
+  await page.route("**/api/edges/*/update", async (route) => {
+    asked++;
+    update = { state: "downloading", version: "9.0.0", percent: 42 };
+    await route.fulfill({ status: 204 });
+  });
+  await open(page, "tunnels");
+  await expect(page.getByText(t("edge.behind.last"))).toBeVisible();
+  await expect(button(page, t("edge.update"))).toHaveCount(0);
+
+  change = { behind: true, version: "0.3.0", obeys: true };
+  await page.reload();
+  await expect(page.getByText(t("edge.behind"))).toBeVisible();
+  await button(page, t("edge.update")).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(t("edge.update.text"))).toBeVisible();
+  await dialog.getByRole("button", { name: t("edge.update") }).click();
+  await expect(page.getByText(t("update.state.downloading", { version: "9.0.0" }))).toBeVisible();
+  expect(asked).toBe(1);
+  await expect(button(page, t("edge.update"))).toHaveCount(0);
+  await page.screenshot({ path: `../test-results/pages/${info.project.name}/edge-update.png`, fullPage: true });
+  await inspect(page);
+
+  update = { state: "failed", version: "9.0.0", percent: 0, error: "no signature" };
+  await expect(page.getByText(t("update.state.failed", { version: "9.0.0" }))).toBeVisible({ timeout: 15_000 });
+  await expect(button(page, t("edge.update"))).toBeVisible();
+  change = { behind: false };
+  await expect(button(page, t("edge.update"))).toHaveCount(0, { timeout: 15_000 });
+});
+
+test("the test of the tunnels gives their order", async ({ inside: page, t }, info) => {
+  let sent: { tunnels: { kind: string; on: boolean }[] } | undefined;
+  let tests = 0;
+  await page.route("**/api/edges/*/test", async (route) => {
+    tests++;
+    await route.fulfill({ status: 204 });
+  });
+  await page.route("**/api/edges/*/tunnels", async (route) => {
+    sent = route.request().postDataJSON() as typeof sent;
+    await route.fulfill({ status: 204 });
+  });
+  await open(page, "tunnels");
+  await page.getByText(t("test"), { exact: true }).click();
+  const rows = page.locator("details", { hasText: t("test.text") }).locator("tbody tr");
+  await expect(rows).toHaveCount(6);
+  await expect(rows.first()).toContainText(t("path.backpack"));
+  await expect(rows.last()).toContainText(t("path.dns"));
+  await page.screenshot({ path: `../test-results/pages/${info.project.name}/edge-test.png`, fullPage: true });
+  await inspect(page);
+  await button(page, t("test.do")).click();
+  await expect.poll(() => tests).toBe(1);
+  await button(page, t("test.apply")).click();
+  await expect.poll(() => sent?.tunnels.map((c) => c.kind)).toEqual(["backpack", "gost", "rathole", "gost-ws", "hysteria2", "dns"]);
+});
+
 test("a new bundle can be made and deleted", async ({ inside: page, t, isMobile }) => {
   const name = `Letters-${isMobile}`;
   await open(page, "users/bundles");

@@ -70,6 +70,7 @@ func Run(ctx context.Context, dir string, config core.Config, helper core.Agent)
 		maker: &handout.Maker{Source: source, Cache: filepath.Join(dir, "cache")},
 		pages: connect.New(c), site: site.Handler(c.SiteSeed(), time.Now().Year()),
 	}
+	s.exit.Source, s.exit.Releases = source, s.maker
 	s.bot = bot.New(c, dir, func() string { return s.api.Latest() })
 	s.api = &api.API{Bot: s.bot, Core: c, Auth: s.auth, Exit: s.exit, Source: source, Maker: s.maker, Dir: dir, Key: key, Restart: stop}
 	if s.admin, err = s.adminHandler(); err != nil {

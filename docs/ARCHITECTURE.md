@@ -72,6 +72,14 @@ The CDN connects to the edge on ports of its own, and the edge relays them like 
 
 `xray.Shape` describes protocol, transport, security and flow, and refuses combinations that no app can use or that have no encryption. From one list in the settings, the panel makes the inbounds of Xray, the links for every kind of app, the ports and the services of the edges. Each configuration keeps its number, so a change of one never moves another.
 
+## Orders for an edge
+
+Besides its configuration, an edge takes two kinds of orders over the control connection: update, and test all tunnels. The exit keeps an order in memory until the edge has confirmed its number, for two minutes at most.
+
+For an update, the exit gets the signed files of its own version from the release, and the edge fetches them over a connection of its own, through a tunnel if one works. The process of the edge has no rights to install anything. It puts the files into its inbox and asks the agent, which copies them, checks signature and checksum of the copies, and then does what every update does: switch, wait until all is healthy, or go back.
+
+For a test, the edge uses a second built-in service of the ingress next to the probe. It moves random bytes in one direction, limited by size and time. `score.Cost` turns delay, loss and speed into the order that the panel shows.
+
 ## Pairing
 
 *Online:* the panel shows a command with a single-use code. The edge fetches the script and binaries from the exit itself, over TLS that is either publicly trusted or pinned by the certificate inside the command. Both sides prove knowledge of the code over each other's key, and pin those keys from then on.

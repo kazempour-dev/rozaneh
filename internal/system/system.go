@@ -5,6 +5,7 @@ package system
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net"
@@ -30,8 +31,10 @@ const (
 	ConfigDir  = "/etc/rozaneh/"
 	ConfigFile = ConfigDir + "config.json"
 	DataDir    = "/var/lib/rozaneh"
-	unitDir    = "/etc/systemd/system/"
-	account    = agent.PanelGroup
+	// InboxDir is where an edge puts a version that the server abroad has sent.
+	InboxDir = DataDir + "/inbox"
+	unitDir  = "/etc/systemd/system/"
+	account  = agent.PanelGroup
 )
 
 // Role is what this server does.
@@ -204,6 +207,18 @@ CapabilityBoundingSet=~CAP_SYS_BOOT CAP_SYS_TIME CAP_MAC_ADMIN CAP_MAC_OVERRIDE 
 [Install]
 WantedBy=multi-user.target
 `
+
+// WriteSource remembers who signs new versions. Without a mirror, it is the project.
+func WriteSource(s release.Source) error {
+	if s.Mirror == "" {
+		return os.RemoveAll(release.SourceFile)
+	}
+	data, err := json.Marshal(s)
+	if err != nil {
+		return err
+	}
+	return WriteConfig(release.SourceFile, data)
+}
 
 // Start writes the own units and starts them again.
 func Start(ctx context.Context, role Role) error {

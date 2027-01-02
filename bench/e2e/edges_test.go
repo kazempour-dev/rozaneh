@@ -19,6 +19,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
 	"github.com/kazempour-dev/rozaneh/internal/edge"
 	"github.com/kazempour-dev/rozaneh/internal/model"
+	"github.com/kazempour-dev/rozaneh/internal/release"
 )
 
 // failover is the limit of the brief for finding another path.
@@ -471,5 +472,21 @@ func TestOfflineEdge(t *testing.T) {
 	p.waitForPaths(t, edge2Addr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.BackPack)
 	xrayClient(t, client, p.profile(u.ID, model.Reality, "Iran").Text)
 	must(t, client, "through a server that cannot call out", socks, exitAddr)
+	client.disconnect()
+
+	p.do("POST", "/versions/update", map[string]string{"version": nextVersion}, nil)
+	p.waitForVersion(nextVersion, release.Done)
+	eventually(t, 2*time.Minute, "the edge speaks to the new version", func() error {
+		e, err := p.edge(edge2Addr)
+		if err != nil || !e.Online || !e.Behind {
+			return fmt.Errorf("online %v, behind %v: %w", e.Online, e.Behind, err)
+		}
+		return nil
+	})
+	p.waitForPaths(t, edge2Addr, tunnel.GOST)
+	p.orderUpdate(t, edge2Addr, release.Done)
+	p.waitForPaths(t, edge2Addr, tunnel.GOST, tunnel.GOSTWS, tunnel.Rathole, tunnel.BackPack)
+	xrayClient(t, client, p.profile(u.ID, model.Reality, "Iran").Text)
+	must(t, client, "after the update of a server that cannot call out", socks, exitAddr)
 	client.disconnect()
 }

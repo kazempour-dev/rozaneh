@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"sync"
 	"text/template"
@@ -24,6 +25,8 @@ import (
 const (
 	InvitationName = "invitation.json"
 	top            = "rozaneh-edge"
+	// releaseSpace is for one archive, with some room to spare.
+	releaseSpace = 250 << 20
 )
 
 // needed are the files of a version that an edge uses.
@@ -80,7 +83,7 @@ func (m *Maker) clean() error {
 		return err
 	}
 	for _, e := range entries {
-		if !strings.HasPrefix(e.Name(), "edge-"+release.Version+"-") {
+		if !strings.HasPrefix(e.Name(), "edge-"+release.Version+"-") && !strings.HasPrefix(e.Name(), releasePrefix()) {
 			err = errors.Join(err, os.RemoveAll(filepath.Join(m.Cache, e.Name())))
 		}
 	}
@@ -92,16 +95,51 @@ func (m *Maker) version(ctx context.Context, arch string) (string, error) {
 	if arch == runtime.GOARCH {
 		return filepath.EvalSymlinks(release.Root + "current")
 	}
-	archive, err := m.Source.Fetch(ctx, release.Version, arch, m.Cache)
+	signed, err := m.release(ctx, arch)
 	if err != nil {
 		return "", err
 	}
+	archive := filepath.Join(signed, release.ArchiveName(release.Version, arch))
 	folder := filepath.Join(m.Cache, arch)
 	if err := errors.Join(os.RemoveAll(folder), release.Unpack(archive, folder)); err != nil {
 		return "", err
 	}
 	_, err = release.Check(folder)
 	return folder, err
+}
+
+func releasePrefix() string { return "release-" + release.Version + "-" }
+
+// Release returns a folder with the signed files of this version, as they were published.
+func (m *Maker) Release(ctx context.Context, arch string) (string, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if !slices.Contains(Archs, arch) {
+		return "", ErrArch
+	}
+	return m.release(ctx, arch)
+}
+
+func (m *Maker) release(ctx context.Context, arch string) (string, error) {
+	folder := filepath.Join(m.Cache, releasePrefix()+arch)
+	if _, err := os.Stat(folder); err == nil {
+		return folder, nil
+	}
+	if err := m.clean(); err != nil {
+		return "", err
+	}
+	if err := release.CheckSpace(m.Cache, releaseSpace); err != nil {
+		return "", err
+	}
+	incoming, err := os.MkdirTemp(m.Cache, releasePrefix())
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(incoming)
+	if _, err := m.Source.Fetch(ctx, release.Version, arch, incoming); err != nil {
+		return "", err
+	}
+	return folder, os.Rename(incoming, folder)
 }
 
 func pack(to io.Writer, folder string, extra map[string][]byte) error {

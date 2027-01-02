@@ -51,6 +51,9 @@ test("pictures of the furnished panel", async ({ inside: page, language, browser
   await take("bot");
 
   await open(page, "tunnels");
+  const measured = page.locator("details").filter({ hasText: t("test.text") });
+  await measured.locator("summary").click();
+  await part("tunnel-test", measured);
   const choice = page.locator("details").filter({ hasText: `${t("tunnelMode")}: ` });
   await choice.locator("summary").click();
   await page.getByRole("radio", { name: t("tunnelMode.manual") }).check();

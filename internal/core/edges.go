@@ -16,6 +16,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
 	"github.com/kazempour-dev/rozaneh/internal/relay"
+	"github.com/kazempour-dev/rozaneh/internal/release"
 	"github.com/kazempour-dev/rozaneh/internal/secret"
 	"github.com/kazempour-dev/rozaneh/internal/store"
 )
@@ -80,6 +81,29 @@ type EdgeReport struct {
 	Counts bool `json:"counts"`
 	// Kinds are the tunnels that the edge knows. Versions before the manual mode do not say it.
 	Kinds []tunnel.Kind `json:"kinds,omitempty"`
+	// Arch is the processor of an edge that takes orders. Versions before 0.3.0 do not say it.
+	Arch   string        `json:"arch,omitempty"`
+	Update *UpdateReport `json:"update,omitempty"`
+	Test   *TestReport   `json:"test,omitempty"`
+}
+
+// UpdateReport tells how the update of an edge goes.
+type UpdateReport struct {
+	release.Status
+	// Percent is how much of the new version has arrived.
+	Percent int `json:"percent"`
+}
+
+// TestReport is a measurement of all tunnels that the owner has asked for.
+type TestReport struct {
+	At      time.Time      `json:"at"`
+	Running bool           `json:"running"`
+	Results []relay.Result `json:"results,omitempty"`
+}
+
+// Busy reports whether something goes on that the panel shows live.
+func (r EdgeReport) Busy() bool {
+	return (r.Test != nil && r.Test.Running) || (r.Update != nil && (r.Update.State == release.Downloading || r.Update.State == release.Switching))
 }
 
 // Edges returns all edges with their secrets.
@@ -409,6 +433,24 @@ func (r EdgeReport) limited() EdgeReport {
 	r.Kinds = r.Kinds[:min(len(r.Kinds), len(tunnel.Kinds))]
 	r.Problem = strings.ToValidUTF8(r.Problem[:min(len(r.Problem), maxProblem)], "")
 	r.Version = strings.ToValidUTF8(r.Version[:min(len(r.Version), maxVersion)], "")
+	if r.Arch != "amd64" && r.Arch != "arm64" {
+		r.Arch = ""
+	}
+	if r.Update != nil {
+		u := *r.Update
+		u.Version = strings.ToValidUTF8(u.Version[:min(len(u.Version), maxVersion)], "")
+		u.Error = strings.ToValidUTF8(u.Error[:min(len(u.Error), maxProblem)], "")
+		if !slices.Contains(release.States, u.State) {
+			u.State = release.Failed
+		}
+		r.Update = &u
+	}
+	if r.Test != nil {
+		t := *r.Test
+		t.Results = slices.DeleteFunc(slices.Clone(t.Results), func(x relay.Result) bool { return !known(x.Name) })
+		t.Results = t.Results[:min(len(t.Results), len(tunnel.Kinds))]
+		r.Test = &t
+	}
 	return r
 }
 

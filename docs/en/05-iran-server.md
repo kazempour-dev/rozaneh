@@ -67,6 +67,14 @@ The causes that the panel shows, such as *UDP is probably blocked*, are estimate
 
 Loss on the way matters most for speed. Both servers send with BBR, a method of the Linux kernel that stays fast when packets get lost. In our simulated network with 100 ms delay and 3 % loss, one connection carried 58 Mbit/s with it and 1 Mbit/s without it.
 
+### Test the tunnels
+
+In *Tunnels*, open *Test of the tunnels* below the server and press *Test all tunnels*. The panel measures every tunnel that is switched on by itself: whether it is open, its delay, its loss, and its speed in both directions. This takes about a minute, longer when a tunnel is slow or closed, and uses up to 100 MB of traffic on both servers.
+
+![The result of a test](../images/en-tunnel-test.png)
+
+The best tunnel is at the top. *Use this order* makes the choice manual, in this order. The speed is the one between the two servers, not on the phone of a user, and it changes in busy hours.
+
 ### Choose the tunnels yourself
 
 In *Tunnels*, open *Choice of tunnels* below the server.
@@ -79,6 +87,14 @@ In *Tunnels*, open *Choice of tunnels* below the server.
 Use *Manual* when you know that one tunnel works better in your network. Leave two or three switched on: with a single one, everybody is cut off when it gets blocked. Saving interrupts the connections through this server for a few seconds.
 
 BackPack is a project of its own by Amin Mohammadi: [github.com/AminMGMT/BackPack](https://github.com/AminMGMT/BackPack). Rozaneh runs its program without changes, and the firewall lets it reach nothing but the other server.
+
+## Update the server in Iran
+
+When the server in Iran runs an older version than the server abroad, the panel says so in *Tunnels* and shows the button *Update this server*. The file travels from the server abroad through the tunnel, so the server in Iran does not need GitHub. If the way breaks, the download goes on where it stopped.
+
+The server in Iran checks the signature by itself and installs nothing that this project has not signed. If the new version does not run well, the old one comes back by itself. If the disk has too little space, nothing changes.
+
+**Versions before 0.3.0 do not have this button.** Make a new command for them once and run it on the server in Iran.
 
 ## Only through Iran
 

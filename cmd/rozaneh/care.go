@@ -60,9 +60,11 @@ func status(ctx context.Context, args []string) error {
 
 func update(ctx context.Context, args []string) error {
 	var wanted, file string
+	var received bool
 	err := parse("update", args, func(f *flag.FlagSet) {
 		f.StringVar(&wanted, "version", "", "version to install (default: the newest)")
 		f.StringVar(&file, "file", "", "release archive that you have copied to this server and checked")
+		f.BoolVar(&received, "received", false, "take the --version that the server abroad has sent")
 	})
 	if err != nil {
 		return err
@@ -72,9 +74,12 @@ func update(ctx context.Context, args []string) error {
 		return errNotInstalled
 	}
 	host := system.Host{Role: role}
-	if file != "" {
+	switch {
+	case file != "":
 		wanted, err = release.UpdateFrom(ctx, file, host)
-	} else {
+	case received:
+		err = updateReceived(ctx, wanted, host)
+	default:
 		wanted, err = updateFromSource(ctx, wanted, host)
 	}
 	if errors.Is(err, release.ErrOlder) {
@@ -86,6 +91,14 @@ func update(ctx context.Context, args []string) error {
 	}
 	console.Say("updated", "version", wanted)
 	return nil
+}
+
+func updateReceived(ctx context.Context, version string, host release.Host) error {
+	source, err := release.LoadSource()
+	if err != nil {
+		return err
+	}
+	return release.UpdateReceived(ctx, source, version, system.InboxDir, host)
 }
 
 func updateFromSource(ctx context.Context, wanted string, host release.Host) (string, error) {

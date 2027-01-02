@@ -55,6 +55,9 @@ func join(ctx context.Context, args []string) error {
 	if _, err := system.Prepare(ctx, filepath.Dir(program), system.Edge); err != nil {
 		return err
 	}
+	if err := system.WriteSource(invitation.Source); err != nil {
+		return err
+	}
 	memory, err := edge.OpenMemory(edge.DefaultMemory(system.DataDir))
 	if err != nil {
 		return err

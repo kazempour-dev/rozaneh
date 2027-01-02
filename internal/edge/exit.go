@@ -19,6 +19,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/certs"
 	"github.com/kazempour-dev/rozaneh/internal/code"
 	"github.com/kazempour-dev/rozaneh/internal/core"
+	"github.com/kazempour-dev/rozaneh/internal/release"
 	"github.com/kazempour-dev/rozaneh/internal/secret"
 	"github.com/kazempour-dev/rozaneh/internal/store"
 )
@@ -37,6 +38,10 @@ const (
 
 // Exit is the side of the server abroad.
 type Exit struct {
+	// Source and Releases serve the updates of edges.
+	Source   release.Source
+	Releases Releases
+
 	core *core.Core
 
 	mu      sync.Mutex
@@ -44,11 +49,13 @@ type Exit struct {
 	changed chan struct{}
 	dialing map[string]context.CancelFunc
 	wake    chan struct{}
+	// updates and tests are the orders for each edge.
+	updates, tests map[string]*pending
 }
 
 // NewExit returns the exit side. It learns about changes from the core.
 func NewExit(c *core.Core) *Exit {
-	e := &Exit{core: c, changed: make(chan struct{}), dialing: map[string]context.CancelFunc{}, wake: make(chan struct{}, 1)}
+	e := &Exit{core: c, changed: make(chan struct{}), dialing: map[string]context.CancelFunc{}, wake: make(chan struct{}, 1), updates: map[string]*pending{}, tests: map[string]*pending{}}
 	c.Changed = e.notify
 	return e
 }
@@ -122,7 +129,7 @@ func (e *Exit) Invitation() Invitation {
 	state := e.core.State()
 	return Invitation{
 		Exits:       []string{net.JoinHostPort(state.Address.String(), strconv.Itoa(int(state.Settings.Ports[core.PortControl])))},
-		Certificate: state.ControlPair.Chain, Name: nameOf(state.ControlPair),
+		Certificate: state.ControlPair.Chain, Name: nameOf(state.ControlPair), Source: e.Source,
 	}
 }
 
@@ -271,6 +278,7 @@ func (e *Exit) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("POST "+pathPair, e.pair)
 	mux.HandleFunc("POST "+pathSync, e.sync)
+	mux.HandleFunc("GET "+pathRelease+"{name}", e.release)
 	return mux
 }
 
@@ -319,32 +327,39 @@ func (e *Exit) pair(w http.ResponseWriter, r *http.Request) {
 	write(w, pairAnswer{Proof: proof("exit", known, cert.Raw, own.Raw)})
 }
 
-func (e *Exit) sync(w http.ResponseWriter, r *http.Request) {
+// known returns the edge that asks. Everybody else gets an answer here.
+func (e *Exit) known(w http.ResponseWriter, r *http.Request) (core.Edge, bool) {
 	_, key, ok := edgeKey(r)
+	edges, err := e.core.Edges(r.Context())
+	if err != nil {
+		http.Error(w, "internal error", http.StatusInternalServerError)
+		return core.Edge{}, false
+	}
+	for _, x := range edges {
+		if ok && x.Key == key {
+			return x, true
+		}
+	}
+	http.Error(w, "unknown", http.StatusForbidden)
+	return core.Edge{}, false
+}
+
+func (e *Exit) sync(w http.ResponseWriter, r *http.Request) {
+	x, ok := e.known(w, r)
 	var request syncRequest
 	if !ok || !read(w, r, &request) {
 		return
 	}
-	edges, err := e.core.Edges(r.Context())
-	if err != nil {
-		http.Error(w, "internal error", http.StatusInternalServerError)
-		return
-	}
-	id := ""
-	for _, x := range edges {
-		if x.Key == key {
-			id = x.ID
-		}
-	}
-	if id == "" {
-		http.Error(w, "unknown", http.StatusForbidden)
-		return
-	}
+	id := x.ID
 	if err := e.core.SaveEdgeReport(r.Context(), id, request.Report); err != nil {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	hold := time.NewTimer(holdTime)
+	wait := holdTime
+	if request.Report.Busy() {
+		wait = holdBusy
+	}
+	hold := time.NewTimer(wait)
 	defer hold.Stop()
 	for {
 		waiter := e.waiter()
@@ -358,14 +373,18 @@ func (e *Exit) sync(w http.ResponseWriter, r *http.Request) {
 			http.Error(w, "internal error", http.StatusInternalServerError)
 			return
 		}
+		answer := syncAnswer{Revision: revision, Order: e.next(id, request.Received)}
 		if revision != request.Revision {
-			write(w, syncAnswer{Revision: revision, Config: &config})
+			answer.Config = &config
+		}
+		if answer.Config != nil || answer.Order != nil {
+			write(w, answer)
 			return
 		}
 		select {
 		case <-waiter:
 		case <-hold.C:
-			write(w, syncAnswer{Revision: revision})
+			write(w, answer)
 			return
 		case <-r.Context().Done():
 			return

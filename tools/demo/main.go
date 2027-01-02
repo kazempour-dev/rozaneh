@@ -239,7 +239,10 @@ func addEdge(ctx context.Context, c *core.Core, s *store.Store) error {
 			}
 		}
 	}
-	report := core.EdgeReport{Version: release.Version, Paths: paths(0), Guards: true, Counts: true, Kinds: tunnel.Kinds}
+	report := core.EdgeReport{
+		Version: release.Version, Arch: "amd64", Paths: paths(0), Guards: true, Counts: true, Kinds: tunnel.Kinds,
+		Test: &core.TestReport{At: now.Add(-20 * time.Minute), Results: measured()},
+	}
 	if err := c.SaveEdgeReport(ctx, e.ID, report); err != nil {
 		return err
 	}
@@ -271,6 +274,16 @@ func paths(ago time.Duration) []relay.Status {
 	return []relay.Status{
 		{Name: "gost", Active: true, Quality: good(92)}, {Name: "rathole", Quality: good(118)}, {Name: "backpack", Quality: good(97)}, gostWS, hysteria, {Name: "dns", Quality: good(640)},
 	}
+}
+
+// measured invents a test of all tunnels.
+func measured() []relay.Result {
+	speeds := map[string][2]int64{"gost": {5 << 20, 4 << 20}, "gost-ws": {7 << 20, 6 << 20}, "rathole": {8 << 20, 8 << 20}, "backpack": {12 << 20, 9 << 20}, "hysteria2": {3 << 20, 2 << 20}, "dns": {6 << 10, 3 << 10}}
+	var results []relay.Result
+	for _, p := range paths(0) {
+		results = append(results, relay.Result{Name: p.Name, Quality: p.Quality, Down: speeds[p.Name][0], Up: speeds[p.Name][1]})
+	}
+	return results
 }
 
 // trustPanel gives the panel a name with a certificate, as if an authority had signed it.

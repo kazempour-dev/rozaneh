@@ -20,12 +20,16 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"strings"
+	"syscall"
 	"time"
+
+	"github.com/sigstore/sigstore-go/pkg/bundle"
+	"github.com/sigstore/sigstore-go/pkg/root"
+	"github.com/sigstore/sigstore-go/pkg/tuf"
+	"github.com/sigstore/sigstore-go/pkg/verify"
 )
 
 // Version is the version of this program. The build sets it.
@@ -121,9 +125,13 @@ func download(ctx context.Context, url string, to io.Writer, limit int64) error 
 	if response.StatusCode != http.StatusOK {
 		return fmt.Errorf("%s answered %s", request.URL.Host, response.Status)
 	}
-	n, err := io.Copy(to, io.LimitReader(response.Body, limit+1))
+	return limited(to, response.Body, limit)
+}
+
+func limited(to io.Writer, from io.Reader, limit int64) error {
+	n, err := io.Copy(to, io.LimitReader(from, limit+1))
 	if err == nil && n > limit {
-		err = errors.New("the download is larger than expected")
+		err = errors.New("the file is larger than expected")
 	}
 	return err
 }
@@ -137,19 +145,64 @@ const (
 	sumsName    = "SHA256SUMS"
 	maxArchive  = 1 << 30
 	maxUnpacked = 2 << 30
+	maxSums     = 1 << 20
 )
 
-// Fetch downloads the archive of a version, checks signature and checksum, and
-// returns its path inside the folder.
-func (s Source) Fetch(ctx context.Context, version, arch, folder string) (string, error) {
-	if err := CheckVersion(version); err != nil {
-		return "", err
+// signatureName is the file that proves where the checksums come from.
+func (s Source) signatureName() string {
+	if s.Mirror == "" {
+		return sumsName + ".sigstore.json"
 	}
-	sums, err := get(ctx, s.fileURL(version, sumsName), 1<<20)
+	return sumsName + ".sig"
+}
+
+// Parts lists the files that prove and hold a version for one architecture.
+func (s Source) Parts(version, arch string) []string {
+	return []string{sumsName, s.signatureName(), ArchiveName(version, arch)}
+}
+
+// Fetch downloads the archive of a version, checks signature and checksum, and
+// returns its path inside the folder. The files that prove it lie next to it.
+func (s Source) Fetch(ctx context.Context, version, arch, folder string) (string, error) {
+	return s.take(version, arch, folder, func(name string, to io.Writer, limit int64) error {
+		return download(ctx, s.fileURL(version, name), to, limit)
+	}, func() (root.TrustedMaterial, error) { return newerKeys(ctx) })
+}
+
+// Accept does the same with files that somebody else has brought. Nothing in
+// their folder is trusted, and nobody else is asked.
+func (s Source) Accept(version, arch, from, folder string) (string, error) {
+	brought, err := os.OpenRoot(from)
 	if err != nil {
 		return "", err
 	}
-	if err := s.verify(ctx, version, sums, folder); err != nil {
+	defer brought.Close()
+	return s.take(version, arch, folder, func(name string, to io.Writer, limit int64) error {
+		// Without waiting, because the file could be a pipe.
+		file, err := brought.OpenFile(name, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+		if err != nil {
+			return err
+		}
+		defer file.Close()
+		return limited(to, file, limit)
+	}, nil)
+}
+
+// take copies the files of a version into a folder and checks the copies.
+func (s Source) take(version, arch, folder string, copyPart func(name string, to io.Writer, limit int64) error, newer func() (root.TrustedMaterial, error)) (string, error) {
+	if err := CheckVersion(version); err != nil {
+		return "", err
+	}
+	small := map[string][]byte{}
+	for _, name := range []string{sumsName, s.signatureName()} {
+		var b bytes.Buffer
+		if err := copyPart(name, &b, maxSums); err != nil {
+			return "", err
+		}
+		small[name] = b.Bytes()
+	}
+	sums, signature := small[sumsName], small[s.signatureName()]
+	if err := s.verify(version, sums, signature, newer); err != nil {
 		return "", err
 	}
 	name := ArchiveName(version, arch)
@@ -157,22 +210,20 @@ func (s Source) Fetch(ctx context.Context, version, arch, folder string) (string
 	if err != nil {
 		return "", err
 	}
+	for name, data := range small {
+		if err := os.WriteFile(filepath.Join(folder, name), data, 0o600); err != nil {
+			return "", err
+		}
+	}
 	path := filepath.Join(folder, name)
 	if hash, err := hashFile(path); err == nil && hash == want {
 		return path, nil
 	}
-	if err := fetchFile(ctx, s.fileURL(version, name), path, want, maxArchive); err != nil {
-		return "", err
-	}
-	return path, nil
-}
-
-func fetchFile(ctx context.Context, url, path, want string, limit int64) error {
 	file, err := os.Create(path)
 	if err != nil {
-		return err
+		return "", err
 	}
-	err = errors.Join(download(ctx, url, file, limit), file.Close())
+	err = errors.Join(copyPart(name, file, maxArchive), file.Close())
 	if err == nil {
 		var got string
 		if got, err = hashFile(path); err == nil && got != want {
@@ -180,9 +231,9 @@ func fetchFile(ctx context.Context, url, path, want string, limit int64) error {
 		}
 	}
 	if err != nil {
-		os.Remove(path)
+		return "", errors.Join(err, os.Remove(path))
 	}
-	return err
+	return path, nil
 }
 
 func sumOf(sums []byte, name string) (string, error) {
@@ -208,15 +259,24 @@ func hashFile(path string) (string, error) {
 	return hex.EncodeToString(h.Sum(nil)), nil
 }
 
-func (s Source) verify(ctx context.Context, version string, sums []byte, folder string) error {
-	if s.Mirror == "" {
-		return s.verifyKeyless(ctx, version, sums, folder)
+func (s Source) verify(version string, sums, signature []byte, newer func() (root.TrustedMaterial, error)) error {
+	if s.Mirror != "" {
+		return verifyKey(s.PublicKey, sums, signature)
 	}
-	signature, err := get(ctx, s.fileURL(version, sumsName+".sig"), 1<<10)
+	known, err := root.NewTrustedRootFromJSON(trustedRoot)
 	if err != nil {
 		return err
 	}
-	return verifyKey(s.PublicKey, sums, signature)
+	err = verifyKeyless(version, sums, signature, known)
+	if err == nil || newer == nil {
+		return err
+	}
+	// Only a release that is signed with newer keys needs the server of Sigstore.
+	keys, missing := newer()
+	if missing != nil {
+		return errors.Join(err, missing)
+	}
+	return verifyKeyless(version, sums, signature, keys)
 }
 
 func verifyKey(publicKey string, data, signature []byte) error {
@@ -244,72 +304,37 @@ func verifyKey(publicKey string, data, signature []byte) error {
 //go:embed trusted_root.json
 var trustedRoot []byte
 
-// cosign checks keyless signatures. It is fetched when needed, because it is
-// larger than everything else together.
-var cosign = struct {
-	url  string
-	sums map[string]string
-}{
-	"https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-",
-	map[string]string{
-		"amd64": "51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe",
-		"arm64": "c84ae4e7cf6e53144927a255cc74f160d737d916332d2e78eec681ec33b90977",
-	},
+func newerKeys(ctx context.Context) (root.TrustedMaterial, error) {
+	return root.FetchTrustedRootWithOptions(tuf.DefaultOptions().WithContext(ctx).WithDisableLocalCache())
 }
 
-// Identity is the workflow that may sign releases.
+// signedBy is the authority behind the identity of a workflow.
+const signedBy = "https://token.actions.githubusercontent.com"
+
+// identity is the workflow that may sign a version.
 func identity(version string) string {
 	return "https://github.com/" + Repository + "/.github/workflows/release.yml@refs/tags/v" + version
 }
 
-func (s Source) verifyKeyless(ctx context.Context, version string, sums []byte, folder string) error {
-	bundle, err := get(ctx, s.fileURL(version, sumsName+".sigstore.json"), 1<<20)
+// verifyKeyless accepts checksums that the release workflow of this very
+// version has signed and entered in the public log.
+func verifyKeyless(version string, sums, signature []byte, keys root.TrustedMaterial) error {
+	var signed bundle.Bundle
+	if err := signed.UnmarshalJSON(signature); err != nil {
+		return fmt.Errorf("%w: %w", ErrSignature, err)
+	}
+	signer, err := verify.NewShortCertificateIdentity(signedBy, "", identity(version), "")
 	if err != nil {
 		return err
 	}
-	dir, err := os.MkdirTemp(folder, "verify-")
+	verifier, err := verify.NewVerifier(keys, verify.WithSignedCertificateTimestamps(1), verify.WithTransparencyLog(1), verify.WithObserverTimestamps(1))
 	if err != nil {
 		return err
 	}
-	defer os.RemoveAll(dir)
-	program := filepath.Join(dir, "cosign")
-	if err := fetchFile(ctx, cosign.url+runtime.GOARCH, program, cosign.sums[runtime.GOARCH], 300<<20); err != nil {
-		return err
-	}
-	keys := filepath.Join(dir, "trusted_root.json")
-	err = errors.Join(
-		os.Chmod(program, 0o700),
-		os.WriteFile(keys, trustedRoot, 0o600),
-		os.WriteFile(filepath.Join(dir, "sums"), sums, 0o600),
-		os.WriteFile(filepath.Join(dir, "bundle"), bundle, 0o600),
-	)
-	if err != nil {
-		return err
-	}
-	verify := func(options ...string) error {
-		args := append([]string{"verify-blob", "--bundle", filepath.Join(dir, "bundle"),
-			"--certificate-identity", identity(version), "--certificate-oidc-issuer", "https://token.actions.githubusercontent.com"}, options...)
-		cmd := exec.CommandContext(ctx, program, append(args, filepath.Join(dir, "sums"))...)
-		cmd.Env = []string{"HOME=" + dir, "PATH=/usr/bin:/bin"}
-		if out, err := cmd.CombinedOutput(); err != nil {
-			return fmt.Errorf("%w: %s", ErrSignature, lastLine(string(out)))
-		}
-		return nil
-	}
-	known := verify("--trusted-root", keys)
-	if known == nil {
-		return nil
-	}
-	// Only a release that is signed with newer keys needs the server of Sigstore.
-	if err := verify(); err != nil {
-		return errors.Join(known, err)
+	if _, err := verifier.Verify(&signed, verify.NewPolicy(verify.WithArtifact(bytes.NewReader(sums)), verify.WithCertificateIdentity(signer))); err != nil {
+		return fmt.Errorf("%w: %w", ErrSignature, err)
 	}
 	return nil
-}
-
-func lastLine(s string) string {
-	lines := strings.Split(strings.TrimSpace(s), "\n")
-	return lines[len(lines)-1]
 }
 
 // Manifest lists every file of a version with its SHA-256.

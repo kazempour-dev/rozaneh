@@ -63,3 +63,22 @@ func TestACopyThatFailsLeavesTheDatabase(t *testing.T) {
 	}
 	holds(t, to, now)
 }
+
+func TestBlockedTunnelsDoNotStopAnUpdate(t *testing.T) {
+	const gost, hysteria = "rozaneh-tunnel-gost-x", "rozaneh-tunnel-hysteria2-x"
+	for name, c := range map[string]struct {
+		role     Role
+		services map[string]bool
+		healthy  bool
+	}{
+		"an edge without UDP":             {Edge, map[string]bool{gost: true, hysteria: false}, true},
+		"an edge without any tunnel":      {Edge, map[string]bool{gost: false, hysteria: false}, false},
+		"an edge without a configuration": {Edge, map[string]bool{}, true},
+		"an exit whose edge is gone":      {Server, map[string]bool{"rozaneh-xray": true, gost: false}, true},
+		"an exit without Xray":            {Server, map[string]bool{"rozaneh-xray": false, gost: true}, false},
+	} {
+		if err := c.role.judge(c.services); (err == nil) != c.healthy {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+}

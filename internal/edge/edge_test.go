@@ -18,7 +18,10 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/store"
 )
 
-type fakeAgent struct{ applied chan agent.Desired }
+type fakeAgent struct {
+	applied  chan agent.Desired
+	received chan string
+}
 
 func (f fakeAgent) Apply(_ context.Context, d agent.Desired) (agent.Report, error) {
 	select {
@@ -27,12 +30,18 @@ func (f fakeAgent) Apply(_ context.Context, d agent.Desired) (agent.Report, erro
 	}
 	return agent.Report{}, nil
 }
-func (fakeAgent) Usage(context.Context) (agent.Traffic, error)         { return agent.Traffic{}, nil }
-func (fakeAgent) Services(context.Context) (map[string]bool, error)    { return nil, nil }
-func (fakeAgent) Update(context.Context, string) error                 { return nil }
-func (fakeAgent) Rollback(context.Context) error                       { return nil }
-func (fakeAgent) UpdateStatus(context.Context) (release.Status, error) { return release.Status{}, nil }
-func newFake() fakeAgent                                               { return fakeAgent{make(chan agent.Desired, 10)} }
+func (fakeAgent) Usage(context.Context) (agent.Traffic, error)      { return agent.Traffic{}, nil }
+func (fakeAgent) Services(context.Context) (map[string]bool, error) { return nil, nil }
+func (fakeAgent) Update(context.Context, string) error              { return nil }
+func (fakeAgent) Rollback(context.Context) error                    { return nil }
+func (fakeAgent) UpdateStatus(context.Context) (release.Status, error) {
+	return release.Status{State: release.Idle}, nil
+}
+func (f fakeAgent) Receive(_ context.Context, version string) error {
+	f.received <- version
+	return nil
+}
+func newFake() fakeAgent { return fakeAgent{make(chan agent.Desired, 10), make(chan string, 1)} }
 func memory(t *testing.T) *Memory {
 	t.Helper()
 	m, err := OpenMemory(filepath.Join(t.TempDir(), "edge.json"))
@@ -96,7 +105,7 @@ func TestOnlinePairing(t *testing.T) {
 		t.Errorf("a used code: %v", err)
 	}
 	local := newFake()
-	go func() { _ = (&Runner{Memory: m, Agent: local, Version: "test"}).Run(t.Context()) }()
+	go func() { _ = (&Runner{Memory: m, Agent: local, Version: "test", Inbox: t.TempDir()}).Run(t.Context()) }()
 	waitForTunnels(t, local)
 	edges, err := c.Edges(t.Context())
 	if err != nil || len(edges) != 1 || edges[0].Address.String() != "127.0.0.1" || edges[0].Reverse {
@@ -170,7 +179,7 @@ func TestOfflinePairing(t *testing.T) {
 		t.Error("a reply code with a typing error was accepted")
 	}
 	local := newFake()
-	go func() { _ = (&Runner{Memory: m, Agent: local, Version: "test"}).Run(t.Context()) }()
+	go func() { _ = (&Runner{Memory: m, Agent: local, Version: "test", Inbox: t.TempDir()}).Run(t.Context()) }()
 	joined, err := e.Accept(t.Context(), reply)
 	if err != nil || !joined.Reverse {
 		t.Fatal(joined.Reverse, err)

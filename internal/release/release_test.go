@@ -198,3 +198,67 @@ func TestInstallerBringsTheSameKeys(t *testing.T) {
 		t.Error("install.sh and trusted_root.json differ")
 	}
 }
+
+// TestPublishedSignature checks the files of 0.2.0 as they were published, without any network.
+func TestPublishedSignature(t *testing.T) {
+	read := func(name string) []byte {
+		t.Helper()
+		data, err := os.ReadFile(filepath.Join("testdata", name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return data
+	}
+	sums, signature := read(sumsName), read(Source{}.signatureName())
+	if err := (Source{}).verify("0.2.0", sums, signature, nil); err != nil {
+		t.Errorf("the published version: %v", err)
+	}
+	if err := (Source{}).verify("0.2.1", sums, signature, nil); !errors.Is(err, ErrSignature) {
+		t.Errorf("the signature of another version: %v", err)
+	}
+	if err := (Source{}).verify("0.2.0", append(sums, '\n'), signature, nil); !errors.Is(err, ErrSignature) {
+		t.Errorf("changed checksums: %v", err)
+	}
+	if err := (Source{}).verify("0.2.0", sums, []byte("{}"), nil); !errors.Is(err, ErrSignature) {
+		t.Errorf("no signature: %v", err)
+	}
+}
+
+func TestAcceptChecksWhatOthersBring(t *testing.T) {
+	m, source := newMirror(t)
+	m.publish(t, "1.2.3", pack(t, "1.2.3"))
+	brought := t.TempDir()
+	if _, err := source.Fetch(t.Context(), "1.2.3", "amd64", brought); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range source.Parts("1.2.3", "amd64") {
+		if _, err := os.Stat(filepath.Join(brought, name)); err != nil {
+			t.Errorf("a part is missing after the download: %v", err)
+		}
+	}
+	m.files = nil
+	if _, err := source.Accept("1.2.3", "amd64", brought, t.TempDir()); err != nil {
+		t.Errorf("the right files: %v", err)
+	}
+	_, stranger := newMirror(t)
+	if _, err := stranger.Accept("1.2.3", "amd64", brought, t.TempDir()); !errors.Is(err, ErrSignature) {
+		t.Errorf("the key of somebody else: %v", err)
+	}
+	if _, err := source.Accept("1.2.4", "amd64", brought, t.TempDir()); err == nil {
+		t.Error("a version under another name was accepted")
+	}
+	archive := filepath.Join(brought, ArchiveName("1.2.3", "amd64"))
+	outside := filepath.Join(t.TempDir(), "outside")
+	if err := errors.Join(os.Rename(archive, outside), os.Symlink(outside, archive)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Accept("1.2.3", "amd64", brought, t.TempDir()); err == nil {
+		t.Error("a link out of the folder was followed")
+	}
+	if err := errors.Join(os.Remove(archive), os.WriteFile(archive, []byte("other"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := source.Accept("1.2.3", "amd64", brought, t.TempDir()); !errors.Is(err, ErrChecksum) {
+		t.Errorf("another archive: %v", err)
+	}
+}

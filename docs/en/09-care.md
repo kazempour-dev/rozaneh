@@ -78,7 +78,7 @@ rozaneh rollback
 
 Without internet, copy the new archive `rozaneh-<version>-linux-amd64.tar.gz` to the server, compare its checksum as in [Install](02-install.md), and run `rozaneh update --file` with its path.
 
-**The server in Iran does not update by itself.** After the server abroad, make a new command in *Tunnels* and run it on the server in Iran. Until then, new features of the tunnels are missing on that server, and the panel says so.
+**The server in Iran does not update by itself.** After the server abroad, press [*Update this server*](05-iran-server.md#update-the-server-in-iran) in *Tunnels*. Until then, new features of the tunnels are missing on that server.
 
 Rozaneh looks at GitHub for a new version every 12 hours. It sends nothing about you, and you can turn it off in *Settings*. Install the updates of the system too: `apt-get update && apt-get -y upgrade`.
 

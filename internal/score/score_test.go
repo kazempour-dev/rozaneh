@@ -146,3 +146,20 @@ func TestRank(t *testing.T) {
 		t.Fatalf("the first path works again, but %s is used", got)
 	}
 }
+
+func TestCost(t *testing.T) {
+	good := Quality{Alive: true, RTT: 100 * time.Millisecond}
+	far, lossy := good, good
+	far.RTT, lossy.Loss = 400*time.Millisecond, 20
+	best := Cost(good, 5<<20)
+	for name, worse := range map[string]float64{
+		"farther": Cost(far, 5<<20), "with loss": Cost(lossy, 5<<20), "slower": Cost(good, 1<<20), "dead": Cost(Quality{}, 5<<20), "without data": Cost(good, 0),
+	} {
+		if worse <= best {
+			t.Errorf("a path that is %s costs %v, the good one %v", name, worse, best)
+		}
+	}
+	if Cost(far, 50<<20) >= Cost(good, 100<<10) {
+		t.Error("a very slow path wins because it is near")
+	}
+}

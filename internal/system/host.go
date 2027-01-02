@@ -15,6 +15,7 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
 	"github.com/kazempour-dev/rozaneh/internal/core"
+	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
 	"github.com/kazempour-dev/rozaneh/internal/release"
 )
 
@@ -40,7 +41,7 @@ const (
 	steady = 5 * time.Second
 )
 
-// Healthy waits until the agent answers, the panel accepts connections and every service runs.
+// Healthy waits until the agent answers, the panel accepts connections and the services run.
 func (h Host) Healthy(ctx context.Context) error {
 	deadline := time.Now().Add(healthyTime)
 	good := time.Time{}
@@ -73,10 +74,8 @@ func (h Host) check(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for name, running := range services {
-		if !running {
-			return fmt.Errorf("%s does not run", name)
-		}
+	if err := h.Role.judge(services); err != nil {
+		return err
 	}
 	if h.Role != Server {
 		return nil
@@ -90,6 +89,29 @@ func (h Host) check(ctx context.Context) error {
 		return err
 	}
 	return conn.Close()
+}
+
+// judge looks for services that do not run. A tunnel may fail because of the network or the other server, which no
+// version can change, so only an edge without any tunnel is broken.
+func (r Role) judge(services map[string]bool) error {
+	var resting error
+	tunnels := 0
+	for name, running := range services {
+		tunnelUnit := strings.HasPrefix(name, tunnel.UnitPrefix)
+		switch {
+		case running && tunnelUnit:
+			tunnels++
+		case running:
+		case !tunnelUnit:
+			return fmt.Errorf("%s does not run", name)
+		default:
+			resting = fmt.Errorf("%s does not run", name)
+		}
+	}
+	if r == Edge && tunnels == 0 {
+		return resting
+	}
+	return nil
 }
 
 const (

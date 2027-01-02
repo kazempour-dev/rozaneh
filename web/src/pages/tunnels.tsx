@@ -9,6 +9,7 @@ import { Ask, Card, Page, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { Words } from "../ui/terms";
 import { CheckField, SettingsEditor } from "./settings-editor";
+import { TestOf, UpdateOf } from "./edge-orders";
 import { TunnelsOf } from "./tunnel-choice";
 
 /** Every tunnel of Rozaneh, in the usual order. */
@@ -88,6 +89,7 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
   const { t, date } = useSpeech();
   const { say } = useNotices();
   const id = useId();
+  const [applied, setApplied] = useState(0);
   const [editing, setEditing] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [name, setName] = useState(edge.name);
@@ -117,11 +119,7 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
       )}
       {!edge.online && <p>{t("edge.away.text")}</p>}
       {edge.online && !edge.counts && <p className="bad">{t("edge.counts")}</p>}
-      {!edge.selects && (
-        <p className="note bad">
-          {t("edge.old")} <a href={to("join")}>{t("edge.old.do")}</a>
-        </p>
-      )}
+      <UpdateOf edge={edge} reload={reload} />
       <Paths edge={edge} />
       {edge.problem && (
         <details>
@@ -129,7 +127,8 @@ function EdgeCard({ edge, reload }: { edge: Edge; reload: () => Promise<void> })
           <code className="ltr">{edge.problem}</code>
         </details>
       )}
-      <TunnelsOf edge={edge} reload={reload} key={String(edge.manual)} />
+      <TestOf edge={edge} reload={reload} applied={() => setApplied(applied + 1)} />
+      <TunnelsOf edge={edge} reload={reload} key={`${edge.manual}-${applied}`} />
       {editing ? (
         <Form
           submit={async () => {

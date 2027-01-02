@@ -94,11 +94,7 @@ func (o installOptions) writeSource() error {
 	if err != nil {
 		return err
 	}
-	data, err := json.Marshal(release.Source{Mirror: strings.TrimSuffix(o.mirror, "/"), PublicKey: string(key)})
-	if err != nil {
-		return err
-	}
-	return system.WriteConfig(release.SourceFile, data)
+	return system.WriteSource(release.Source{Mirror: strings.TrimSuffix(o.mirror, "/"), PublicKey: string(key)})
 }
 
 func (o installOptions) config(ctx context.Context) (core.Config, error) {

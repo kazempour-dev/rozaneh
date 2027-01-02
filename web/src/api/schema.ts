@@ -292,6 +292,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/edges/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["testEdge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/edges/{id}/tunnels": {
         parameters: {
             query?: never;
@@ -302,6 +318,22 @@ export interface paths {
         get?: never;
         put: operations["chooseTunnels"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/edges/{id}/update": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["updateEdge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1115,6 +1147,7 @@ export interface components {
         };
         Edge: {
             address: string;
+            behind: boolean;
             counts: boolean;
             domain?: string;
             hiddenOnly: boolean;
@@ -1123,12 +1156,29 @@ export interface components {
             lastSeen: string;
             manual: boolean;
             name: string;
+            obeys: boolean;
             online: boolean;
             paths: components["schemas"]["Path"][] | null;
             problem?: string;
             reverse: boolean;
             selects: boolean;
+            test?: components["schemas"]["EdgeTest"];
             tunnels: components["schemas"]["TunnelChoice"][] | null;
+            update?: components["schemas"]["EdgeUpdate"];
+            version: string;
+        };
+        EdgeTest: {
+            /** Format: date-time */
+            at: string;
+            results: components["schemas"]["TestResult"][] | null;
+            running: boolean;
+        };
+        EdgeUpdate: {
+            error?: string;
+            /** Format: int64 */
+            percent: number;
+            /** @enum {string} */
+            state: "idle" | "waiting" | "downloading" | "switching" | "done" | "returned" | "failed";
             version: string;
         };
         EditBotBody: {
@@ -1448,6 +1498,18 @@ export interface components {
             link: string;
             name: string;
             qr: string;
+        };
+        TestResult: {
+            alive: boolean;
+            /** Format: int64 */
+            down: number;
+            id: string;
+            /** Format: int64 */
+            loss: number;
+            /** Format: int64 */
+            rtt: number;
+            /** Format: int64 */
+            up: number;
         };
         ToVersionBody: {
             version: string;
@@ -2279,6 +2341,35 @@ export interface operations {
             };
         };
     };
+    testEdge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     chooseTunnels: {
         parameters: {
             query?: never;
@@ -2293,6 +2384,35 @@ export interface operations {
                 "application/json": components["schemas"]["ChooseTunnelsBody"];
             };
         };
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Error */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    updateEdge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description No Content */
             204: {

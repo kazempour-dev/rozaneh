@@ -176,7 +176,12 @@ const (
 	// Returned means that the new version did not become healthy and the old one runs again.
 	Returned State = "returned"
 	Failed   State = "failed"
+	// Waiting means that another server has not taken the order yet.
+	Waiting State = "waiting"
 )
+
+// States lists all steps.
+var States = []State{Idle, Waiting, Downloading, Switching, Done, Returned, Failed}
 
 // ReadStatus returns the state of the last update.
 func ReadStatus() Status {
@@ -216,8 +221,24 @@ func Update(ctx context.Context, s Source, version string, host Host) error {
 	if !Newer(version, Current()) {
 		return ErrOlder
 	}
+	return updateWith(ctx, version, host, func() (string, error) { return s.Fetch(ctx, version, runtime.GOARCH, cacheDir) })
+}
+
+// UpdateReceived does the same with files that the server abroad has sent to
+// this one. They need the same signature as a download.
+func UpdateReceived(ctx context.Context, s Source, version, from string, host Host) error {
+	if err := CheckVersion(version); err != nil {
+		return err
+	}
+	if !Newer(version, Current()) {
+		return ErrOlder
+	}
+	return updateWith(ctx, version, host, func() (string, error) { return s.Accept(version, runtime.GOARCH, from, cacheDir) })
+}
+
+func updateWith(ctx context.Context, version string, host Host, fetch func() (string, error)) error {
 	note(Downloading, version, nil)
-	if err := fetchAndPlace(ctx, s, version); err != nil {
+	if err := fetchAndPlace(version, fetch); err != nil {
 		note(Failed, version, err)
 		return err
 	}
@@ -263,7 +284,7 @@ func UpdatePlaced(ctx context.Context, version string, host Host) error {
 	return switchTo(ctx, version, host)
 }
 
-func fetchAndPlace(ctx context.Context, s Source, version string) error {
+func fetchAndPlace(version string, fetch func() (string, error)) error {
 	if err := os.MkdirAll(cacheDir, 0o700); err != nil {
 		return err
 	}
@@ -271,7 +292,7 @@ func fetchAndPlace(ctx context.Context, s Source, version string) error {
 	if err := roomForUpdate(); err != nil {
 		return err
 	}
-	archive, err := s.Fetch(ctx, version, runtime.GOARCH, cacheDir)
+	archive, err := fetch()
 	if err != nil {
 		return err
 	}

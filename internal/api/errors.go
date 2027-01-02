@@ -83,6 +83,7 @@ var known = []struct {
 	{code.ErrChecksum, http.StatusUnprocessableEntity, "codeChecksum"},
 	{handout.ErrArch, http.StatusUnprocessableEntity, "arch"},
 	{edge.ErrCode, http.StatusForbidden, "codeUsed"},
+	{edge.ErrAway, http.StatusConflict, "edgeAway"},
 	{backup.ErrPassword, http.StatusUnprocessableEntity, "backupPassword"},
 	{backup.ErrShort, http.StatusUnprocessableEntity, "backupShort"},
 	{backup.ErrDamaged, http.StatusUnprocessableEntity, "backupDamaged"},

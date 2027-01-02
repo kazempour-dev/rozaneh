@@ -107,13 +107,16 @@ func serveIngress(ctx context.Context, conn net.Conn, config *IngressConfig) err
 		return err
 	}
 	target, known := config.Targets[h.service]
-	if !config.knows(h.token) || (!known && h.service != ServiceProbe) {
+	if !config.knows(h.token) || (!known && h.service != ServiceProbe && h.service != ServiceSpeed) {
 		_, err := conn.Write([]byte{ackDenied})
 		return err
 	}
-	if h.service == ServiceProbe {
+	if h.service == ServiceProbe || h.service == ServiceSpeed {
 		if _, err := conn.Write([]byte{ackOK}); err != nil {
 			return err
+		}
+		if h.service == ServiceSpeed {
+			return answerSpeed(conn)
 		}
 		return answerProbe(conn)
 	}

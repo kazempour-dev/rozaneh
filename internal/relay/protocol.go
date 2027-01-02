@@ -26,6 +26,7 @@ import (
 const (
 	ServiceControl uint16 = 0
 	ServiceProbe   uint16 = 1
+	ServiceSpeed   uint16 = 2
 	FirstService   uint16 = 16
 )
 

@@ -58,6 +58,7 @@
   "codeChecksum",
   "arch",
   "codeUsed",
+  "edgeAway",
   "backupPassword",
   "backupShort",
   "backupDamaged",

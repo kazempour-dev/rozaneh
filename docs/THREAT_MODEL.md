@@ -27,7 +27,7 @@ Before each release, the project reviews itself against this table: see [REVIEW.
 
 1. Internet to panel: everything is hostile. Input is typed, limited in size, and rate limited.
 2. Panel to agent: typed and validated again. The agent never runs text from the panel.
-3. Edge to exit: mutual TLS with pinned keys. An edge can reach only the ingress. The exit treats reports from an edge as claims: they affect only what the panel shows about this edge.
+3. Edge to exit: mutual TLS with pinned keys. An edge can reach only the ingress. The exit treats reports from an edge as claims: they affect only what the panel shows about this edge. The edge treats the exit the same way where it matters most: a new version from there is installed only with the signature of the release.
 4. Imports and backups: hostile files. Only a few fields are read from an import; a backup is authenticated before it is parsed.
 5. CDN to origin: the CDN can read plain HTTP headers. VLESS Encryption keeps the content of the main CDN service closed to it. Trojan behind a CDN does not have this protection, and the panel says so.
 

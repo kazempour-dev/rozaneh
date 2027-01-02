@@ -120,8 +120,11 @@ type Params struct {
 	Resolvers []string `json:"resolvers,omitempty"`
 }
 
+// UnitPrefix begins the names of all units that run tunnels.
+const UnitPrefix = "rozaneh-tunnel-"
+
 // UnitName is the systemd service of this end.
-func (p Params) UnitName() string { return "rozaneh-tunnel-" + string(p.Kind) + "-" + p.Edge }
+func (p Params) UnitName() string { return UnitPrefix + string(p.Kind) + "-" + p.Edge }
 
 // EntryAddress is where the relay on the edge enters the tunnel.
 func (p Params) EntryAddress() netip.AddrPort { return driver.Local(p.Entry) }

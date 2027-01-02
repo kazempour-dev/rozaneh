@@ -170,7 +170,11 @@ func runEdge(ctx context.Context, _ []string) error {
 	if err != nil {
 		return err
 	}
-	r := edge.Runner{Memory: memory, Agent: agent.NewClient(), Version: release.Version}
+	source, err := release.LoadSource()
+	if err != nil {
+		return err
+	}
+	r := edge.Runner{Memory: memory, Agent: agent.NewClient(), Version: release.Version, Source: source, Inbox: system.InboxDir}
 	return r.Run(ctx)
 }
 
@@ -237,6 +241,13 @@ func (operations) Update(ctx context.Context, version string) error {
 		return err
 	}
 	return release.Detach(ctx, "update", "--version", version)
+}
+
+func (operations) Receive(ctx context.Context, version string) error {
+	if err := release.CheckVersion(version); err != nil {
+		return err
+	}
+	return release.Detach(ctx, "update", "--received", "--version", version)
 }
 
 func (operations) Rollback(ctx context.Context) error { return release.Detach(ctx, "rollback") }

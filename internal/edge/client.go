@@ -13,6 +13,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strconv"
 	"sync"
@@ -25,6 +26,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
 	"github.com/kazempour-dev/rozaneh/internal/relay"
+	"github.com/kazempour-dev/rozaneh/internal/release"
 	"github.com/kazempour-dev/rozaneh/internal/score"
 )
 
@@ -38,6 +40,18 @@ type Membership struct {
 	Waits    bool             `json:"waits"`
 	Revision string           `json:"revision"`
 	Config   *core.EdgeConfig `json:"config,omitempty"`
+
+	// mu guards the change of Config, which probes and downloads read at the same time.
+	mu sync.Mutex
+	// received is the last order, and test the last measurement. Both end with the process.
+	received string
+	test     *core.TestReport
+}
+
+func (x *Membership) config() *core.EdgeConfig {
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	return x.Config
 }
 
 // Memory is the file of an edge.
@@ -175,8 +189,8 @@ func (m *Memory) JoinOffline(invitation Invitation, address netip.Addr, port uin
 
 func (x *Membership) dialExit(ctx context.Context, r *relay.Relay) (net.Conn, error) {
 	addresses := x.Invitation.Exits
-	if x.Config != nil && len(x.Config.Exits) > 0 {
-		addresses = x.Config.Exits
+	if config := x.config(); config != nil && len(config.Exits) > 0 {
+		addresses = config.Exits
 	}
 	var errs []error
 	for _, address := range addresses {
@@ -226,22 +240,33 @@ func call(ctx context.Context, client *http.Client, path string, in, out any) er
 // Runner keeps all memberships of an edge alive.
 type Runner struct {
 	Memory  *Memory
-	Agent   Applier
+	Agent   Agent
 	Version string
+	// Source tells which files prove a version, and Inbox is where they wait for the agent.
+	Source release.Source
+	Inbox  string
 
 	mu      sync.Mutex
 	problem string
 	// failed is true when the agent did not take the last instructions. The firewall may be missing then.
-	failed bool
+	failed    bool
+	receiving bool
+	update    *core.UpdateReport
 }
 
-// Applier is the local agent.
-type Applier interface {
+// Agent is what an edge needs from its local agent.
+type Agent interface {
 	Apply(ctx context.Context, d agent.Desired) (agent.Report, error)
+	Receive(ctx context.Context, version string) error
+	UpdateStatus(ctx context.Context) (release.Status, error)
 }
 
 // Run works with the last good configuration at once and follows all exits until the context ends.
 func (r *Runner) Run(ctx context.Context) error {
+	// Whatever lies in the inbox belongs to an update that has ended.
+	if err := clearInbox(r.Inbox, ""); err != nil {
+		return err
+	}
 	r.apply(ctx)
 	var wait sync.WaitGroup
 	for _, x := range r.Memory.list {
@@ -401,20 +426,29 @@ func (x *Membership) accept(ctx context.Context, listener net.Listener, config *
 
 // exchange reports to the exit and takes a new configuration when there is one.
 func (r *Runner) exchange(ctx context.Context, client *http.Client, x *Membership, path *relay.Relay, taken []relay.Port) (bool, error) {
+	updating := r.updating(ctx)
 	r.mu.Lock()
-	problem := r.problem
+	request := syncRequest{Revision: x.Revision, Received: x.received, Report: core.EdgeReport{
+		Version: r.Version, Arch: runtime.GOARCH, Paths: path.Status(), Taken: taken, Problem: r.problem,
+		Guards: true, Counts: true, Kinds: tunnel.Kinds, Update: updating, Test: x.test,
+	}}
 	r.mu.Unlock()
-	request := syncRequest{Revision: x.Revision, Report: core.EdgeReport{Version: r.Version, Paths: path.Status(), Taken: taken, Problem: problem, Guards: true, Counts: true, Kinds: tunnel.Kinds}}
 	var answer syncAnswer
 	if err := call(ctx, client, pathSync, request, &answer); err != nil {
 		return false, err
+	}
+	if answer.Order != nil && answer.Order.ID != x.received {
+		x.received = answer.Order.ID
+		r.obey(ctx, x, path, *answer.Order)
 	}
 	if answer.Config == nil {
 		return false, nil
 	}
 	r.Memory.mu.Lock()
 	defer r.Memory.mu.Unlock()
+	x.mu.Lock()
 	x.Revision, x.Config = answer.Revision, answer.Config
+	x.mu.Unlock()
 	return true, r.Memory.save()
 }
 
@@ -460,9 +494,9 @@ func (x *Membership) evidence(ctx context.Context) score.Evidence {
 		conn.Close()
 		return true
 	}
-	if x.Config != nil {
-		e.Connects = slices.ContainsFunc(x.Config.Exits, try)
-		for _, t := range x.Config.Desired.Tunnels {
+	if config := x.config(); config != nil {
+		e.Connects = slices.ContainsFunc(config.Exits, try)
+		for _, t := range config.Desired.Tunnels {
 			e.HasUDP = e.HasUDP || t.Kind.UDP()
 			e.HasDNS = e.HasDNS || t.Kind == tunnel.DNS
 		}

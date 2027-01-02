@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/base64"
 	"net/http"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/core"
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
+	"github.com/kazempour-dev/rozaneh/internal/relay"
+	"github.com/kazempour-dev/rozaneh/internal/release"
 	"github.com/kazempour-dev/rozaneh/internal/score"
 	"github.com/kazempour-dev/rozaneh/internal/store"
 )
@@ -37,6 +40,37 @@ type Edge struct {
 	Manual  bool                `json:"manual"`
 	Selects bool                `json:"selects"`
 	Tunnels []core.TunnelChoice `json:"tunnels"`
+	// Behind is true when the edge runs an older version than this server, and Obeys when it can update and test its tunnels by itself.
+	Behind bool        `json:"behind"`
+	Obeys  bool        `json:"obeys"`
+	Update *EdgeUpdate `json:"update,omitempty"`
+	Test   *EdgeTest   `json:"test,omitempty"`
+}
+
+// EdgeUpdate tells how the update of an edge goes.
+type EdgeUpdate struct {
+	State   release.State `json:"state" enum:"idle,waiting,downloading,switching,done,returned,failed"`
+	Version string        `json:"version"`
+	Percent int           `json:"percent"`
+	Error   string        `json:"error,omitempty"`
+}
+
+// EdgeTest is the last measurement of all tunnels, the best one first.
+type EdgeTest struct {
+	At      time.Time    `json:"at"`
+	Running bool         `json:"running"`
+	Results []TestResult `json:"results"`
+}
+
+// TestResult is what was measured on one tunnel.
+type TestResult struct {
+	ID    tunnel.Kind `json:"id"`
+	Alive bool        `json:"alive"`
+	// RTT is in milliseconds, Loss in percent, Down and Up in bytes per second.
+	RTT  int64 `json:"rtt"`
+	Loss int64 `json:"loss"`
+	Down int64 `json:"down"`
+	Up   int64 `json:"up"`
 }
 
 // Path is one window of the wall.
@@ -78,12 +112,16 @@ type JoinProgress struct {
 	Edge    *Edge `json:"edge,omitempty"`
 }
 
-func showEdge(e core.Edge, now time.Time) Edge {
+func (a *API) showEdge(e core.Edge, now time.Time) Edge {
 	report := e.ParseReport()
 	shown := Edge{
 		ID: e.ID, Name: e.Name, Address: e.Address.String(), Online: e.Online(now), Reverse: e.Reverse, LastSeen: e.LastSeen,
 		Version: report.Version, Problem: report.Problem, Paths: []Path{}, HiddenOnly: e.HiddenOnly, Counts: report.Counts,
 		Manual: len(e.Manual) > 0, Selects: e.Selects(), Tunnels: e.Choices(),
+		Behind: report.Version != "" && release.Newer(release.Version, report.Version), Obeys: report.Arch != "", Test: showTest(a.Exit.Testing(e)),
+	}
+	if u := a.Exit.Updating(e); u != nil {
+		shown.Update = &EdgeUpdate{State: u.State, Version: u.Version, Percent: u.Percent, Error: u.Error}
 	}
 	if e.Hidden != nil {
 		shown.Domain = e.Hidden.Domain
@@ -109,11 +147,35 @@ func showEdge(e core.Edge, now time.Time) Edge {
 	return shown
 }
 
+func showTest(t *core.TestReport) *EdgeTest {
+	if t == nil {
+		return nil
+	}
+	results := slices.Clone(t.Results)
+	// DNS comes last, as in every choice of tunnels: it carries traffic only when nothing else does.
+	last := func(r relay.Result) int {
+		if tunnel.Kind(r.Name) == tunnel.DNS {
+			return 1
+		}
+		return 0
+	}
+	slices.SortStableFunc(results, func(x, y relay.Result) int {
+		return cmp.Or(last(x)-last(y), cmp.Compare(score.Cost(x.Quality, x.Down), score.Cost(y.Quality, y.Down)))
+	})
+	shown := EdgeTest{At: t.At, Running: t.Running, Results: make([]TestResult, len(results))}
+	for i, r := range results {
+		shown.Results[i] = TestResult{
+			ID: tunnel.Kind(r.Name), Alive: r.Quality.Alive, RTT: r.Quality.RTT.Milliseconds(), Loss: int64(r.Quality.Loss + 0.5), Down: r.Down, Up: r.Up,
+		}
+	}
+	return &shown
+}
+
 func (a *API) edges(ctx context.Context) ([]Edge, error) {
 	list, err := a.Core.Edges(ctx)
 	shown := make([]Edge, len(list))
 	for i, e := range list {
-		shown[i] = showEdge(e, time.Now())
+		shown[i] = a.showEdge(e, time.Now())
 	}
 	return shown, err
 }
@@ -159,6 +221,12 @@ func (a *API) edgeOperations(h huma.API) {
 	register(h, admin, http.MethodPut, "/edges/{id}/tunnels", "chooseTunnels", func(ctx context.Context, in *chooseTunnels) (*none, error) {
 		return a.done(ctx, "edgeTunnels", in.ID, a.Core.ChooseTunnels(ctx, in.ID, in.Body.Tunnels))
 	})
+	register(h, person, http.MethodPost, "/edges/{id}/update", "updateEdge", func(ctx context.Context, in *ByID) (*none, error) {
+		return a.done(ctx, "edgeUpdate", in.ID, a.Exit.Update(ctx, in.ID))
+	})
+	register(h, admin, http.MethodPost, "/edges/{id}/test", "testEdge", func(ctx context.Context, in *ByID) (*none, error) {
+		return a.done(ctx, "edgeTest", in.ID, a.Exit.Test(ctx, in.ID))
+	})
 	register(h, admin, http.MethodDelete, "/edges/{id}", "removeEdge", func(ctx context.Context, in *ByID) (*none, error) {
 		return a.done(ctx, "edgeRemove", "", a.Core.RemoveEdge(ctx, in.ID))
 	})
@@ -178,7 +246,7 @@ func (a *API) edgeOperations(h huma.API) {
 		if err == nil {
 			a.audit(ctx, "edgeAccept", e.Name)
 		}
-		return reply(showEdge(e, time.Now()), err)
+		return reply(a.showEdge(e, time.Now()), err)
 	})
 	register(h, read, http.MethodGet, "/history", "getHistory", func(ctx context.Context, in *historyQuery) (*body[[]PathHistory], error) {
 		return reply(a.history(ctx, time.Duration(in.Hours)*time.Hour))
@@ -204,7 +272,7 @@ func (a *API) follow(ctx context.Context, id string) (JoinProgress, error) {
 	progress := JoinProgress{Used: p.Used, Expired: !p.Used && time.Now().After(p.ExpiresAt)}
 	if p.EdgeID != "" {
 		if e, err := a.Core.Edge(ctx, p.EdgeID); err == nil {
-			shown := showEdge(e, time.Now())
+			shown := a.showEdge(e, time.Now())
 			progress.Edge = &shown
 		}
 	}

@@ -31,6 +31,8 @@ const (
 // Operations beyond services, which the installer package provides.
 type Operations interface {
 	Update(ctx context.Context, version string) error
+	// Receive updates to a version whose files the server abroad has sent.
+	Receive(ctx context.Context, version string) error
 	Rollback(ctx context.Context) error
 }
 
@@ -74,6 +76,12 @@ func (a *Agent) Serve(ctx context.Context, operations Operations) error {
 		var v versionRequest
 		if read(w, r, &v) {
 			finish(w, operations.Update(context.WithoutCancel(r.Context()), v.Version))
+		}
+	})
+	mux.HandleFunc("POST /receive", func(w http.ResponseWriter, r *http.Request) {
+		var v versionRequest
+		if read(w, r, &v) {
+			finish(w, operations.Receive(context.WithoutCancel(r.Context()), v.Version))
 		}
 	})
 	mux.HandleFunc("POST /rollback", func(w http.ResponseWriter, r *http.Request) {
@@ -189,6 +197,11 @@ func (c *Client) Services(ctx context.Context) (map[string]bool, error) {
 // Update installs another version. The panel restarts while this runs.
 func (c *Client) Update(ctx context.Context, version string) error {
 	return c.do(ctx, http.MethodPost, "/update", versionRequest{version}, nil)
+}
+
+// Receive installs a version that lies in the inbox of this server.
+func (c *Client) Receive(ctx context.Context, version string) error {
+	return c.do(ctx, http.MethodPost, "/receive", versionRequest{version}, nil)
 }
 
 // UpdateStatus tells how the last update went.
