@@ -4,6 +4,18 @@ Updated on 2027-01-02. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
 
 `v0.1.0` is published as a pre-release from commit `3222e09`.
 
+## Version 0.3.0
+
+Not published yet. The server in Iran is updated from the panel, and all tunnels are tested with one button.
+
+- `make check` and `make web-test` (138 tests): PASS
+- All tests of `make bench`: PASS, in several runs. In the full run, `TestOnlineEdge/devices` failed in its cleaning up: it stopped a connection that had already ended with the access of the user, as it should. The test was corrected and passed when it was repeated
+- The bench found one real fault, which older versions have too: on a server in Iran whose network closes UDP, every new version was called unhealthy, and the update returned to the old one. Tunnels that do not run no longer count, unless none is left. `TestOfflineEdge` updates such a server now
+- The race detector found another: a server in Iran read its configuration while a new one was being written
+- `TestEdgeOrders` updated a server in Iran over a slow way that broke in the middle of the download, refused an archive that had been changed, and tested all six tunnels in 51 seconds
+- The check of signatures inside Rozaneh has tests with the published files of 0.2.0
+- **Not tested:** the button with a published release, which is possible only from the release after 0.3.0, because its bench uses a test key; and this version on real servers, on real slow networks or from inside Iran
+
 ## Version 0.2.0
 
 A proxy for Telegram, a bot for the owner with alerts and backups, Iranian sites without the VPN, filters for torrents and names, plans, and several users at once.
@@ -75,4 +87,4 @@ A domain for the server in Iran, Ubuntu 26.04, BBR between the servers, a menu o
 ## Next
 
 - Try the release by hand on real servers and phones, and collect what fails.
-- More tunnels to the server in Iran have been compared, and none has been chosen yet.
+- Further ideas for the tunnels to the server in Iran have been compared, and none has been chosen yet.

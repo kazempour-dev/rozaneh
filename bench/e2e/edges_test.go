@@ -293,7 +293,9 @@ func devicesThroughEdge(t *testing.T, p *panel, phone machine, u api.User) {
 		}
 	}
 	for _, client := range []machine{phone, second} {
-		client.sh("systemctl stop busy stream")
+		client.sh("systemctl stop busy")
+		// The stream may be gone already: it ends with the access.
+		_, _ = client.try("systemctl stop stream")
 	}
 	p.act("delete", limited)
 }
