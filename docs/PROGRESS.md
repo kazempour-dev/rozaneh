@@ -4,6 +4,15 @@ Updated on 2027-01-02. The evidence for 0.1.0 is in `docs/ACCEPTANCE.md`.
 
 `v0.1.0` is published as a pre-release from commit `3222e09`.
 
+## Version 0.4.0
+
+A new design of the panel, when each user was last online, and which devices are connected.
+
+- `make check` and `make web-test` (162 tests): PASS
+- All 17 tests of `make bench`: PASS in one run. After it was started, only colours and distances in the panel and the pictures of the guides changed
+- `TestServices` opened the personal link with the headers of apps and checked that the panel names the device of a connection, how it is connected, and when the user was last online. `TestPrivacy` passed with these new values
+- **Not tested:** the names of devices with real apps on real phones; the button that updates a server in Iran, with a published release; and this version on real servers or from inside Iran
+
 ## Version 0.3.0
 
 The server in Iran is updated from the panel, and all tunnels are tested with one button.
