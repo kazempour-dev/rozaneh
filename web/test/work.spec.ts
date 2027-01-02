@@ -12,7 +12,7 @@ test("three questions lead to the link of the first user", async ({ page, fresh,
   await expect(page.getByText(t("user.ready"))).toBeVisible({ timeout: 20_000 });
   await expect(page.locator(".copy code").first()).toHaveText(/^https:\/\/.{30,}/);
   const link = await page.locator(".copy code").first().textContent();
-  await expect(async () => expect(await scan(page.locator(".qr"))).toBe(link)).toPass();
+  await expect(async () => expect(await scan(page.locator(".qr").first())).toBe(link)).toPass();
   await inspect(page);
   await page.getByRole("link", { name: t("next.edge") }).click();
   await expect(page.getByRole("heading", { name: t("join"), exact: true })).toBeVisible();
@@ -20,6 +20,22 @@ test("three questions lead to the link of the first user", async ({ page, fresh,
   await open(page, "settings");
   await expect(page.getByRole("button", { name: t("passkey.add") })).toHaveCount(0);
   await expect(page.getByText(t("passkeys.impossible").split(/\[\[|\]\]/)[0]?.trim() ?? "").first()).toBeVisible();
+});
+
+test("a user gets a proxy for Telegram alone", async ({ inside: page, t, language }) => {
+  await open(page, "users");
+  await page.getByRole("link", { name: "نسترن" }).click();
+  const card = page.locator("section.card").filter({ has: page.getByRole("heading", { name: t("service.telegram"), exact: true }) });
+  await card.locator("summary").first().click();
+  const link = (await card.locator(".copy code").first().textContent()) ?? "";
+  expect(link).toMatch(/^tg:\/\/proxy\?server=[^&]+&port=\d+&secret=ee[0-9a-f]{34,}$/);
+  await expect(async () => expect(await scan(card.locator(".qr").first())).toBe(link)).toPass();
+  await inspect(page);
+  const personal = await page.locator(".copy code").first().textContent();
+  await page.goto(`${personal}?lang=${language}`);
+  await expect(page.locator(".telegram a.main").first()).toHaveAttribute("href", link);
+  await page.locator(".telegram summary").first().click();
+  await inspect(page);
 });
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
@@ -141,7 +157,7 @@ test("a bot is connected, gets an admin and choices, and leaves", async ({ insid
   await button(page, t("bot.invite")).click();
   const link = page.locator(".copy code");
   await expect(link).toHaveText(/^https:\/\/t\.me\/my_rozaneh_bot\?start=\S{30,}$/);
-  await expect(async () => expect(await scan(page.locator(".qr"))).toBe(await link.textContent())).toPass();
+  await expect(async () => expect(await scan(page.locator(".qr").first())).toBe(await link.textContent())).toPass();
   await page.screenshot({ path: `../test-results/pages/${info.project.name}/bot-on.png`, fullPage: true });
   await inspect(page);
   await page.getByLabel(t("bot.backups"), { exact: true }).check();

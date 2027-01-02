@@ -25,7 +25,7 @@ test("the owner names the links and makes a configuration by hand", async ({ ins
   await expect(page.getByText("@example - VLESS REALITY")).toHaveCount(0);
   const link = await page.locator(".copy code").first().textContent();
   await page.goto(`${link}?lang=${language}`);
-  await expect(page.getByRole("link", { name: "@example" })).toHaveAttribute("href", "https://t.me/example");
+  await expect(page.getByRole("link", { name: "@example", exact: true })).toHaveAttribute("href", "https://t.me/example");
   await page.goBack();
 
   await open(page, "services/configs");

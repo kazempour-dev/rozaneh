@@ -19,7 +19,7 @@ export function TelegramLinks({ links }: { links: Schemas["TelegramLink"][] }) {
               <CopyBox text={l.link} label={l.name} />
               <div className="row">
                 <QR svg={l.qr} label={t("telegram.qr")} />
-                <p className="soft grow">{t("telegram.qr.text")}</p>
+                <p className="soft">{t("telegram.qr.text")}</p>
               </div>
             </div>
           </details>

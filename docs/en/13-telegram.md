@@ -9,9 +9,12 @@ The proxy is on from the start and has a separate secret for every user. The dat
 1. In the panel, open *Users* and the name of the person. If they are not there yet, choose *Add a user*.
 2. Send them the personal link. On that page, the part *Telegram only* has the button *Connect Telegram*.
 3. Or send the link itself or its QR code, from the card *Telegram proxy* on the page of the user. This link begins with `tg://proxy`.
+
+![The card of the Telegram proxy on the page of a user](../images/en-telegram.png)
+
 4. They tap the link, Telegram opens and asks. They tap *Connect Proxy*. Done.
 
-If you have servers in Iran, each of them has a link of its own. **Hand over all links.** On Android, the user can turn on *Auto-Switch Proxies* under *Settings*, *Data and Storage*, *Proxy*, and Telegram looks for a link that works by itself.
+If you have servers in Iran, each of them has a link of its own, and users get only these. To give somebody the direct link too, turn on *Direct links too* for that user. Then there is a second way when the server in Iran is the one that fails. **Hand over all links.** On Android, the user can turn on *Auto-Switch Proxies* under *Settings*, *Data and Storage*, *Proxy*, and Telegram looks for a link that works by itself.
 
 The [Telegram bot](12-bot.md) can do it too: tap the name of the user, then *Telegram proxy*.
 
@@ -19,7 +22,7 @@ The [Telegram bot](12-bot.md) can do it too: tap the name of the user, then *Tel
 
 | What is closed | What works |
 |---|---|
-| Only Telegram and VPNs | Both links: direct, and through the server in Iran |
+| Only Telegram and VPNs | The direct link, and the links through a server in Iran |
 | The internet abroad, but the server in Iran still has some way out | The links marked "Iran" |
 | Every way abroad, even DNS | Nothing |
 

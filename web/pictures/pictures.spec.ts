@@ -58,8 +58,11 @@ test("pictures of the furnished panel", async ({ inside: page, language, browser
 
   await open(page, "users");
   await page.getByRole("link", { name: nickname }).click();
-  await page.locator(".qr img").waitFor();
+  await page.locator(".qr img").first().waitFor();
   await take("user");
+  const proxy = card(t("service.telegram"));
+  await proxy.locator("summary").first().click();
+  await part("telegram", proxy);
 
   // These two are pictures of a phone already.
   if (!isMobile) {

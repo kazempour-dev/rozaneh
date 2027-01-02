@@ -22,7 +22,7 @@ test("the guides open inside the panel with their pictures", async ({ inside: pa
   test.slow();
   await open(page, "help");
   const guides = await page.locator('#content a[href^="#/help/"]').evaluateAll((links) => links.map((link) => link.getAttribute("href")?.slice(2) ?? ""));
-  expect(guides).toHaveLength(12);
+  expect(guides).toHaveLength(13);
   for (const guide of guides) {
     await test.step(guide, async () => {
       await open(page, guide);

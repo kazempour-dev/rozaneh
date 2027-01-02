@@ -101,12 +101,17 @@ for (const password of ["", "a word for the drawer"]) {
     }
     await expect(page.getByRole("heading", { name: c("kit.file.title") })).toBeVisible();
     const items = page.locator("section details");
-    // REALITY, XHTTP and Trojan, each through Iran.
-    expect(await items.count()).toBe(3);
+    // REALITY, XHTTP and Trojan, and the proxy of Telegram, each through Iran.
+    expect(await items.count()).toBe(4);
     for (const item of await items.all()) await item.locator("summary").click();
     const first = items.first();
     await expect(first.locator("textarea")).toHaveValue(/\S{20,}/);
     expect(await scan(first.locator(".qr"))).toBe(await first.locator("textarea").inputValue());
+    const telegram = items.last();
+    const proxy = await telegram.locator("textarea").inputValue();
+    expect(proxy).toMatch(/^tg:\/\/proxy\?/);
+    expect(await scan(telegram.locator(".qr"))).toBe(proxy);
+    await expect(telegram.locator("a")).toHaveAttribute("href", proxy);
     // The file must not tell whose it is.
     expect(await page.content()).not.toContain("سپیدار");
     await inspect(page);
