@@ -70,6 +70,11 @@
 <p class="note">{{.T "telegram.after"}}</p>
 </section>
 {{end}}
+<section class="online">
+<h2>{{.T "online"}} <span>{{.Count}}</span></h2>
+{{if .Online}}<ul>{{range .Online}}<li><strong>{{.Name}}</strong><small>{{.How}}</small></li>{{end}}</ul>{{else}}<p>{{.T "online.none"}}</p>{{end}}
+<p class="note">{{.T "online.help"}}</p>
+</section>
 <section class="kit">
 <h2>{{.T "kit.title"}}</h2>
 <p>{{.T "kit.text"}}</p>
@@ -84,4 +89,4 @@
 </main>
 </body>
 </html>
-{{define "window"}}<svg width="66" height="74" viewBox="0 0 128 144" aria-hidden="true"><path d="M0 144V64a64 64 0 0 1 128 0v80z" fill="{{if .}}#0B6E69{{else}}#41585C{{end}}"/><path d="M16 136V66a48 48 0 0 1 96 0v70z" fill="{{if .}}#E9A23B{{else}}#1D3A40{{end}}"/><path d="M64 18V136M16 76H112" stroke="#10292E" stroke-width="5"/></svg>{{end}}
+{{define "window"}}<svg width="66" height="74" viewBox="0 0 128 144" aria-hidden="true"><path d="M0 144V64a64 64 0 0 1 128 0v80z" fill="{{if .}}#3247C5{{else}}#565D7D{{end}}"/><path d="M16 136V66a48 48 0 0 1 96 0v70z" fill="{{if .}}#F4AC3C{{else}}#2C3673{{end}}"/><path d="M64 18V136M16 76H112" stroke="#161A33" stroke-width="5"/></svg>{{end}}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/kazempour-dev/rozaneh/internal/agent"
+	"github.com/kazempour-dev/rozaneh/internal/device"
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
 	"github.com/kazempour-dev/rozaneh/internal/links"
 	"github.com/kazempour-dev/rozaneh/internal/model"
@@ -26,13 +27,18 @@ import (
 type helper struct {
 	desired agent.Desired
 	traffic agent.Traffic
+	met     chan agent.Meeting
 }
 
 func (h *helper) Apply(_ context.Context, d agent.Desired) (agent.Report, error) {
 	h.desired = d
 	return agent.Report{}, nil
 }
-func (h *helper) Usage(context.Context) (agent.Traffic, error)         { return h.traffic, nil }
+func (h *helper) Usage(context.Context) (agent.Traffic, error) { return h.traffic, nil }
+func (h *helper) Meet(_ context.Context, m agent.Meeting) error {
+	h.met <- m
+	return nil
+}
 func (h *helper) Services(context.Context) (map[string]bool, error)    { return nil, nil }
 func (h *helper) Update(context.Context, string) error                 { return nil }
 func (h *helper) Rollback(context.Context) error                       { return nil }
@@ -56,7 +62,7 @@ func start(t *testing.T) (*Core, *helper, *clock) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	h, now := &helper{}, &clock{time.Now()}
+	h, now := &helper{met: make(chan agent.Meeting, 1)}, &clock{time.Now()}
 	c, err := New(t.Context(), s, config, h)
 	if err != nil {
 		t.Fatal(err)
@@ -251,7 +257,7 @@ func TestTooManyDevices(t *testing.T) {
 	}
 	h.traffic.Users = map[string]agent.Usage{u.Alias: {Devices: 3, Fresh: 3, Relayed: 3}}
 	c.poll(t.Context())
-	if connected, _ := c.Devices(); connected[u.Alias] != (Connected{Devices: 3, Relayed: 3}) {
+	if connected, _ := c.Devices(); connected[u.Alias].Devices != 3 || connected[u.Alias].Relayed != 3 {
 		t.Errorf("the panel shows %+v", connected[u.Alias])
 	}
 	if !h.serves(u) {
@@ -268,6 +274,46 @@ func TestTooManyDevices(t *testing.T) {
 	c.poll(t.Context())
 	if !h.serves(u) {
 		t.Fatal("the block did not end")
+	}
+}
+
+func TestLastSeen(t *testing.T) {
+	c, h, now := start(t)
+	online, sender, never, gone := add(t, c, UserInput{Nickname: "a"}), add(t, c, UserInput{Nickname: "b"}), add(t, c, UserInput{Nickname: "c"}), add(t, c, UserInput{Nickname: "d"})
+	list := []device.Online{{Ways: []device.Way{device.Links}}}
+	h.traffic.Users = map[string]agent.Usage{online.Alias: {Devices: 1, Fresh: 1, List: list}, sender.Alias: {Up: 1}, gone.Alias: {Devices: 1}}
+	c.poll(t.Context())
+	first := now.UTC().Truncate(time.Minute)
+	page, err := c.ConnectPage(t.Context(), online.Credentials.LinkToken)
+	must(t, err)
+	if len(page.Online) != 1 {
+		t.Errorf("the personal page shows %d devices", len(page.Online))
+	}
+	must(t, c.Act(t.Context(), Remove, []string{gone.ID}, 0, ""))
+	now.pass(seenEvery)
+	h.traffic.Users = map[string]agent.Usage{sender.Alias: {Devices: 1}}
+	c.poll(t.Context())
+	again, err := New(t.Context(), c.Store, config, h)
+	must(t, err)
+	for name, seen := range map[string]map[string]time.Time{"now": c.LastSeen(), "after a restart": again.LastSeen()} {
+		if !seen[online.ID].Equal(first) || !seen[sender.ID].Equal(now.UTC().Truncate(time.Minute)) {
+			t.Errorf("%s: %v", name, seen)
+		}
+		if _, known := seen[never.ID]; known || len(seen) != 2 {
+			t.Errorf("%s: %v", name, seen)
+		}
+	}
+}
+
+func TestOpenedPagesNameDevices(t *testing.T) {
+	c, h, _ := start(t)
+	u := add(t, c, UserInput{Nickname: "a"})
+	c.Opened(u, "nonsense", "v2rayNG/1.10")
+	c.Opened(u, "192.0.2.7:4000", "curl/8")
+	c.Opened(u, "192.0.2.7:4000", "v2rayNG/1.10")
+	want := agent.Meeting{Alias: u.Alias, Address: netip.MustParseAddr("192.0.2.7"), Kind: device.Kind{System: "android", App: "v2rayNG"}}
+	if got := <-h.met; got != want {
+		t.Errorf("%+v, want %+v", got, want)
 	}
 }
 

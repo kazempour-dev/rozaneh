@@ -38,6 +38,7 @@ test("a user gets a chosen username and password", async ({ inside: page, t, isM
   const name = `sara${language}${isMobile ? "1" : "2"}`;
   await open(page, "users/new");
   await page.getByLabel(t("nickname"), { exact: true }).fill(name);
+  await page.getByText(t("user.more"), { exact: true }).click();
   await page.getByLabel(t("username"), { exact: true }).fill(name);
   await page.getByLabel(t("password"), { exact: true }).fill(`My.Pass@${name}`);
   await page.getByRole("button", { name: t("user.create") }).click();
@@ -53,6 +54,7 @@ test("a user gets a chosen username and password", async ({ inside: page, t, isM
 
   await open(page, "users/new");
   await page.getByLabel(t("nickname"), { exact: true }).fill("other");
+  await page.getByText(t("user.more"), { exact: true }).click();
   await page.getByLabel(t("username"), { exact: true }).fill(`${name}x`);
   await page.getByRole("button", { name: t("user.create") }).click();
   await expect(page.getByText(t("error.taken"))).toBeVisible();

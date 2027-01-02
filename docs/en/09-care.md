@@ -6,7 +6,7 @@ A backup holds all users, links and settings in one encrypted file. When your se
 
 ![The page for backups](../images/en-backup.png)
 
-1. Open *Backup*, type a password with at least 12 characters and press *Make a backup*.
+1. Open *Settings*, *Backup*, type a password with at least 12 characters and press *Make a backup*.
 2. **Download the file and keep it outside the server**, together with the password. Nobody can open it without the password, not even we.
 3. Turn on *Make a backup every day*. These files stay on the server, so download one from time to time, or let the [Telegram bot](12-bot.md) send you each of them, encrypted.
 
@@ -46,7 +46,7 @@ The backup is in this file: /root/rozaneh-2026-12-30-1610.backup
 
 ## Go back on the same server
 
-In *Backup*, *Restore on this server*, or in the terminal:
+In *Settings*, *Backup*, *Restore on this server*, or in the terminal:
 
 ```bash
 rozaneh restore --from /root/rozaneh-2026-12-30-1610.backup

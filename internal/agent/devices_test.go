@@ -11,18 +11,20 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kazempour-dev/rozaneh/internal/device"
 	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/model"
+	"github.com/kazempour-dev/rozaneh/internal/relay"
 )
 
 func TestTally(t *testing.T) {
-	c := &counters{seen: map[string]map[[32]byte]sighting{}}
+	c := &counters{seen: map[string]map[mark]sighting{}}
 	at := func(address string, fresh bool) {
 		last := time.Now()
 		if !fresh {
 			last = last.Add(-freshTime)
 		}
-		c.address("u", netip.MustParseAddr(address), last)
+		c.address("u", device.Links, netip.MustParseAddr(address), last)
 	}
 	at("203.0.113.1", true)
 	at("::ffff:203.0.113.1", true)
@@ -30,7 +32,7 @@ func TestTally(t *testing.T) {
 	at("127.70.1.3", false)
 	at("2001:db8::1", true)
 	at("2001:db8::2", true)
-	c.device("u", "ocserv/1", sighting{fresh: true, relayed: relayed("127.64.0.9")})
+	c.session("u", "ocserv/1", model.OpenConnect, "127.64.0.9", device.Kind{})
 	count := func(which func(sighting) bool) int { return tally(c.seen["u"], which) }
 	if n := count(func(sighting) bool { return true }); n != 4 {
 		t.Errorf("%d devices, want 4", n)
@@ -46,9 +48,9 @@ func TestTally(t *testing.T) {
 func TestShortConnectionsCount(t *testing.T) {
 	c := &counters{}
 	c.begin()
-	c.address("u", netip.MustParseAddr("203.0.113.1"), time.Now())
-	c.address("u", netip.MustParseAddr("203.0.113.2"), time.Now().Add(-freshTime))
-	c.device("u", "awg", sighting{fresh: true})
+	c.address("u", device.Links, netip.MustParseAddr("203.0.113.1"), time.Now())
+	c.address("u", device.Links, netip.MustParseAddr("203.0.113.2"), time.Now().Add(-freshTime))
+	c.session("u", "awg", model.AmneziaWG, "", device.Kind{})
 	c.begin()
 	if len(c.seen["u"]) != 1 {
 		t.Fatalf("remembered: %v", c.seen["u"])
@@ -58,9 +60,72 @@ func TestShortConnectionsCount(t *testing.T) {
 			t.Errorf("a connection that has just ended: %+v", s)
 		}
 	}
-	c.address("u", netip.MustParseAddr("203.0.113.1"), time.Now())
+	c.address("u", device.Links, netip.MustParseAddr("203.0.113.1"), time.Now())
 	if n := tally(c.seen["u"], func(s sighting) bool { return !s.gone }); n != 1 {
 		t.Errorf("%d open addresses, want 1", n)
+	}
+}
+
+func TestConnectedDevices(t *testing.T) {
+	a := &Agent{}
+	c := &a.usage
+	home, mobile, edge := netip.MustParseAddr("203.0.113.1"), netip.MustParseAddr("203.0.113.2"), netip.MustParseAddr("127.64.0.9")
+	phone, laptop := device.Kind{System: "android", App: "v2rayNG"}, device.Kind{System: "windows"}
+	for _, m := range []Meeting{{"u", home, phone}, {"u", home, phone}, {"u", home, laptop}, {"u", mobile, laptop}, {"other", edge, phone}} {
+		a.Meet(m)
+	}
+	c.begin()
+	c.address("u", device.Links, home, time.Now())
+	c.address("u", device.Way(model.Telegram), home, time.Now())
+	c.session("u", "ovpn/1", model.OpenVPN, "203.0.113.2:4000", device.Kind{})
+	c.session("u", "ocserv/1", model.OpenConnect, "127.64.0.9", device.Recognise("AnyConnect Darwin_i386 4.1"))
+	for i := range c.seen["u"] {
+		s := c.seen["u"][i]
+		if slices.Contains(s.ways, device.Links) {
+			s.since = s.since.Add(-time.Hour)
+			c.seen["u"][i] = s
+		}
+	}
+	c.begin()
+	c.address("u", device.Links, home, time.Now())
+	c.address("u", device.Way(model.Telegram), home, time.Now())
+	c.session("u", "ovpn/1", model.OpenVPN, "203.0.113.2:4000", device.Kind{})
+	c.session("u", "ocserv/1", model.OpenConnect, "127.64.0.9", device.Recognise("AnyConnect Darwin_i386 4.1"))
+	list := c.list("u")
+	if len(list) != 3 {
+		t.Fatalf("%d devices, want 3: %+v", len(list), list)
+	}
+	first := list[0]
+	if !slices.Equal(first.Ways, []device.Way{device.Links, "telegram"}) || !slices.Equal(first.Kinds, []device.Kind{phone}) || time.Since(first.Since) < time.Hour-time.Minute {
+		t.Errorf("the phone at home: %+v", first)
+	}
+	for _, d := range list[1:] {
+		switch d.Ways[0] {
+		case "openvpn":
+			if d.Relayed || !slices.Equal(d.Kinds, []device.Kind{laptop}) {
+				t.Errorf("the laptop: %+v", d)
+			}
+		case "openconnect":
+			if !d.Relayed || !slices.Equal(d.Kinds, []device.Kind{{App: "AnyConnect"}}) {
+				t.Errorf("through Iran: %+v", d)
+			}
+		default:
+			t.Errorf("unexpected: %+v", d)
+		}
+	}
+}
+
+func TestMeetingsAreFew(t *testing.T) {
+	m := meetings{}
+	for i := range 2 * metMost {
+		m.add("u", meeting{from: mark{byte(i)}, kind: device.Kind{System: "ios"}, last: time.Now()})
+	}
+	if len(m["u"]) != metMost || len(m.at("u", mark{0})) != 0 || len(m.at("u", mark{2*metMost - 1})) != 1 {
+		t.Errorf("remembered %d", len(m["u"]))
+	}
+	m.add("v", meeting{kind: device.Kind{System: "ios"}, last: time.Now().Add(-metTime - time.Minute)})
+	if len(m.at("v", mark{})) != 0 {
+		t.Error("an old meeting still counts")
 	}
 }
 
@@ -69,7 +134,7 @@ func TestRelayed(t *testing.T) {
 		"127.64.1.2:4000": true, "::ffff:127.127.255.255": true, "udp6:[::ffff:127.99.1.2]:7": true,
 		"127.0.0.1:4000": false, "203.0.113.4:1": false, "2001:db8::1": false, "": false,
 	} {
-		if relayed(peer) != want {
+		if a := addressOf(peer); a.IsValid() && relay.Devices.Contains(a.Unmap()) != want || !a.IsValid() && want {
 			t.Errorf("%q: not %v", peer, want)
 		}
 	}

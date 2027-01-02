@@ -15,7 +15,7 @@ Whoever gets into your Telegram account also holds the bot. Switch on *Two-step 
 1. Open [BotFather](https://t.me/BotFather) in Telegram and send `/newbot`.
 2. Write a name, then a username that ends in `bot`. Say nothing about the server or yourself in this name.
 3. BotFather gives you a token. Copy it and show it to nobody.
-4. In the panel, open *Telegram bot*, paste the token and press *Connect*.
+4. In the panel, open *Settings*, *Telegram bot*, paste the token and press *Connect*.
 5. Press *Link for a new admin* and open this link in your own Telegram. Then press Start. The link works once, for 15 minutes.
 
 From now on, the bot answers only you. You can make another link for a colleague, who can then do everything that you can do there.
@@ -45,7 +45,7 @@ It also tells you when the problem is over. If the server abroad itself is down,
 
 ## Backups in Telegram
 
-Switch on *Send the backups*, and under *Backup* also *Make a backup every day*. From then on, every new backup comes to your chat. The file is encrypted, and **without the password of the backup nobody can open it, not even you**. Keep the password outside Telegram.
+Switch on *Send the backups*, and under *Settings*, *Backup* also *Make a backup every day*. From then on, every new backup comes to your chat. The file is encrypted, and **without the password of the backup nobody can open it, not even you**. Keep the password outside Telegram.
 
 If the server is lost, download the last file from the chat and [move to a new server](09-care.md).
 

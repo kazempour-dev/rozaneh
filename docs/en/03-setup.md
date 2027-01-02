@@ -38,9 +38,9 @@ With a passkey, you sign in with the fingerprint, face or PIN of your phone or c
 
 1. Buy a domain, or use a name below one that you own, such as `home.example.com`.
 2. Where you manage the domain, create an **A record** for this name with the IP address of your server. If there is a proxy or an orange cloud, keep it off for this name.
-3. In *Settings*, *Address of the panel*, type the name and press *Get a certificate and change the address*. Port 80 must be open.
+3. In *Settings*, *Sign-in and security*, *Address of the panel*, type the name and press *Get a certificate and change the address*. Port 80 must be open.
 4. The panel moves to the new address. Save it, and sign in there. The personal links of your users change too, so send them again.
-5. In *Settings*, under *passkey*, press *Add a passkey* and follow your device.
+5. In *Settings*, *Sign-in and security*, under *passkey*, press *Add a passkey* and follow your device.
 
 Add passkeys on two devices, so that losing one does not matter.
 
@@ -48,14 +48,14 @@ Add passkeys on two devices, so that losing one does not matter.
 
 Without a passkey, turn on one-time codes: a thief then needs your password *and* your phone.
 
-1. In *Settings*, next to *authenticator app*, press *Set up*.
+1. In *Settings*, *Sign-in and security*, next to *authenticator app*, press *Set up*.
 2. Scan the QR code with an app such as Aegis, 2FAS or Google Authenticator.
 3. Type the 6-digit code that the app shows.
 4. **Save the recovery codes** that appear. Each of them lets you in once if your phone is lost. Keep them outside the phone and the server.
 
 ## Change your username and password
 
-Both are in *Settings*, under the security of your account. The username needs 3 to 40 characters without spaces, the password at least 12 characters. Changing it asks for the current password.
+Both are in *Settings*, *Sign-in and security*. The username needs 3 to 40 characters without spaces, the password at least 12 characters. Changing it asks for the current password.
 
 ![The settings](../images/en-settings.png)
 

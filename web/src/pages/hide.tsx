@@ -5,7 +5,7 @@ import { useQuery } from "../api/query";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
 import { Act, Choice, Form, Secret } from "../ui/form";
-import { Ask, Card, Flow, Waiting } from "../ui/parts";
+import { Ask, Card, Page, Waiting } from "../ui/parts";
 import { explain, useNotices } from "../ui/notices";
 import { Steps, type StepState } from "../ui/progress";
 import { Words } from "../ui/terms";
@@ -16,11 +16,11 @@ const of = (edge?: string) => ({ params: { query: edge ? { edge } : {} } });
 
 export function HidePage({ edge }: { edge?: string }) {
   const { t } = useSpeech();
-  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/hiding", of(edge))), [edge]), 2500);
+  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/hiding", of(edge))), [edge]), { pause: 2500 });
   const [again, setAgain] = useState(false);
   const hidden = data?.domain && !data.running && !data.error;
   return (
-    <Flow title={t(edge ? "hide.edge" : "hide")} intro={t(edge ? "hide.edge.text" : "hide.text")} guide="hiding">
+    <Page back={edge ? ["tunnels"] : undefined} title={t(edge ? "hide.edge" : "hide")} intro={t(edge ? "hide.edge.text" : "hide.text")} guide="hiding">
       {!data ? (
         <Waiting error={error} retry={reload} />
       ) : (
@@ -41,7 +41,7 @@ export function HidePage({ edge }: { edge?: string }) {
           <Which hiddenOnly={data.hiddenOnly} edge={edge} />
         </div>
       )}
-    </Flow>
+    </Page>
   );
 }
 

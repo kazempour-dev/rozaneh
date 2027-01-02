@@ -27,7 +27,7 @@ export function SetupPage() {
   };
 
   return (
-    <Flow title={t("setup")} intro={t("setup.intro")} back={false}>
+    <Flow title={t("setup")} intro={t("setup.intro")}>
       <div className="columns">
         <Form submit={build} className="stack wide">
           {(busy) => (

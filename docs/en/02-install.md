@@ -62,7 +62,7 @@ To get a trusted certificate, port 80 of the server must be reachable. If it is 
 2. Compare it with the fingerprint in the terminal.
 3. If they are the same, continue. If not, stop: somebody may be in between.
 
-You can get a trusted certificate later, in *Settings*.
+You can get a trusted certificate later, in *Settings*, *Sign-in and security*.
 
 If your company has a firewall in front of the server, open the port in the address of the panel, port 443 (TCP) and port 80 (TCP) there. The other services use random ports: you see them in *Settings*, *Advanced settings*, *Ports*.
 

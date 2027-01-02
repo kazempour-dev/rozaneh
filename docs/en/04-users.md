@@ -32,11 +32,11 @@ You choose what somebody wants to do, and Rozaneh chooses the services.
 | Hard days | The most resistant ways and the DNS path |
 | Everything | Every service that is on |
 
-In *Users*, *See and change the bundles*, you can change them or make your own. All users of a bundle follow it, and their links stay the same.
+In *Users*, *Bundles*, you can change them or make your own. All users of a bundle follow it, and their links stay the same.
 
 ## Iranian sites, torrents and advertising
 
-Open *Services*, then *See and change these settings*.
+Open *Services*, then *Traffic*.
 
 ![Iranian sites, torrents and advertising](../images/en-traffic.png)
 
@@ -77,7 +77,7 @@ Open *Services*, *OpenConnect*. Under *Usernames and passwords* you see every us
 
 ## Your name on the links
 
-Open *Services*, *Set up names and configurations*. Write your name or channel, and the address of your website. The name then stands in front of every link, and the personal page and many apps show the address.
+Open *Services*, *Names and configurations*. Write your name or channel, and the address of your website. The name then stands in front of every link, and the personal page and many apps show the address.
 
 ![Your name on the links](../images/en-names.png)
 
@@ -124,10 +124,13 @@ To change many users at once, select them in the list.
 
 - Rozaneh counts how much each user has used, never what they opened. It does not store the addresses of users.
 - When the data is used up or the end date has come, open connections end too, and the page of the user says so. Only a connection behind a domain can go on until the app opens the next one.
+- Next to each user you see whether they are online, or when they last were. Rozaneh keeps only this one moment for each user, no history. Who was connected only before version 0.4.0 has none until the next time.
+- The page of a user, and their own personal page, show the **connected devices**, for example *2 of 3*. Next to each device you see its service, whether it comes directly or through the server in Iran, and since when.
+- The name of the app and the kind of device appear only if that app has fetched the personal link from the same internet connection in the last two days. Otherwise it says *Unknown device*. The model of a phone is never known.
 - The number of devices limits how many are connected at the same time. Whoever stays above it for about two minutes is held back for five minutes.
 - Devices that come through a server in Iran count too, and the panel shows how many they are. For this, the server in Iran needs version 0.1.2 or newer.
 - Several devices behind one home router or mobile gateway count as one. So do all devices of a user on the DNS path.
 
 ## Bring users from 3x-ui
 
-In *Backup*, *Bring users from 3x-ui*, choose the file `x-ui.db` of your old server (`/etc/x-ui/x-ui.db`). Names, credentials, data limits, usage and end dates are taken over; nothing else is. The old links do not work here, so send everyone the new personal link.
+In *Settings*, *Backup*, *Bring users from 3x-ui*, choose the file `x-ui.db` of your old server (`/etc/x-ui/x-ui.db`). Names, credentials, data limits, usage and end dates are taken over; nothing else is. The old links do not work here, so send everyone the new personal link.

@@ -13,6 +13,7 @@ export type Bundle = Schema<"Bundle">;
 export type Edge = Schema<"Edge">;
 export type Hiding = Schema<"Hiding">;
 export type OwnConfig = Schema<"OwnConfig">;
+export type Online = Schema<"Online">;
 export type Overview = Schema<"Overview">;
 export type Path = Schema<"Path">;
 export type PathHistory = Schema<"PathHistory">;

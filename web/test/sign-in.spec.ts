@@ -15,7 +15,7 @@ function code(key: string, at = Date.now()): string {
 }
 
 test("one-time codes and recovery codes", async ({ inside: page, panel, t }) => {
-  await open(page, "settings");
+  await open(page, "settings/security");
   await page.getByRole("button", { name: t("totp.start") }).click();
   const key = (await page.locator(".copy code").first().textContent()) ?? "";
   await page.getByLabel(t("totp.code")).fill(code(key));
@@ -23,6 +23,7 @@ test("one-time codes and recovery codes", async ({ inside: page, panel, t }) => 
   const recovery = (await page.locator(".codes code").first().textContent()) ?? "";
   expect(recovery.length).toBeGreaterThan(8);
 
+  await open(page, "settings");
   await page.getByRole("button", { name: t("signOut") }).click();
   // Somebody without the password finds the way to the recovery codes too.
   await page.getByRole("button", { name: t("signIn.recovery") }).click();
@@ -41,7 +42,7 @@ test("one-time codes and recovery codes", async ({ inside: page, panel, t }) => 
   await page.getByRole("button", { name: t("signIn"), exact: true }).click();
   await expect(page.locator(".frame")).toBeVisible();
 
-  await open(page, "settings");
+  await open(page, "settings/security");
   await page.getByRole("button", { name: t("turnOff") }).click();
   await page.getByRole("dialog").getByRole("button", { name: t("turnOff") }).click();
   await expect(page.getByRole("button", { name: t("totp.start") })).toBeVisible();
@@ -61,16 +62,17 @@ test("a passkey is added, used, renamed and removed", async ({ panel, t, languag
       options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true },
     });
     await signIn(page, panel, t);
-    await open(page, "settings");
+    await open(page, "settings/security");
     await page.getByLabel(t("passkey.name")).fill("Phone");
     await page.getByRole("button", { name: t("passkey.add") }).click();
     await expect(page.getByText(t("passkey.added"))).toBeVisible();
 
+    await open(page, "settings");
     await page.getByRole("button", { name: t("signOut") }).click();
     await page.getByRole("button", { name: t("signIn.passkey") }).click();
     await expect(page.locator(".frame")).toBeVisible();
 
-    await open(page, "settings");
+    await open(page, "settings/security");
     await page.getByRole("button", { name: named(t("rename"), "Phone") }).click();
     await page.getByLabel(t("passkey.name")).first().fill("Laptop");
     await page.getByRole("button", { name: t("save"), exact: true }).click();

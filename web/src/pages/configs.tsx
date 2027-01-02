@@ -1,9 +1,6 @@
-import { useCallback } from "react";
-
-import { api, ask, list, type OwnConfig, type ServerSettings } from "../api/client";
-import { useQuery } from "../api/query";
+import { list, type OwnConfig, type ServerSettings } from "../api/client";
+import { useOverview } from "../api/shared";
 import { type Key, useSpeech } from "../i18n";
-import { to } from "../route";
 import { Choice, Field } from "../ui/form";
 import { Card, Page } from "../ui/parts";
 import { Words } from "../ui/terms";
@@ -45,11 +42,6 @@ export function ConfigsPage() {
       title={t("configs")}
       intro={t("configs.text")}
       guide="users"
-      actions={
-        <a className="link" href={to("services")}>
-          {t("back.services")}
-        </a>
-      }
     >
       <SettingsEditor>
         {(parts) => (
@@ -71,7 +63,7 @@ interface Parts {
 
 function Names({ draft, change }: Parts) {
   const { t } = useSpeech();
-  const { data } = useQuery(useCallback(() => ask(api.GET("/overview")), []));
+  const { data } = useOverview();
   const services = list(data?.services);
   const brand = draft.brand ?? "";
   const first = services[0];

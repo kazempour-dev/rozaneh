@@ -50,6 +50,7 @@ Changes of users go to the running cores without a restart where the core allows
 | `internal/connect` | Connect page and shutdown kit |
 | `internal/links`, `internal/slipnet` | Subscriptions and profiles |
 | `internal/relay` | Edge relay, exit ingress, probes |
+| `internal/device` | The names of apps and systems, and what is known about a connected device |
 | `internal/edge` | Pairing and control between edge and exit |
 | `internal/dnspath` | DNS router and proxy |
 | `internal/mtproto` | Proxy for the Telegram app, one secret for each user |

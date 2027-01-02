@@ -2,17 +2,17 @@ import { useCallback, useId, useState } from "react";
 
 import { api, type App, ask, list, type Schemas, type ServiceStatus } from "../api/client";
 import { useQuery } from "../api/query";
+import { useOverview, useUsers } from "../api/shared";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
 import { Act, Form } from "../ui/form";
 import { Ask, Card, CopyBox, Page, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { Words } from "../ui/terms";
-import { ServiceWord } from "./overview";
 import { ServiceSwitch } from "./services";
 import { TelegramUsers } from "./telegram-links";
 import { PortField, SettingsEditor, TargetField } from "./settings-editor";
-import { serviceName } from "../ui/service";
+import { serviceName, serviceState } from "../ui/service";
 
 const ports: Record<string, string[]> = {
   reality: ["reality"],
@@ -28,25 +28,25 @@ const ports: Record<string, string[]> = {
 
 export function ServicePage({ id }: { id: string }) {
   const { t } = useSpeech();
-  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/overview")), []), 5000);
+  const { data, error, reload } = useOverview(5000);
   const service = list(data?.services).find((s) => s.id === id);
   if (!service) {
     return (
-      <Page title={t("menu.services")}>
+      <Page back={["services"]} title={t("menu.services")}>
         {data ? <p>{t("error.missing")}</p> : <Waiting error={error} retry={reload} />}
-        <Back />
       </Page>
     );
   }
+  const state = serviceState(service);
   return (
-    <Page title={serviceName(t, service)} guide={id === "dns" ? "shutdown" : id === "telegram" ? "telegram" : "users"} actions={<Back />}>
+    <Page title={serviceName(t, service)} guide={id === "dns" ? "shutdown" : id === "telegram" ? "telegram" : "users"} back={["services"]}>
       <Guide service={service} />
       <Card>
         <div className="row spread">
           <h2>{t("user.state")}</h2>
-          <ServiceWord service={service} />
           <ServiceSwitch service={service} reload={reload} />
         </div>
+        {service.on && !state.good && <strong className={state.key === "service.broken" ? "bad" : "soft"}>{t(state.key)}</strong>}
         <p className="soft">
           <Words k={service.hidden ? "service.hidden" : service.closed ? "service.closed.text" : "service.exposed"} />
         </p>
@@ -75,7 +75,7 @@ export function ServicePage({ id }: { id: string }) {
 /** The username of everybody, and the way to change it. */
 function Logins() {
   const { t } = useSpeech();
-  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/users")), []));
+  const { data, error, reload } = useUsers();
   return (
     <Card title={t("logins")}>
       <p className="soft">{t("logins.text")}</p>
@@ -98,15 +98,6 @@ function Logins() {
         </a>
       </div>
     </Card>
-  );
-}
-
-function Back() {
-  const { t } = useSpeech();
-  return (
-    <a className="link" href={to("services")}>
-      {t("back.services")}
-    </a>
   );
 }
 

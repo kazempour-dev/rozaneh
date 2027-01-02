@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/kazempour-dev/rozaneh/internal/device"
 	"github.com/kazempour-dev/rozaneh/internal/driver"
 	"github.com/kazempour-dev/rozaneh/internal/driver/xray"
 	"github.com/kazempour-dev/rozaneh/internal/model"
@@ -159,7 +160,7 @@ func (c *counters) readXrayDevices(ctx context.Context, port uint16) error {
 	for _, u := range online {
 		for _, x := range u.IPs {
 			if a, err := netip.ParseAddr(strings.Trim(x.IP, "[]")); err == nil {
-				c.address(u.Alias, a, time.Unix(int64(x.LastSeen), 0))
+				c.address(u.Alias, device.Links, a, time.Unix(int64(x.LastSeen), 0))
 			}
 		}
 	}

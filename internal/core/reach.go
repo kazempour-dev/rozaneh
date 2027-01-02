@@ -83,6 +83,8 @@ func (c *Core) ConnectPage(ctx context.Context, token string) (connect.Page, err
 	s := c.State()
 	page := connect.Page{User: u, Profiles: profiles, Trusted: s.PanelPair.Trusted || s.Hidden != nil, Brand: s.Settings.Brand, Website: s.Settings.Website}
 	page.Ways = links.Ways{IranDirect: !s.Settings.IranByVPN, Filter: s.Settings.Filter}
+	connected, _ := c.Devices()
+	page.Online = connected[u.Alias].List
 	if pair, _ := s.identity(); !pair.Trusted {
 		page.Fingerprint = pair.Fingerprint()
 	}

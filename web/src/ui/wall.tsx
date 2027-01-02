@@ -7,7 +7,7 @@ export function Bricks() {
     <svg className="bricks" aria-hidden="true">
       <defs>
         <pattern id={id} width="150" height="120" patternUnits="userSpaceOnUse">
-          <path d="M0 .5H150M0 60.5H150M30.5 0V60M105.5 60V120" stroke="#1B3A40" fill="none" />
+          <path d="M0 .5H150M0 60.5H150M30.5 0V60M105.5 60V120" stroke="var(--night-line)" fill="none" />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill={`url(#${id})`} />

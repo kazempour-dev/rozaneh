@@ -2,13 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 
 import { api, ask, list, type NewUser, type Profile, type User, type UserInput } from "../api/client";
 import { useQuery } from "../api/query";
+import { useBundles } from "../api/shared";
 import { type Key, useSpeech } from "../i18n";
 import { go, to } from "../route";
-import { Ask, Card, CopyBox, Flow, Page, QR, useCopy, Waiting } from "../ui/parts";
+import { DeviceList, Devices } from "../ui/devices";
+import { useHelp } from "../ui/help";
+import { Card, CopyBox, Page, QR, useCopy, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
-import { Devices, Until, Usage, UserState } from "./users";
+import { AskBulk, type Bulk, Until, Usage, UserState } from "./users";
 import { TelegramLinks } from "./telegram-links";
-import { BundlesLink, useBundleName, useBundles, UserForm } from "./user-form";
+import { useBundleName, UserForm } from "./user-form";
 
 export function NewUserPage() {
   const { t } = useSpeech();
@@ -23,7 +26,7 @@ export function NewUserPage() {
   };
   if (made) return <Made users={made} />;
   return (
-    <Flow title={t("user.new")} intro={t("user.new.text")} guide="users">
+    <Page back={["users"]} title={t("user.new")} intro={t("user.new.text")} guide="users">
       <div className="columns">
         <UserForm submit={create} button="user.create" />
         <div className="stack">
@@ -37,10 +40,9 @@ export function NewUserPage() {
               ))}
             </ol>
           </Card>
-          <BundlesLink />
         </div>
       </div>
-    </Flow>
+    </Page>
   );
 }
 
@@ -52,14 +54,11 @@ function Made({ users }: { users: NewUser[] }) {
     scrollTo(0, 0);
   }, []);
   return (
-    <Flow title={t("users.made", { n: number(users.length) })} intro={t("users.made.text")} guide="users">
+    <Page back={["users"]} title={t("users.made", { n: number(users.length) })} intro={t("users.made.text")} guide="users">
       <div className="row">
         <button type="button" className="button main" onClick={() => void copy(users.map((u) => `${u.nickname}\n${u.page}`).join("\n\n"))}>
           {t("users.made.copy")}
         </button>
-        <a className="button" href={to("users")}>
-          {t("back.users")}
-        </a>
       </div>
       <Card>
         <ul className="lines">
@@ -75,7 +74,7 @@ function Made({ users }: { users: NewUser[] }) {
           ))}
         </ul>
       </Card>
-    </Flow>
+    </Page>
   );
 }
 
@@ -83,15 +82,12 @@ export function UserPage({ id, fresh, edit }: { id: string; fresh: boolean; edit
   const { t, date } = useSpeech();
   const { say } = useNotices();
   const question = useCallback(() => ask(api.GET("/users/{id}", { params: { path: { id } } })), [id]);
-  const { data: user, error, reload } = useQuery(question, 10000);
+  const { data: user, error, reload } = useQuery(question, { pause: 10000 });
   const [editing, setEditing] = useState(edit);
   if (!user) {
     return (
-      <Page title={t("user")}>
+      <Page back={["users"]} title={t("user")}>
         <Waiting error={error} retry={reload} />
-        <a className="link" href={to("users")}>
-          {t("back.users")}
-        </a>
       </Page>
     );
   }
@@ -101,6 +97,7 @@ export function UserPage({ id, fresh, edit }: { id: string; fresh: boolean; edit
         <UserForm
           key={user.id}
           user={user}
+          open={edit}
           button="save"
           submit={async (input) => {
             await ask(api.PUT("/users/{id}", { params: { path: { id } }, body: input }));
@@ -118,7 +115,6 @@ export function UserPage({ id, fresh, edit }: { id: string; fresh: boolean; edit
             <button type="button" className="button" onClick={() => setEditing(true)}>
               {t("edit")}
             </button>
-            <BundlesLink />
           </div>
         </>
       )}
@@ -129,11 +125,7 @@ export function UserPage({ id, fresh, edit }: { id: string; fresh: boolean; edit
       title={user.nickname}
       intro={fresh ? t("user.ready") : undefined}
       guide="users"
-      actions={
-        <a className="link" href={to("users")}>
-          {t("back.users")}
-        </a>
-      }
+      back={["users"]}
     >
       {fresh && <NextSteps />}
       {edit && editor}
@@ -147,21 +139,36 @@ export function UserPage({ id, fresh, edit }: { id: string; fresh: boolean; edit
             <Usage user={user} />
             <dl className="lines small">
               <Fact name="user.until"><Until user={user} /></Fact>
-              <Fact name="devices">
-                <Devices user={user} />
-              </Fact>
               <Fact name="username">
                 <code className="ltr">{user.username}</code>
               </Fact>
               <Fact name="user.since">{date(user.createdAt)}</Fact>
             </dl>
-            {user.crowded && <p className="bad">{t("user.crowded")}</p>}
           </Card>
+          <Connected user={user} />
           <Actions user={user} done={reload} />
         </div>
       </div>
       {!edit && editor}
     </Page>
+  );
+}
+
+function Connected({ user }: { user: User }) {
+  const { t } = useSpeech();
+  const { button, text } = useHelp("connected-help", "devices.online", "devices.about");
+  return (
+    <Card title={t("devices.online")}>
+      <div className="row spread">
+        <p>
+          <Devices user={user} />
+        </p>
+        {button}
+      </div>
+      {text}
+      <DeviceList user={user} />
+      {user.crowded && <p className="bad">{t("user.crowded")}</p>}
+    </Card>
   );
 }
 
@@ -204,7 +211,7 @@ function NextSteps() {
             <a className="button" href={to("hide")}>
               {t("next.hide")}
             </a>
-            <a className="button" href={to("settings")}>
+            <a className="button" href={to("settings", "security")}>
               {t("next.passkey")}
             </a>
           </>
@@ -222,7 +229,7 @@ function Links({ id, state }: { id: string; state: User["state"] }) {
   const profiles = list(data.profiles);
   const telegram = list(data.telegram);
   return (
-    <>
+    <div className="stack">
       <Card title={t("links")}>
         <p>{t("links.text")}</p>
         <CopyBox text={data.page} label={t("links")} />
@@ -252,7 +259,7 @@ function Links({ id, state }: { id: string; state: User["state"] }) {
           <TelegramLinks links={telegram} />
         </Card>
       )}
-    </>
+    </div>
   );
 }
 
@@ -288,34 +295,34 @@ function ProfileBox({ profile: p }: { profile: Profile }) {
 
 function Actions({ user, done }: { user: User; done: () => Promise<void> }) {
   const { t } = useSpeech();
-  const { say } = useNotices();
-  const [asking, setAsking] = useState<"pause" | "resume" | "renew" | "reset" | "revoke" | "delete">();
-  const actions = [user.state === "paused" ? "resume" : "pause", "renew", "reset", "revoke", "delete"] as const;
+  const [asking, setAsking] = useState<Bulk>();
+  const button = (action: Bulk, look: string) => (
+    <button key={action} type="button" className={look} onClick={() => setAsking(action)}>
+      {t(`action.${action}`)}
+    </button>
+  );
   return (
     <Card title={t("actions")}>
       <div className="row">
-        {actions.map((a) => (
-          <button key={a} type="button" className={a === "delete" || a === "revoke" ? "button danger" : "button"} onClick={() => setAsking(a)}>
-            {t(`action.${a}`)}
-          </button>
-        ))}
+        {button("renew", "button main")}
+        {button(user.state === "paused" ? "resume" : "pause", "button")}
+        {button("reset", "button")}
+      </div>
+      <div className="row apart">
+        {button("revoke", "button danger")}
+        {button("delete", "button danger")}
       </div>
       {asking && (
-        <Ask
-          title={t(`action.${asking}.ask`, { name: user.nickname })}
-          yes={`action.${asking}`}
-          danger={asking === "delete" || asking === "revoke"}
+        <AskBulk
+          action={asking}
+          users={[user]}
           close={() => setAsking(undefined)}
-          run={async () => {
-            await ask(api.POST("/users/actions", { body: { action: asking, ids: [user.id], days: asking === "renew" ? 30 : undefined } }));
-            say("done");
+          done={async () => {
             if (asking === "delete") go("users");
             else if (asking === "revoke") location.reload();
             else await done();
           }}
-        >
-          <p>{t(`action.${asking}.text`)}</p>
-        </Ask>
+        />
       )}
     </Card>
   );

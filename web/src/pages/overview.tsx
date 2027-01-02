@@ -1,34 +1,36 @@
 import { useCallback, useState } from "react";
 
-import { api, ask, type Edge, list, type Overview, type ServiceStatus } from "../api/client";
+import { api, ask, type Edge, list, type Overview, type ServiceStatus, type User } from "../api/client";
 import { useQuery } from "../api/query";
+import { useOverview, useUsers } from "../api/shared";
 import { type Key, useSpeech } from "../i18n";
+import { choose, useLook } from "../look";
 import { to } from "../route";
-import { Ask, Card, LanguageButton, Page, Waiting } from "../ui/parts";
+import { Icon, type Picture } from "../ui/icons";
 import { useNotices } from "../ui/notices";
+import { Ask, Card, Page, Waiting } from "../ui/parts";
+import { serviceName, serviceState } from "../ui/service";
 import { Words } from "../ui/terms";
 import { type Look, Wall, Window } from "../ui/wall";
-import { serviceName } from "../ui/service";
+import { endsSoon } from "./users";
 
 export function OverviewPage() {
   const { t } = useSpeech();
-  const question = useCallback(() => ask(api.GET("/overview")), []);
-  const { data, error, reload } = useQuery(question, 5000);
+  const { data, error, reload } = useOverview(5000);
+  const users = useUsers(10000).data;
   const summary = data && summarise(data);
   return (
     <Page
       title={t(summary?.title ?? "menu.overview")}
       intro={summary && t(summary.text)}
       actions={
-        <>
-          <LanguageButton />
-          <a className="button main" href={to("users", "new")}>
-            {t("user.add")}
-          </a>
-        </>
+        <a className="button main" href={to("users", "new")}>
+          <Icon of="add" />
+          {t("user.add")}
+        </a>
       }
     >
-      {data ? <Body data={data} reload={reload} /> : <Waiting error={error} retry={reload} />}
+      {data ? <Body data={data} users={users} reload={reload} /> : <Waiting error={error} retry={reload} />}
     </Page>
   );
 }
@@ -48,67 +50,25 @@ export function summarise(data: Overview): { title: Key; text: Key } {
   return { title: "overview.up", text: edges.length > 0 ? "overview.up.edge" : "overview.up.text" };
 }
 
-function Body({ data, reload }: { data: Overview; reload: () => Promise<void> }) {
+interface BodyProps {
+  data: Overview;
+  users?: User[] | null;
+  reload: () => Promise<void>;
+}
+
+function Body({ data, users, reload }: BodyProps) {
   const { t } = useSpeech();
-  const { attempt } = useNotices();
   const edges = list(data.edges);
   const problems = list(data.problems);
   return (
     <>
-      {data.moved && (
-        <div className="note" role="status">
-          <h2>{t("moved")}</h2>
-          <p>{t("moved.text", { from: data.moved.from, to: data.moved.to })}</p>
-          <ul className="text">
-            <li>{t("moved.links")}</li>
-            <li>{t("moved.dns")}</li>
-            <li>{t("moved.edges")}</li>
-          </ul>
-          <div>
-            <button type="button" className="button" onClick={() => void attempt(async () => (await ask(api.DELETE("/panel/moved")), reload()))}>
-              {t("moved.done")}
-            </button>
-          </div>
-        </div>
-      )}
-      {data.update && (
-        <div className="note row spread">
-          <p>{t("update.available", { version: data.update })}</p>
-          <a className="button" href={to("settings")}>
-            {t("update.see")}
-          </a>
-        </div>
-      )}
+      {data.moved && <Moved moved={data.moved} reload={reload} />}
+      <Attention data={data} users={list(users)} />
+      <Numbers data={data} users={users} />
       {edges.length === 0 ? <OwnWall services={list(data.services)} /> : edges.map((e) => <EdgeWall key={e.id} edge={e} />)}
-      <div className="columns state">
-        <Card title={t("menu.services")}>
-          <ul className="lines">
-            {list(data.services).map((s) => (
-              <li key={s.id}>
-                <a href={to("services", s.id)} className="plain grow">
-                  <strong dir="auto">{serviceName(t, s)}</strong>
-                </a>
-                <span className="soft small grow">{t("service.resistance", { level: t(`resistance.${s.resistance}` as Key) })}</span>
-                <ServiceWord service={s} />
-              </li>
-            ))}
-          </ul>
-        </Card>
-        <div className="stack wide">
-          <Shutdown data={data} reload={reload} />
-          <Card title={t("security")}>
-            {data.passkeys > 0 ? (
-              <p className="soft">{t("security.have", { n: data.passkeys })}</p>
-            ) : (
-              <p className="soft">
-                <Words k={data.domain ? "security.none" : "security.noDomain"} />
-              </p>
-            )}
-            <a className="button" href={to("settings")}>
-              {t(data.passkeys > 0 ? "security.see" : data.domain ? "passkey.add" : "security.how")}
-            </a>
-          </Card>
-        </div>
+      <div className="columns">
+        <FirstSteps data={data} />
+        <Shutdown data={data} reload={reload} />
       </div>
       {problems.length > 0 && (
         <details className="card">
@@ -125,17 +85,92 @@ function Body({ data, reload }: { data: Overview; reload: () => Promise<void> })
   );
 }
 
-export function serviceState(s: ServiceStatus): { key: Key; good: boolean } {
-  if (!s.on) return { key: "off", good: false };
-  if (s.closed) return { key: "service.closed", good: false };
-  if (s.running) return { key: "on", good: true };
-  return { key: s.needsDomain ? "service.needsDomain" : "service.broken", good: false };
+function Moved({ moved, reload }: { moved: NonNullable<Overview["moved"]>; reload: () => Promise<void> }) {
+  const { t } = useSpeech();
+  const { attempt } = useNotices();
+  return (
+    <div className="note" role="status">
+      <h2>{t("moved")}</h2>
+      <p>{t("moved.text", { from: moved.from, to: moved.to })}</p>
+      <ul className="text">
+        <li>{t("moved.links")}</li>
+        <li>{t("moved.dns")}</li>
+        <li>{t("moved.edges")}</li>
+      </ul>
+      <div>
+        <button type="button" className="button" onClick={() => void attempt(async () => (await ask(api.DELETE("/panel/moved")), reload()))}>
+          {t("moved.done")}
+        </button>
+      </div>
+    </div>
+  );
 }
 
-export function ServiceWord({ service }: { service: ServiceStatus }) {
+/** What the owner should look at today, each with the page where it is done. */
+function Attention({ data, users }: { data: Overview; users: User[] }) {
   const { t } = useSpeech();
-  const { key, good } = serviceState(service);
-  return <strong className={good ? "good" : key === "service.broken" ? "bad" : "soft"}>{t(key)}</strong>;
+  const [now] = useState(() => Date.now());
+  const soon = users.filter((u) => endsSoon(u, now)).length;
+  const ended = users.filter((u) => u.state === "expired" || u.state === "exhausted").length;
+  const things: { key: string; text: string; do: Key; route: string[] }[] = [];
+  if (data.update) things.push({ key: "update", text: t("update.available", { version: data.update }), do: "update.see", route: ["settings"] });
+  for (const e of list(data.edges)) if (e.behind) things.push({ key: e.id, text: t("attention.edge", { name: e.name }), do: "update.see", route: ["tunnels"] });
+  for (const s of list(data.services).filter(broken)) things.push({ key: s.id, text: t("attention.service", { name: serviceName(t, s) }), do: "attention.see", route: ["services", s.id] });
+  if (soon > 0) things.push({ key: "soon", text: t("attention.soon", { n: soon }), do: "attention.users", route: ["users", "filter", "soon"] });
+  if (ended > 0) things.push({ key: "ended", text: t("attention.ended", { n: ended }), do: "attention.users", route: ["users", "filter", "ended"] });
+  if (things.length === 0) return null;
+  return (
+    <section className="note attention" aria-label={t("attention")}>
+      <ul>
+        {things.map((x) => (
+          <li key={x.key}>
+            <Icon of="alert" />
+            <span className="grow">{x.text}</span>
+            <a className="link" href={to(...x.route)}>
+              {t(x.do)}
+              <span className="unseen">: {x.text}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function Numbers({ data, users }: { data: Overview; users?: User[] | null }) {
+  const { t, number, size } = useSpeech();
+  const known = users !== undefined;
+  const people = list(users);
+  const sum = (of: (u: User) => number) => people.reduce((all, u) => all + of(u), 0);
+  const services = list(data.services);
+  const numbers: { icon: Picture; name: Key; value: string; more: string; route: string[] }[] = [
+    {
+      icon: "devices",
+      name: "now.devices",
+      value: known ? number(sum((u) => u.connected)) : t("none"),
+      more: t("now.devices.more", { users: people.filter((u) => u.connected > 0).length, n: sum((u) => u.relayed) }),
+      route: ["users"],
+    },
+    { icon: "users", name: "now.users", value: known ? number(people.filter((u) => u.state === "active").length) : t("none"), more: t("now.users.more", { n: people.length }), route: ["users"] },
+    { icon: "renew", name: "now.used", value: known ? size(sum((u) => u.total)) : t("none"), more: t("now.used.more"), route: ["users"] },
+    { icon: "services", name: "now.services", value: number(services.filter((s) => s.on && s.running).length), more: t("now.services.more", { n: services.length }), route: ["services"] },
+  ];
+  return (
+    <ul className="numbers">
+      {numbers.map((x) => (
+        <li key={x.name}>
+          <a className="card number" href={to(...x.route)}>
+            <span className="badge">
+              <Icon of={x.icon} />
+            </span>
+            <span>{t(x.name)}</span>
+            <strong>{x.value}</strong>
+            <small>{x.more}</small>
+          </a>
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function OwnWall({ services }: { services: ServiceStatus[] }) {
@@ -147,7 +182,7 @@ function OwnWall({ services }: { services: ServiceStatus[] }) {
         .map((s) => {
           const look: Look = s.busy ? "lit" : s.running ? "ready" : s.needsDomain || s.closed ? "waiting" : "closed";
           const state = s.running ? (s.busy ? "path.state.lit" : "service.ready") : serviceState(s).key;
-          return <Window key={s.id} name={serviceName(t, s)} look={look} state={t(state)} detail={t(`good.${s.id}` as Key)} />;
+          return <Window key={s.id} name={serviceName(t, s)} look={look} state={t(state)} />;
         })}
     </Wall>
   );
@@ -168,7 +203,11 @@ function EdgeWall({ edge }: { edge: Edge }) {
   return (
     <Wall
       title={t("wall.paths", { name: edge.name })}
-      action={<OpenWindow />}
+      action={
+        <a className="button open" href={to("tunnels")}>
+          {t("wall.manage")}
+        </a>
+      }
       after={paths.some((p) => p.cause) ? <p className="small">{t("cause.estimate")}</p> : undefined}
     >
       {paths.length === 0 && <li>{t(edge.online ? "paths.testing" : "paths.away")}</li>}
@@ -184,6 +223,76 @@ function EdgeWall({ edge }: { edge: Edge }) {
         />
       ))}
     </Wall>
+  );
+}
+
+/** What makes the server complete, with what is done already. */
+function FirstSteps({ data }: { data: Overview }) {
+  const { t } = useSpeech();
+  const hidden = useLook().steps === "hidden";
+  const backups = useQuery(useCallback(() => ask(api.GET("/backups")), []), { name: "backups" }).data;
+  const steps: { id: "edge" | "dns" | "backup" | "passkey" | "domain"; done: boolean; route: string[] }[] = [
+    { id: "edge", done: list(data.edges).length > 0, route: ["join"] },
+    { id: "dns", done: data.dnsReady, route: ["services", "dns"] },
+    { id: "backup", done: backups !== undefined && (backups.daily || list(backups.files).length > 0), route: ["backup"] },
+    { id: data.domain ? "passkey" : "domain", done: data.passkeys > 0, route: ["settings", "security"] },
+  ];
+  const left = steps.filter((s) => !s.done).length;
+  if (hidden || left === 0) return <Helpers />;
+  return (
+    <Card title={t("steps")}>
+      <p className="soft">{t("steps.text")}</p>
+      <ol className="lines">
+        {steps.map((s) => (
+          <li key={s.id} className={s.done ? "todo done" : "todo"}>
+            <span className="dot" aria-hidden="true">
+              {s.done && <Icon of="done" />}
+            </span>
+            <div className="grow">
+              <strong>{t(`steps.${s.id}`)}</strong>
+              <p className="soft small">{t(`steps.${s.id}.text`)}</p>
+            </div>
+            {s.done ? (
+              <span className="good">{t("steps.done")}</span>
+            ) : (
+              <a className="button" href={to(...s.route)}>
+                {t("steps.do")}
+                <span className="unseen">: {t(`steps.${s.id}`)}</span>
+              </a>
+            )}
+          </li>
+        ))}
+      </ol>
+      <div>
+        <button type="button" className="link small" onClick={() => choose("steps", "hidden")}>
+          {t("steps.hide")}
+        </button>
+      </div>
+    </Card>
+  );
+}
+
+/** The guides that owners need most, once the first steps are behind them. */
+function Helpers() {
+  const { t } = useSpeech();
+  const guides: [Key, string, Picture][] = [
+    ["helpers.connect", "connect", "devices"],
+    ["helpers.shutdown", "shutdown", "alert"],
+    ["helpers.problems", "problems", "help"],
+  ];
+  return (
+    <Card title={t("helpers")}>
+      <ul className="lines">
+        {guides.map(([name, guide, icon]) => (
+          <li key={guide}>
+            <a className="link" href={to("help", guide)}>
+              <Icon of={icon} />
+              {t(name)}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Card>
   );
 }
 

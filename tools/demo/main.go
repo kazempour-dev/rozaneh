@@ -26,6 +26,7 @@ import (
 	"github.com/kazempour-dev/rozaneh/internal/backup"
 	"github.com/kazempour-dev/rozaneh/internal/certs"
 	"github.com/kazempour-dev/rozaneh/internal/core"
+	"github.com/kazempour-dev/rozaneh/internal/device"
 	"github.com/kazempour-dev/rozaneh/internal/driver/tunnel"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 	"github.com/kazempour-dev/rozaneh/internal/panel"
@@ -192,16 +193,19 @@ func furnish(ctx context.Context, c *core.Core, s *store.Store, helper *stage, a
 func addUsers(ctx context.Context, c *core.Core, s *store.Store, helper *stage) error {
 	const gigabyte = 1 << 30
 	month := time.Now().AddDate(0, 0, 24)
+	seen := map[string]time.Time{}
 	for _, u := range []struct {
 		core.UserInput
 		used    int64
 		devices int
-		paused  bool
+		// away is how long ago the user was last connected.
+		away   time.Duration
+		paused bool
 	}{
 		{UserInput: core.UserInput{Nickname: "نسترن", BundleID: "everyday", Quota: 50 * gigabyte, Period: model.Monthly, Devices: 3, Expires: month}, used: 21 * gigabyte, devices: 2},
 		{UserInput: core.UserInput{Nickname: "سپیدار", BundleID: "calls", Period: model.Monthly, Devices: 2}, used: 9 * gigabyte, devices: 1},
-		{UserInput: core.UserInput{Nickname: "Poplar", BundleID: "everything", Quota: 20 * gigabyte, Period: model.Weekly, Devices: 5}, used: 20 * gigabyte},
-		{UserInput: core.UserInput{Nickname: "ستاره", BundleID: "hard", Period: model.Monthly, Devices: 1, Expires: time.Now().Add(time.Second)}, used: 3 * gigabyte},
+		{UserInput: core.UserInput{Nickname: "Poplar", BundleID: "everything", Quota: 20 * gigabyte, Period: model.Weekly, Devices: 5}, used: 20 * gigabyte, away: 5 * time.Hour},
+		{UserInput: core.UserInput{Nickname: "ستاره", BundleID: "hard", Period: model.Monthly, Devices: 1, Expires: time.Now().Add(time.Second)}, used: 3 * gigabyte, away: 3 * 24 * time.Hour},
 		{UserInput: core.UserInput{Nickname: "یاس", BundleID: "everyday", Quota: 50 * gigabyte, Period: model.Once, Devices: 2, Lasts: 30}},
 		{UserInput: core.UserInput{Nickname: "باران", BundleID: "everyday", Period: model.Monthly, Devices: 2}, paused: true},
 	} {
@@ -213,13 +217,16 @@ func addUsers(ctx context.Context, c *core.Core, s *store.Store, helper *stage) 
 			return err
 		}
 		helper.connect(made.Alias, u.devices)
+		if u.away > 0 {
+			seen[made.ID] = time.Now().Add(-u.away)
+		}
 		if u.paused {
 			if err := c.Act(ctx, core.Pause, []string{made.ID}, 0, ""); err != nil {
 				return err
 			}
 		}
 	}
-	return nil
+	return s.Put(ctx, "seen", seen)
 }
 
 func addEdge(ctx context.Context, c *core.Core, s *store.Store) error {
@@ -315,6 +322,14 @@ type stage struct {
 	devices map[string]int
 }
 
+// shown are the devices of a user. Who has only one gets the first.
+func shown(n int) []device.Online {
+	return []device.Online{
+		{Kinds: []device.Kind{{System: "android", App: "v2rayNG"}}, Ways: []device.Way{device.Links}, Relayed: true, Since: time.Now().Add(-3*time.Hour - time.Minute)},
+		{Kinds: []device.Kind{{System: "windows", App: "OpenConnect"}}, Ways: []device.Way{"openconnect"}, Since: time.Now().Add(-25 * time.Minute)},
+	}[:n]
+}
+
 func (s *stage) connect(alias string, devices int) {
 	s.Lock()
 	defer s.Unlock()
@@ -333,10 +348,12 @@ func (s *stage) Usage(context.Context) (agent.Traffic, error) {
 	defer s.Unlock()
 	users := map[string]agent.Usage{}
 	for alias, n := range s.devices {
-		users[alias] = agent.Usage{Down: int64(n) << 10, Devices: n, Fresh: n, Relayed: n / 2}
+		users[alias] = agent.Usage{Down: int64(n) << 10, Devices: n, Fresh: n, Relayed: min(n, 1), List: shown(n)}
 	}
 	return agent.Traffic{Users: users, Services: map[model.ServiceID]int64{model.Reality: 1}}, nil
 }
+
+func (s *stage) Meet(context.Context, agent.Meeting) error { return nil }
 
 func (s *stage) Services(context.Context) (map[string]bool, error) {
 	running := map[string]bool{}

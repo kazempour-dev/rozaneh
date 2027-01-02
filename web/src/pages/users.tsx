@@ -2,30 +2,22 @@ import { useCallback, useId, useMemo, useState } from "react";
 
 import { api, ask, list, type User } from "../api/client";
 import { useQuery } from "../api/query";
+import { useBundles, useUsers } from "../api/shared";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
-import { Ask, Card, Page, Waiting } from "../ui/parts";
+import { Devices } from "../ui/devices";
+import { Icon } from "../ui/icons";
+import { Ask, Card, CopyBox, Page, QR, Sheet, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
-import { useBundleName, useBundles } from "./user-form";
+import { useBundleName } from "./user-form";
 
-const states = ["active", "paused", "expired", "exhausted"] as const;
-const bulk = ["renew", "reset", "pause", "resume", "move", "revoke", "delete"] as const;
-type Bulk = (typeof bulk)[number];
+export const bulk = ["renew", "reset", "pause", "resume", "move", "revoke", "delete"] as const;
+export type Bulk = (typeof bulk)[number];
 const shownAtOnce = 100;
 
 export function UserState({ user }: { user: User }) {
   const { t } = useSpeech();
-  return <strong className={user.state === "active" ? "good" : "bad"}>{t(`state.${user.state}`)}</strong>;
-}
-
-export function Devices({ user }: { user: User }) {
-  const { t } = useSpeech();
-  return (
-    <>
-      {t("devices.now", { n: user.connected, all: user.devices })}
-      {user.relayed > 0 && <span className="soft small"> ({t("devices.relayed", { n: user.relayed })})</span>}
-    </>
-  );
+  return <span className={`state-of ${user.state}`}>{t(`state.${user.state}`)}</span>;
 }
 
 export function Usage({ user }: { user: User }) {
@@ -47,45 +39,74 @@ export function Until({ user }: { user: User }) {
   return user.expiresAt ? date(user.expiresAt) : t("noEnd");
 }
 
-export function UsersPage() {
+const day = 24 * 60 * 60 * 1000;
+
+/** Whether an active user has at most three days or a tenth of the data left. */
+export function endsSoon(u: User, now: number): boolean {
+  if (u.state !== "active") return false;
+  const time = u.expiresAt !== undefined && new Date(u.expiresAt).getTime() - now < 3 * day;
+  return time || (u.quota > 0 && u.used >= 0.9 * u.quota);
+}
+
+const filters = ["all", "online", "soon", "ended", "paused"] as const;
+type Filter = (typeof filters)[number];
+
+const orders = ["new", "seen", "used"] as const;
+type Order = (typeof orders)[number];
+
+const lastSeen = (u: User) => (u.connected > 0 ? Infinity : u.seenAt ? new Date(u.seenAt).getTime() : 0);
+
+const sorts: Record<Order, (a: User, b: User) => number> = {
+  new: () => 0,
+  // Two users who are online differ by nothing.
+  seen: (a, b) => (lastSeen(a) === lastSeen(b) ? 0 : lastSeen(b) - lastSeen(a)),
+  used: (a, b) => b.used - a.used,
+};
+
+const fits: Record<Filter, (u: User, now: number) => boolean> = {
+  all: () => true,
+  online: (u) => u.connected > 0,
+  soon: endsSoon,
+  ended: (u) => u.state === "expired" || u.state === "exhausted",
+  paused: (u) => u.state === "paused",
+};
+
+export function UsersPage({ show }: { show?: string }) {
   const { t } = useSpeech();
-  const question = useCallback(() => ask(api.GET("/users")), []);
-  const { data, error, reload } = useQuery(question, 10000);
+  const { data, error, reload } = useUsers(10000);
   return (
     <Page
       title={t("menu.users")}
       guide="users"
       actions={
-        <>
-          <a className="button" href={to("users", "plans")}>
-            {t("plans")}
-          </a>
-          <a className="button" href={to("users", "bundles")}>
-            {t("bundles")}
-          </a>
-          <a className="button main" href={to("users", "new")}>
-            {t("user.add")}
-          </a>
-        </>
+        <a className="button main" href={to("users", "new")}>
+          <Icon of="add" />
+          {t("user.add")}
+        </a>
       }
     >
-      {data ? <Table users={list(data)} reload={reload} /> : <Waiting error={error} retry={reload} />}
+      {data ? <Table users={list(data)} reload={reload} first={filters.find((f) => f === show) ?? "all"} /> : <Waiting error={error} retry={reload} />}
     </Page>
   );
 }
 
-function Table({ users, reload }: { users: User[]; reload: () => Promise<void> }) {
-  const { t } = useSpeech();
+function Table({ users, reload, first }: { users: User[]; reload: () => Promise<void>; first: Filter }) {
+  const { t, number } = useSpeech();
   const id = useId();
+  const [now] = useState(() => Date.now());
   const [search, setSearch] = useState("");
-  const [state, setState] = useState("");
+  const [filter, setFilter] = useState(first);
+  const [order, setOrder] = useState<Order>("new");
+  const [choosing, setChoosing] = useState(false);
   const [marked, setMarked] = useState<ReadonlySet<string>>(new Set());
   const [limit, setLimit] = useState(shownAtOnce);
   const [asking, setAsking] = useState<Bulk>();
+  const [linking, setLinking] = useState<User>();
+  const [renewing, setRenewing] = useState<User>();
   const found = useMemo(() => {
     const words = search.trim().toLocaleLowerCase();
-    return users.filter((u) => (!state || u.state === state) && u.nickname.toLocaleLowerCase().includes(words));
-  }, [users, search, state]);
+    return users.filter((u) => fits[filter](u, now) && (u.nickname.toLocaleLowerCase().includes(words) || u.username.includes(words))).sort(sorts[order]);
+  }, [users, search, filter, order, now]);
   const chosen = users.filter((u) => marked.has(u.id));
 
   if (users.length === 0) {
@@ -113,71 +134,114 @@ function Table({ users, reload }: { users: User[]; reload: () => Promise<void> }
     <Card>
       <div className="row">
         <div className="field grow">
-          <label htmlFor={`${id}-search`}>{t("search")}</label>
-          <input id={`${id}-search`} className="input" type="search" dir="auto" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <label htmlFor={`${id}-search`} className="unseen">
+            {t("search")}
+          </label>
+          <input id={`${id}-search`} className="input" type="search" dir="auto" placeholder={t("users.search")} value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
-        <div className="field">
-          <label htmlFor={`${id}-state`}>{t("filter")}</label>
-          <select id={`${id}-state`} value={state} onChange={(e) => setState(e.target.value)}>
-            <option value="">{t("filter.all")}</option>
-            {states.map((s) => (
-              <option key={s} value={s}>
-                {t(`state.${s}`)}
-              </option>
-            ))}
-          </select>
-        </div>
+        <select className="order" aria-label={t("sort")} value={order} onChange={(e) => setOrder(e.target.value as Order)}>
+          {orders.map((o) => (
+            <option key={o} value={o}>
+              {t(`sort.${o}`)}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="button quiet"
+          aria-pressed={choosing}
+          onClick={() => {
+            setChoosing(!choosing);
+            setMarked(new Set());
+          }}
+        >
+          {t(choosing ? "bulk.stop" : "bulk.start")}
+        </button>
       </div>
-      {chosen.length > 0 && (
+      <div className="filters" role="group" aria-label={t("filter")}>
+        {filters.map((f) => (
+          <button key={f} type="button" aria-pressed={filter === f} onClick={() => setFilter(f)}>
+            {t(`filter.${f}`)} <small>{number(users.filter((u) => fits[f](u, now)).length)}</small>
+          </button>
+        ))}
+      </div>
+      {choosing && (
         <div className="note" role="region" aria-label={t("bulk")}>
-          <strong>{t("bulk.n", { n: chosen.length })}</strong>
-          <div className="row">
-            {bulk.map((a) => (
-              <button key={a} type="button" className={a === "delete" || a === "revoke" ? "button danger" : "button"} onClick={() => setAsking(a)}>
-                {t(`action.${a}`)}
-              </button>
-            ))}
+          <div className="row spread">
+            <strong>{chosen.length > 0 ? t("bulk.n", { n: chosen.length }) : t("bulk.none")}</strong>
+            <label className="check">
+              <input type="checkbox" checked={found.length > 0 && found.every((u) => marked.has(u.id))} onChange={(e) => mark(found.map((u) => u.id), e.target.checked)} />
+              {t("mark.all")}
+            </label>
           </div>
+          {chosen.length > 0 && (
+            <div className="row">
+              {bulk.map((a) => (
+                <button key={a} type="button" className={a === "delete" || a === "revoke" ? "button danger" : "button"} onClick={() => setAsking(a)}>
+                  {t(`action.${a}`)}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       )}
       {found.length === 0 && <p>{t("users.notFound")}</p>}
-      <table className="fold" hidden={found.length === 0}>
+      <table className="fold people" hidden={found.length === 0}>
         <thead>
           <tr>
-            <th>
-              <label className="check">
-                <input type="checkbox" checked={found.every((u) => marked.has(u.id))} onChange={(e) => mark(found.map((u) => u.id), e.target.checked)} />
-                <span className="unseen">{t("mark.all")}</span>
-              </label>
-            </th>
-            {(["nickname", "user.state", "usage", "user.until", "devices"] as const).map((k) => (
+            {choosing && (
+              <th>
+                <span className="unseen">{t("bulk")}</span>
+              </th>
+            )}
+            {(["nickname", "usage", "user.until", "devices"] as const).map((k) => (
               <th key={k}>{t(k)}</th>
             ))}
+            <th>
+              <span className="unseen">{t("actions")}</span>
+            </th>
           </tr>
         </thead>
         <tbody>
           {found.slice(0, limit).map((u) => (
             <tr key={u.id}>
-              <td>
-                <label className="check">
-                  <input type="checkbox" checked={marked.has(u.id)} onChange={(e) => mark([u.id], e.target.checked)} />
-                  <span className="unseen">{t("mark", { name: u.nickname })}</span>
-                </label>
-              </td>
-              <td>
-                <a className="link" dir="auto" href={to("users", u.id)}>
-                  {u.nickname}
-                </a>
-              </td>
-              <td data-name={t("user.state")}>
-                <UserState user={u} />
+              {choosing && (
+                <td className="pick">
+                  <label className="check">
+                    <input type="checkbox" checked={marked.has(u.id)} onChange={(e) => mark([u.id], e.target.checked)} />
+                    <span className="unseen">{t("mark", { name: u.nickname })}</span>
+                  </label>
+                </td>
+              )}
+              <td className="who">
+                <Face user={u} />
+                <div>
+                  <a className="link name" dir="auto" href={to("users", u.id)}>
+                    {u.nickname}
+                  </a>
+                  <UserState user={u} />
+                </div>
               </td>
               <td data-name={t("usage")}>
                 <Usage user={u} />
               </td>
-              <td data-name={t("user.until")}><Until user={u} /></td>
+              <td data-name={t("user.until")}>
+                <Until user={u} />
+              </td>
               <td data-name={t("devices")}>
                 <Devices user={u} />
+              </td>
+              <td className="do">
+                <button type="button" className="button quiet" onClick={() => setLinking(u)}>
+                  <Icon of="link" />
+                  {t("user.link")}
+                  <span className="unseen">: {u.nickname}</span>
+                </button>
+                <button type="button" className="button quiet" onClick={() => setRenewing(u)}>
+                  <Icon of="renew" />
+                  {t("action.renew")}
+                  <span className="unseen">: {u.nickname}</span>
+                </button>
               </td>
             </tr>
           ))}
@@ -188,6 +252,8 @@ function Table({ users, reload }: { users: User[]; reload: () => Promise<void> }
           {t("more", { n: found.length - limit })}
         </button>
       )}
+      {linking && <LinkOf user={linking} close={() => setLinking(undefined)} />}
+      {renewing && <AskBulk action="renew" users={[renewing]} close={() => setRenewing(undefined)} done={reload} />}
       {asking && (
         <AskBulk
           action={asking}
@@ -195,6 +261,7 @@ function Table({ users, reload }: { users: User[]; reload: () => Promise<void> }
           close={() => setAsking(undefined)}
           done={async () => {
             setMarked(new Set());
+            setChoosing(false);
             await reload();
           }}
         />
@@ -203,7 +270,38 @@ function Table({ users, reload }: { users: User[]; reload: () => Promise<void> }
   );
 }
 
-function AskBulk({ action, users, close, done }: { action: Bulk; users: User[]; close: () => void; done: () => Promise<void> }) {
+/** The first letter of a nickname. Its ring tells whether the user is connected. */
+function Face({ user }: { user: User }) {
+  return (
+    <span className={user.connected > 0 ? "face online" : "face"} aria-hidden="true">
+      {[...user.nickname][0]}
+    </span>
+  );
+}
+
+/** The personal link and its QR code, without leaving the list. */
+function LinkOf({ user, close }: { user: User; close: () => void }) {
+  const { t } = useSpeech();
+  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/users/{id}/links", { params: { path: { id: user.id } } })), [user.id]));
+  return (
+    <Sheet title={t("user.link.of", { name: user.nickname })} close={close}>
+      {data ? (
+        <>
+          <CopyBox text={data.page} label={t("links")} />
+          <div className="middle">
+            <QR svg={data.qr} label={t("links.qr")} />
+          </div>
+          <p className="soft small">{t("user.link.text")}</p>
+          {user.state !== "active" && <p className="bad">{t("links.closed")}</p>}
+        </>
+      ) : (
+        <Waiting error={error} retry={reload} />
+      )}
+    </Sheet>
+  );
+}
+
+export function AskBulk({ action, users, close, done }: { action: Bulk; users: User[]; close: () => void; done: () => Promise<void> }) {
   const { t } = useSpeech();
   const { say } = useNotices();
   const id = useId();
@@ -214,7 +312,7 @@ function AskBulk({ action, users, close, done }: { action: Bulk; users: User[]; 
   const [bundle, setBundle] = useState("everyday");
   return (
     <Ask
-      title={t(`action.${action}.many`, { n: users.length })}
+      title={users.length === 1 && users[0] ? t(`action.${action}.ask`, { name: users[0].nickname }) : t(`action.${action}.many`, { n: users.length })}
       yes={`action.${action}`}
       danger={action === "delete" || action === "revoke"}
       close={close}

@@ -4,9 +4,9 @@ import { api, ask, list, type Schemas, type ServerSettings, type Settings } from
 import { useQuery } from "../api/query";
 import { type Key, useSpeech, type Values } from "../i18n";
 import { Act, Field, Form, NumberInput, Recommended } from "../ui/form";
+import { useHelp } from "../ui/help";
 import { Ask, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
-import { Words } from "../ui/terms";
 
 export type Draft = Omit<Settings, "$schema">;
 type Effect = Schemas["Effect"];
@@ -170,6 +170,7 @@ export function NumberField({ label, help, value, suggested, set, ...limits }: N
 export function CheckField({ label, help, values, checked, suggested, set, disabled }: { label: Key; help: Key; values?: Values; checked: boolean; suggested?: boolean; set: (on: boolean) => void; disabled?: boolean }) {
   const { t } = useSpeech();
   const id = useId();
+  const { button, text } = useHelp(id, label, help, values);
   return (
     <div className="field">
       <div className="head">
@@ -177,11 +178,10 @@ export function CheckField({ label, help, values, checked, suggested, set, disab
           <input type="checkbox" aria-describedby={id} checked={checked} disabled={disabled} onChange={(e) => set(e.target.checked)} />
           {t(label)}
         </label>
+        {button}
         {suggested !== undefined && <Recommended label={label} is={checked === suggested} reset={() => set(suggested)} />}
       </div>
-      <p className="help" id={id}>
-        <Words k={help} values={values} />
-      </p>
+      {text}
     </div>
   );
 }

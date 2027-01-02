@@ -4,15 +4,14 @@ import { createPortal } from "react-dom";
 import type { Refusal } from "../api/client";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
-import { themes, useTheme } from "../theme";
 import { explain, useNotices } from "./notices";
 import { TermPage } from "./terms";
 
 export function Mark({ dark = false }: { dark?: boolean }) {
   return (
     <svg width="28" height="32" viewBox="0 0 30 34" aria-hidden="true">
-      <path d="M2 32V15a13 13 0 0 1 26 0v17z" fill={dark ? "#0B6E69" : "var(--main)"} />
-      <path d="M10 32V17a5 5 0 0 1 10 0v15z" fill="#E9A23B" />
+      <path d="M2 32V15a13 13 0 0 1 26 0v17z" fill={dark ? "#57C2B8" : "var(--main)"} />
+      <path d="M10 32V17a5 5 0 0 1 10 0v15z" fill="#F4AC3C" />
     </svg>
   );
 }
@@ -27,31 +26,14 @@ export function LanguageButton() {
   );
 }
 
-export function ThemeChoice() {
-  const { t } = useSpeech();
-  const [theme, setTheme] = useTheme();
-  const id = useId();
-  return (
-    <div className="field">
-      <label htmlFor={id}>{t("theme")}</label>
-      <select id={id} value={theme} onChange={(e) => setTheme(themes.find((x) => x === e.target.value) ?? "system")}>
-        {themes.map((x) => (
-          <option key={x} value={x}>
-            {t(`theme.${x}`)}
-          </option>
-        ))}
-      </select>
-      <p className="help">{t("theme.help")}</p>
-    </div>
-  );
-}
-
 interface PageProps {
   title: string;
   intro?: ReactNode;
   /** The guide that explains this page. */
   guide?: string;
   actions?: ReactNode;
+  /** The page above this one, for pages without a tab. */
+  back?: string[];
   children: ReactNode;
 }
 
@@ -72,18 +54,26 @@ export function GuideLink({ guide }: { guide: string }) {
 }
 
 /** A page beside the main menu. */
-export function Page({ title, intro, guide, actions, children }: PageProps) {
+export function Page({ title, intro, guide, actions, back, children }: PageProps) {
+  const { t } = useSpeech();
   useTitle(title);
   return (
     <TermPage key={title}>
       <main className="page" id="content" tabIndex={-1}>
-        <header className="row spread top">
+        <header className="row spread heading">
           <div className="grow">
-            <h1>{title}</h1>
+            {back && (
+              <a className="link small back" href={to(...back)}>
+                {t("back")}
+              </a>
+            )}
+            <div className="title">
+              <h1>{title}</h1>
+              {guide && <GuideLink guide={guide} />}
+            </div>
             {intro && <p className="soft">{intro}</p>}
-            {guide && <GuideLink guide={guide} />}
           </div>
-          <div className="row">{actions}</div>
+          {actions && <div className="row">{actions}</div>}
         </header>
         {children}
       </main>
@@ -91,8 +81,8 @@ export function Page({ title, intro, guide, actions, children }: PageProps) {
   );
 }
 
-/** A full page with one main action. */
-export function Flow({ title, intro, guide, back = true, children }: PageProps & { back?: boolean }) {
+/** A page without the menu, for the steps before the panel is ready. */
+export function Flow({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
   const { t } = useSpeech();
   useTitle(title);
   return (
@@ -103,18 +93,11 @@ export function Flow({ title, intro, guide, back = true, children }: PageProps &
             <Mark />
             {t("name")}
           </span>
-          {back ? (
-            <a className="link" href={to()}>
-              {t("back.overview")}
-            </a>
-          ) : (
-            <LanguageButton />
-          )}
+          <LanguageButton />
         </div>
         <header>
           <h1>{title}</h1>
-          {intro && <p className="soft">{intro}</p>}
-          {guide && <GuideLink guide={guide} />}
+          <p className="soft">{intro}</p>
         </header>
         {children}
       </main>
@@ -133,7 +116,13 @@ export function Card({ title, tone = "", children }: { title?: ReactNode; tone?:
 
 export function Waiting({ error, retry }: { error?: Refusal; retry?: () => Promise<void> }) {
   const { t, known } = useSpeech();
-  if (!error) return <p className="soft">{t("loading")}</p>;
+  if (!error) {
+    return (
+      <div className="loading" role="status">
+        <span className="unseen">{t("loading")}</span>
+      </div>
+    );
+  }
   return (
     <div className="note bad" role="alert">
       <p>{explain(error, known)}</p>
@@ -170,6 +159,30 @@ export function QR({ svg, label }: { svg: string; label: string }) {
     <div className="qr">
       <img src={`data:image/svg+xml;utf8,${encodeURIComponent(svg)}`} alt={label} />
     </div>
+  );
+}
+
+/** Shows something above the page. */
+export function Sheet({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+  const { t } = useSpeech();
+  const box = useRef<HTMLDialogElement>(null);
+  const id = useId();
+  useEffect(() => {
+    const dialog = box.current;
+    dialog?.showModal();
+    return () => dialog?.close();
+  }, []);
+  return createPortal(
+    <dialog ref={box} aria-labelledby={id} onClose={close}>
+      <div className="stack">
+        <h2 id={id}>{title}</h2>
+        {children}
+        <button type="button" className="button quiet" onClick={close}>
+          {t("close")}
+        </button>
+      </div>
+    </dialog>,
+    document.body,
   );
 }
 

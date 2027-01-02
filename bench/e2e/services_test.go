@@ -4,11 +4,13 @@ package e2e
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/kazempour-dev/rozaneh/internal/api"
+	"github.com/kazempour-dev/rozaneh/internal/device"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 )
 
@@ -186,6 +188,35 @@ func limits(t *testing.T, p *panel, client machine, u api.User) {
 	client.disconnect()
 }
 
+// names checks what the panel tells about the one device that is connected.
+func (p *panel) names(t *testing.T, id, way string) {
+	t.Helper()
+	var u api.User
+	p.do("GET", "/users/"+id, nil, &u)
+	wanted, app := device.Links, "v2rayNG"
+	switch way {
+	case "AmneziaWG":
+		wanted = device.Way(model.AmneziaWG)
+	case "OpenVPN UDP", "OpenVPN TCP":
+		wanted = device.Way(model.OpenVPN)
+	case "OpenConnect":
+		wanted, app = device.Way(model.OpenConnect), "OpenConnect"
+	case "DNS":
+		wanted, app = device.Way(model.DNS), ""
+	}
+	if len(u.Online) != 1 || !slices.Equal(u.Online[0].Ways, []device.Way{wanted}) || u.Online[0].Relayed {
+		t.Errorf("the panel describes %+v", u.Online)
+		return
+	}
+	known := slices.ContainsFunc(u.Online[0].Kinds, func(k device.Kind) bool { return k.App == app })
+	if known != (app != "") {
+		t.Errorf("the panel names the apps %+v, want %q", u.Online[0].Kinds, app)
+	}
+	if u.SeenAt == nil || time.Since(*u.SeenAt) > 3*time.Minute {
+		t.Errorf("last online %v", u.SeenAt)
+	}
+}
+
 // cutOff pauses a user in the middle of a download, over every service.
 func cutOff(t *testing.T, p *panel, client machine, u api.User, page string) {
 	link := func(id model.ServiceID, match string) string { return p.profile(u.ID, id, match).Text }
@@ -203,6 +234,7 @@ func cutOff(t *testing.T, p *panel, client machine, u api.User, page string) {
 		{"OpenConnect", "", func(t *testing.T) { openConnectClient(t, client, p.profile(u.ID, model.OpenConnect, ""), page) }},
 		{"DNS", socks, func(*testing.T) { slipnetClient(client, link(model.DNS, "DNS 1")) }},
 	}
+	client.sh("curl -fsS --cacert /srv/world/acme-root.pem -A v2rayNG/1.10.5 " + quote(page) + " >/dev/null")
 	for _, w := range ways {
 		t.Run(w.name, func(t *testing.T) {
 			client.t = t
@@ -220,6 +252,7 @@ func cutOff(t *testing.T, p *panel, client machine, u api.User, page string) {
 			before := p.total(u.ID)
 			client.stream(w.how)
 			p.shows(t, u.ID, w.name, 1, 0)
+			p.names(t, u.ID, w.name)
 			eventually(t, 45*time.Second, "the traffic counts", func() error {
 				if moved := p.total(u.ID) - before; moved < 300_000 {
 					return fmt.Errorf("%d bytes", moved)

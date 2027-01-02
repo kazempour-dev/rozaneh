@@ -2,7 +2,7 @@ import { type FormEvent, type InputHTMLAttributes, type ReactNode, useId, useRef
 
 import { type Key, useSpeech } from "../i18n";
 import { useNotices } from "./notices";
-import { Words } from "./terms";
+import { useHelp } from "./help";
 
 interface FieldProps {
   label: Key;
@@ -16,18 +16,18 @@ interface FieldProps {
 export function Field({ label, help, recommended, children }: FieldProps) {
   const id = useId();
   const { t } = useSpeech();
+  const { button, text } = useHelp(`${id}-help`, label, help);
   return (
     <div className="field">
       <div className="head">
         <label className="label" htmlFor={id}>
           {t(label)}
         </label>
+        {button}
         <Recommended {...recommended} label={label} />
       </div>
       {children({ id, "aria-describedby": `${id}-help` })}
-      <p className="help" id={`${id}-help`}>
-        <Words k={help} />
-      </p>
+      {text}
     </div>
   );
 }
@@ -73,8 +73,8 @@ export function Switch({ on, change, label, disabled }: { on: boolean; change: (
   const { t } = useSpeech();
   return (
     <button type="button" role="switch" className="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={() => change(!on)}>
-      <span>{t(on ? "on" : "off")}</span>
       <i aria-hidden="true" />
+      <span>{t(on ? "on" : "off")}</span>
     </button>
   );
 }

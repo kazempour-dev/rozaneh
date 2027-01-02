@@ -2,15 +2,28 @@ import { useCallback, useId, useState } from "react";
 
 import { api, ask, list, type Schemas, type Security } from "../api/client";
 import { useQuery } from "../api/query";
-import { useSpeech } from "../i18n";
+import { type Key, useSpeech } from "../i18n";
 import { addPasskey, passkeysHere } from "../passkey";
 import { Act, Form, Secret } from "../ui/form";
-import { Ask, Card, CopyBox, QR, useCopy, Waiting } from "../ui/parts";
+import { Ask, Card, CopyBox, Page, QR, useCopy, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { Words } from "../ui/terms";
-import { NameForm } from "./settings";
+import { AddressCard } from "./settings-address";
 
-export function SecurityCard() {
+/** Where the panel is, and how its owner signs in. */
+export function SecurityPage() {
+  const { t } = useSpeech();
+  return (
+    <Page title={t("tab.security")} intro={t("security.text")} guide="setup">
+      <div className="columns even">
+        <SecurityCard />
+        <AddressCard />
+      </div>
+    </Page>
+  );
+}
+
+function SecurityCard() {
   const { t } = useSpeech();
   const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/security")), []));
   const [codes, setCodes] = useState<string[]>();
@@ -304,5 +317,31 @@ function Password() {
         )}
       </Form>
     </details>
+  );
+}
+
+function NameForm({ label, button, submit, first = "" }: { label: Key; button: Key; submit: (name: string) => Promise<unknown>; first?: string }) {
+  const { t } = useSpeech();
+  const [name, setName] = useState(first);
+  return (
+    <Form
+      className="row"
+      submit={async () => {
+        await submit(name.trim());
+        setName("");
+      }}
+    >
+      {(busy) => (
+        <>
+          <label className="field grow">
+            <span className="label">{t(label)}</span>
+            <input className="input" dir="auto" required maxLength={40} value={name} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <button type="submit" className="button end" disabled={busy || !name.trim()}>
+            {t(button)}
+          </button>
+        </>
+      )}
+    </Form>
   );
 }

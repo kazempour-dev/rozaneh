@@ -11,6 +11,7 @@ import (
 
 	"github.com/kazempour-dev/rozaneh/internal/connect"
 	"github.com/kazempour-dev/rozaneh/internal/core"
+	"github.com/kazempour-dev/rozaneh/internal/device"
 	"github.com/kazempour-dev/rozaneh/internal/links"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 )
@@ -30,6 +31,10 @@ type User struct {
 	Connected int `json:"connected"`
 	// Relayed is how many of them come through a server in Iran.
 	Relayed int `json:"relayed"`
+	// Online describes each of them.
+	Online []device.Online `json:"online"`
+	// SeenAt is when the user was last connected, to the minute. It is missing for who never was, or only before version 0.4.0.
+	SeenAt *time.Time `json:"seenAt,omitempty"`
 	// Crowded is true while the user is held back for having too many devices.
 	Crowded bool `json:"crowded"`
 	// Direct users get links straight to the server abroad, next to those through Iran.
@@ -94,12 +99,28 @@ func (in userInput) core() core.UserInput {
 }
 
 func (a *API) show(u model.User) User {
+	return a.look()(u)
+}
+
+// look takes one look at who is connected, for any number of users.
+func (a *API) look() func(model.User) User {
 	connected, blocked := a.Core.Devices()
+	seen := a.Core.LastSeen()
+	return func(u model.User) User { return describe(u, connected[u.Alias], blocked[u.Alias], seen[u.ID]) }
+}
+
+func describe(u model.User, now core.Connected, crowded bool, seen time.Time) User {
 	shown := User{
 		ID: u.ID, Nickname: u.Nickname, Bundle: u.BundleID, Services: u.Services, Quota: u.QuotaBytes, Period: u.Period, Used: u.UsedBytes,
-		Total: u.TotalBytes, Devices: u.Devices, Connected: connected[u.Alias].Devices, Relayed: connected[u.Alias].Relayed, Crowded: blocked[u.Alias], Direct: u.Direct, Username: u.Alias, CreatedAt: u.CreatedAt, State: u.StateAt(time.Now()),
+		Total: u.TotalBytes, Devices: u.Devices, Connected: now.Devices, Relayed: now.Relayed, Crowded: crowded, Direct: u.Direct, Username: u.Alias, CreatedAt: u.CreatedAt, State: u.StateAt(time.Now()),
 	}
 	shown.Lasts = u.Lasts
+	if shown.Online = now.List; shown.Online == nil {
+		shown.Online = []device.Online{}
+	}
+	if !seen.IsZero() {
+		shown.SeenAt = &seen
+	}
 	if shown.Services == nil {
 		shown.Services = []model.ServiceID{}
 	}
@@ -139,9 +160,9 @@ type (
 func (a *API) userOperations(h huma.API) {
 	register(h, read, http.MethodGet, "/users", "listUsers", func(ctx context.Context, _ *none) (*body[[]User], error) {
 		list, err := a.Core.Store.Users(ctx)
-		shown := make([]User, len(list))
+		shown, show := make([]User, len(list)), a.look()
 		for i, u := range list {
-			shown[i] = a.show(u)
+			shown[i] = show(u)
 		}
 		return reply(shown, err)
 	})

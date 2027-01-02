@@ -17,7 +17,7 @@ test("three questions lead to the link of the first user", async ({ page, fresh,
   await page.getByRole("link", { name: t("next.edge") }).click();
   await expect(page.getByRole("heading", { name: t("join"), exact: true })).toBeVisible();
   // Without a domain, the settings say why a passkey is not possible.
-  await open(page, "settings");
+  await open(page, "settings/security");
   await expect(page.getByRole("button", { name: t("passkey.add") })).toHaveCount(0);
   await expect(page.getByText(t("passkeys.impossible").split(/\[\[|\]\]/)[0]?.trim() ?? "").first()).toBeVisible();
 });
@@ -40,12 +40,37 @@ test("a user gets a proxy for Telegram alone", async ({ inside: page, t, languag
 
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
+test("the panel shows who is connected, with which devices, and since when the others are gone", async ({ inside: page, t, language }) => {
+  test.slow();
+  const digits = (n: number) => (language === "fa" ? "۰۱۲۳۴۵۶۷۸۹"[n] : String(n)) ?? "";
+  await open(page, "users");
+  const row = (name: string) => page.getByRole("row", { name });
+  // The panel asks the cores every 20 seconds.
+  await expect(row("نسترن")).toContainText(t("seen.now"), { timeout: 30_000 });
+  await expect(row("یاس")).toContainText(t("seen.never"));
+  await expect(row("Poplar")).toContainText(language === "fa" ? "آخرین اتصال: ۵ ساعت پیش" : "Last online: 5 hours ago");
+  await page.getByLabel(t("sort"), { exact: true }).selectOption("seen");
+  const names = page.locator(".people .name");
+  await expect(names.nth(2)).toHaveText("Poplar");
+
+  await page.getByRole("link", { name: "نسترن" }).click();
+  const list = page.locator(".gadgets li");
+  await expect(list).toHaveCount(2);
+  await expect(list.first()).toContainText(t("device.app", { app: "v2rayNG", system: t("system.android") }));
+  await expect(list.first()).toContainText(t("device.relayed"));
+  await expect(list.last()).toContainText(t("device.direct"));
+  await expect(page.getByText(t("devices.now", { n: digits(2), all: digits(3) }))).toBeVisible();
+  await button(page, `${t("why")} ${t("devices.online")}`).click();
+  await expect(page.getByText(t("devices.about"))).toBeVisible();
+});
+
 test("a user is made, changed, stopped and deleted", async ({ inside: page, t, isMobile }) => {
   const name = `Lark-${isMobile}`;
   await open(page, "users/new");
   await button(page, t("nickname.suggest")).click();
   await expect(page.getByLabel(t("nickname"), { exact: true })).not.toBeEmpty();
   await page.getByLabel(t("nickname"), { exact: true }).fill(name);
+  await page.getByText(t("user.more"), { exact: true }).click();
   await page.getByText(t("bundle.calls"), { exact: true }).click();
   await button(page, t("user.create")).click();
   await expect(page.getByRole("heading", { name })).toBeVisible();
@@ -76,13 +101,39 @@ test("several users change at once", async ({ inside: page, t }) => {
   await open(page, "users");
   await page.getByLabel(t("search")).fill("Poplar");
   await expect(page.locator("tbody tr")).toHaveCount(1);
+  await button(page, t("bulk.start")).click();
   await page.locator("tbody .check").click();
+  await inspect(page);
   await button(page, t("action.move")).click();
   await page.getByRole("dialog").getByRole("combobox").selectOption("hard");
   await page.getByRole("dialog").getByRole("button", { name: t("action.move") }).click();
   await expect(page.getByText(t("done"), { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Poplar" }).click();
   await expect(page.getByText(t("user.hasBundle", { name: t("bundle.hard") }))).toBeVisible();
+});
+
+test("a link is shown and a user renewed without leaving the list", async ({ inside: page, t }) => {
+  await open(page, "users");
+  const row = page.locator("tbody tr", { hasText: "سپیدار" });
+  await row.getByRole("button", { name: named(t("user.link"), "سپیدار") }).click();
+  const sheet = page.getByRole("dialog");
+  const link = (await sheet.locator(".copy code").textContent()) ?? "";
+  expect(link).toMatch(/^https:\/\/.{30,}/);
+  await expect(async () => expect(await scan(sheet.locator(".qr"))).toBe(link)).toPass();
+  await inspect(page);
+  await sheet.getByRole("button", { name: t("close") }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  let asked: unknown;
+  await page.route("**/api/users/actions", async (route) => {
+    asked = route.request().postDataJSON();
+    await route.fulfill({ status: 204 });
+  });
+  await row.getByRole("button", { name: named(t("action.renew"), "سپیدار") }).click();
+  await page.getByRole("dialog").getByLabel(t("span.unit")).fill("45");
+  await page.getByRole("dialog").getByRole("button", { name: t("action.renew") }).click();
+  await expect(page.getByText(t("done"), { exact: true })).toBeVisible();
+  expect(asked).toMatchObject({ action: "renew", days: 45 });
 });
 
 test("a plan fills the form, and several users are made at once", async ({ inside: page, t, language, isMobile }) => {
@@ -103,6 +154,7 @@ test("a plan fills the form, and several users are made at once", async ({ insid
   await expect(page.getByLabel(t("span.unit"))).toHaveValue("45");
   await expect(page.getByLabel(t("span.later"))).toBeChecked();
   await page.getByLabel(t("nickname"), { exact: true }).fill(`Team-${isMobile}`);
+  await page.getByText(t("user.more"), { exact: true }).click();
   await page.getByLabel(t("count"), { exact: true }).fill("3");
   await expect(page.getByLabel(t("username"), { exact: true })).toBeHidden();
   await button(page, t("users.create", { n: language === "fa" ? "۳" : "3" })).click();
@@ -341,6 +393,7 @@ test("the links lead through Iran, unless a user or everybody shall have direct 
   await button(page, t("preview")).click();
   await button(page, t("preview.apply")).click();
   await open(page, "users/new");
+  await page.getByText(t("user.more"), { exact: true }).click();
   await expect(page.getByLabel(t("direct"), { exact: true })).not.toBeChecked();
   await inspect(page);
 });
@@ -395,13 +448,15 @@ test("a backup can be made, downloaded and restored", async ({ page, fresh, t })
 
 test("a token is shown once, and the audit log tells about it", async ({ inside: page, t, isMobile }) => {
   const name = `Script-${isMobile}`;
-  await open(page, "settings");
+  await open(page, "settings/advanced");
   await page.getByLabel(t("tokens.name")).fill(name);
   await button(page, t("tokens.add")).click();
   await expect(page.getByText(t("tokens.once"))).toBeVisible();
   await page.reload();
   await expect(page.getByText(t("tokens.once"))).toHaveCount(0);
+  await open(page, "settings/log");
   await expect(page.locator(".card").last()).toContainText(t("audit.tokenAdd"));
+  await open(page, "settings/advanced");
   await page.getByRole("button", { name: named(t("delete"), name) }).click();
   await page.getByRole("dialog").getByRole("button", { name: t("delete") }).click();
   await expect(page.getByRole("button", { name: named(t("delete"), name) })).toHaveCount(0);

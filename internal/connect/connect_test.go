@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/kazempour-dev/rozaneh/internal/device"
 	"github.com/kazempour-dev/rozaneh/internal/links"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 )
@@ -26,6 +27,8 @@ func (s source) ConnectPage(_ context.Context, t string) (Page, error) {
 	}
 	return s.page, nil
 }
+
+func (source) Opened(model.User, string, string) {}
 
 func sample() Page {
 	return Page{
@@ -66,18 +69,47 @@ func fetch(t *testing.T, p Page, path, agent, accept string) (*httptest.Response
 
 func TestEveryPageInBothLanguagesOnEveryDevice(t *testing.T) {
 	for _, language := range []string{"fa", "en"} {
-		for _, device := range devices {
+		for _, system := range device.Systems {
 			for way := range 8 {
-				w, ok := get(t, sample(), "/"+token+"/?lang="+language+"&device="+device+"&way="+string(rune('0'+way)))
+				w, ok := get(t, sample(), "/"+token+"/?lang="+language+"&device="+system+"&way="+string(rune('0'+way)))
 				body := w.Body.String()
 				if !ok || w.Code != http.StatusOK || strings.Contains(body, "ZgotmplZ") || strings.Contains(body, "{app}") {
-					t.Errorf("%s %s %d: %d", language, device, way, w.Code)
+					t.Errorf("%s %s %d: %d", language, system, way, w.Code)
 				}
 				if strings.Contains(body, "Secret Name") || strings.Contains(strings.ToLower(body), "rozaneh") {
-					t.Errorf("%s %s: the page shows a name", language, device)
+					t.Errorf("%s %s: the page shows a name", language, system)
 				}
 			}
 		}
+	}
+}
+
+func TestThePageShowsConnectedDevices(t *testing.T) {
+	page := sample()
+	if w, _ := get(t, page, "/"+token+"/?lang=en"); !strings.Contains(w.Body.String(), "0 of 2") || !strings.Contains(w.Body.String(), "No device is connected") {
+		t.Error("the page does not say that nobody is connected")
+	}
+	page.Online = []device.Online{
+		{Kinds: []device.Kind{{System: "android", App: "v2rayNG"}, {App: "Hiddify"}}, Ways: []device.Way{device.Links, "telegram"}, Relayed: true, Since: time.Now().Add(-3*time.Hour - time.Minute)},
+		{Ways: []device.Way{"amneziawg"}, Since: time.Now()},
+	}
+	w, _ := get(t, page, "/"+token+"/?lang=en")
+	for _, want := range []string{
+		"2 of 2", "v2rayNG (Android) and Hiddify", "VLESS and similar and Telegram proxy, through the server in Iran, connected for 3 h",
+		"Unknown device", "AmneziaWG, directly, connected just now",
+	} {
+		if !strings.Contains(w.Body.String(), want) {
+			t.Errorf("the page does not say %q", want)
+		}
+	}
+	w, _ = get(t, page, "/"+token+"/")
+	for _, way := range []device.Way{device.Links, device.Way(model.AmneziaWG), device.Way(model.OpenConnect), device.Way(model.OpenVPN), device.Way(model.Telegram), device.Way(model.DNS)} {
+		if texts["fa"]["online.way."+string(way)] == "" {
+			t.Errorf("no name for %s", way)
+		}
+	}
+	if !strings.Contains(w.Body.String(), "۲ از ۲") {
+		t.Error("the Persian page does not count the devices")
 	}
 }
 
@@ -209,11 +241,11 @@ func TestTextsMatch(t *testing.T) {
 }
 
 func TestAppList(t *testing.T) {
-	for _, device := range devices {
+	for _, system := range device.Systems {
 		for _, s := range model.Catalogue {
-			if !slices.ContainsFunc(Apps(), func(a App) bool { return slices.Contains(a.Platforms, device) && slices.Contains(a.Services, s.ID) }) &&
-				(s.ID != model.DNS || device != "ios") {
-				t.Errorf("no app for %s on %s", s.Name, device)
+			if !slices.ContainsFunc(Apps(), func(a App) bool { return slices.Contains(a.Platforms, system) && slices.Contains(a.Services, s.ID) }) &&
+				(s.ID != model.DNS || system != "ios") {
+				t.Errorf("no app for %s on %s", s.Name, system)
 			}
 		}
 	}

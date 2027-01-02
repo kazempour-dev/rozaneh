@@ -982,6 +982,30 @@
         ],
         "type": "object"
       },
+      "Kind": {
+        "additionalProperties": false,
+        "properties": {
+          "app": {
+            "type": "string"
+          },
+          "system": {
+            "enum": [
+              "",
+              "android",
+              "ios",
+              "windows",
+              "macos",
+              "linux"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "system",
+          "app"
+        ],
+        "type": "object"
+      },
       "Leak": {
         "additionalProperties": false,
         "properties": {
@@ -1063,6 +1087,43 @@
         },
         "required": [
           "code"
+        ],
+        "type": "object"
+      },
+      "Online": {
+        "additionalProperties": false,
+        "properties": {
+          "kinds": {
+            "items": {
+              "$ref": "#/components/schemas/Kind"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "relayed": {
+            "type": "boolean"
+          },
+          "since": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "ways": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kinds",
+          "ways",
+          "relayed",
+          "since"
         ],
         "type": "object"
       },
@@ -2101,6 +2162,15 @@
           "nickname": {
             "type": "string"
           },
+          "online": {
+            "items": {
+              "$ref": "#/components/schemas/Online"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "period": {
             "type": "string"
           },
@@ -2111,6 +2181,10 @@
           "relayed": {
             "format": "int64",
             "type": "integer"
+          },
+          "seenAt": {
+            "format": "date-time",
+            "type": "string"
           },
           "services": {
             "items": {
@@ -2154,6 +2228,7 @@
           "devices",
           "connected",
           "relayed",
+          "online",
           "crowded",
           "direct",
           "username",

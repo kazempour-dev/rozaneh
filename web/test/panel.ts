@@ -126,7 +126,7 @@ export async function inspect(page: Page) {
       if (own && e.offsetParent && parseFloat(getComputedStyle(e).fontSize) < 14) found.push(`small text: ${e.outerHTML.slice(0, 120)}`);
     }
     // Links inside a sentence are the exception that the guidelines allow.
-    for (const e of document.querySelectorAll<HTMLElement>("button, select, .button, .link, .menu a, .bar a, .check, .choice, summary")) {
+    for (const e of document.querySelectorAll<HTMLElement>("button, select, .button, .link, .menu a, .tabs a, .find, .tool, .check, .choice, summary")) {
       const box = e.getBoundingClientRect();
       if (box.width === 0 || e.closest(".skip") || e.classList.contains("ask")) continue;
       if (box.height < 43.5) found.push(`low target ${box.height}: ${e.outerHTML.slice(0, 120)}`);

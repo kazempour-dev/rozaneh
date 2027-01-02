@@ -46,7 +46,7 @@ func (s *Server) adminHandler() (http.Handler, error) {
 		return nil, err
 	}
 	operations, _ := s.api.Handler()
-	static := http.FileServerFS(files)
+	static := newStatic(files)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Content-Security-Policy", panelPolicy)

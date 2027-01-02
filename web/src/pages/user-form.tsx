@@ -1,13 +1,13 @@
-import { type ReactNode, useCallback, useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 
-import { api, ask, type Bundle, list, type Plan, type User, type UserInput } from "../api/client";
-import { useQuery } from "../api/query";
+import { type Bundle, list, type Plan, type User, type UserInput } from "../api/client";
+import { useBundles, useEdges, useOverview, usePlans } from "../api/shared";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
 import { Choice, Field, Form, NumberInput, Secret } from "../ui/form";
+import { Group } from "../ui/help";
 import { Waiting } from "../ui/parts";
-import { Words } from "../ui/terms";
-import { usePlanName, usePlans } from "./plans";
+import { usePlanName } from "./plans";
 import { CheckField } from "./settings-editor";
 import { serviceName } from "../ui/service";
 
@@ -21,11 +21,6 @@ type Period = (typeof periods)[number];
 
 const nicknames = 24;
 
-export function useBundles() {
-  const question = useCallback(() => ask(api.GET("/bundles")), []);
-  return useQuery(question);
-}
-
 export function useBundleName() {
   const { t } = useSpeech();
   return (b: Bundle) => (b.builtin && b.name === b.id ? t(`bundle.${b.id}` as Key) : b.name);
@@ -33,17 +28,19 @@ export function useBundleName() {
 
 interface Props {
   user?: User;
+  /** Shows the rarely needed part at once. */
+  open?: boolean;
   /** The count is 1 for a user who exists already. */
   submit: (input: UserInput, count: number) => Promise<unknown>;
   button: Key;
 }
 
-export function UserForm({ user, submit, button }: Props) {
+export function UserForm({ user, open = false, submit, button }: Props) {
   const { t, number, date } = useSpeech();
   const id = useId();
   const { data: bundles, error, reload } = useBundles();
-  const services = useQuery(useCallback(() => ask(api.GET("/overview")), []));
-  const edges = useQuery(useCallback(() => ask(api.GET("/edges")), []));
+  const services = useOverview();
+  const edges = useEdges();
   const nameOf = useBundleName();
   const [nickname, setNickname] = useState(user?.nickname ?? "");
   const [bundle, setBundle] = useState(user?.bundle ?? "everyday");
@@ -51,6 +48,7 @@ export function UserForm({ user, submit, button }: Props) {
   const [period, setPeriod] = useState<Period>(periods.find((p) => p === user?.period) ?? "monthly");
   const [span, setSpan] = useState(user ? "keep" : "0");
   const [later, setLater] = useState(false);
+  const [more, setMore] = useState(open || (user?.services ?? []).length > 0);
   const [count, setCount] = useState(1);
   const [devices, setDevices] = useState(String(user?.devices ?? 3));
   const [direct, setDirect] = useState(user?.direct ?? false);
@@ -95,7 +93,6 @@ export function UserForm({ user, submit, button }: Props) {
     <Form submit={send} className="stack wide">
       {(busy) => (
         <>
-          {!user && <FromPlan follow={follow} />}
           <div className="field">
             <label htmlFor={`${id}-name`}>{t("nickname")}</label>
             <div className="row">
@@ -119,81 +116,64 @@ export function UserForm({ user, submit, button }: Props) {
             </p>
           </div>
 
-          {!user && (
-            <Field label="count" help="count.help">
-              {(ids) => <NumberInput {...ids} min={1} max={100} value={count} set={setCount} />}
+          {!user && <FromPlan follow={follow} />}
+
+          <Chips
+            legend="quota"
+            help="quota.help"
+            values={sizes}
+            value={size}
+            change={setSize}
+            unit="quota.unit"
+            name={(n) => (n === 0 ? t("unlimited") : t("unit.gb", { n: number(n) }))}
+          />
+          {Number(size) > 0 && (
+            <Field label="period" help="period.help">
+              {(ids) => (
+                <select {...ids} value={period} onChange={(e) => setPeriod(periods.find((p) => p === e.target.value) ?? "once")}>
+                  {periods.map((p) => (
+                    <option key={p} value={p}>
+                      {t(`period.${p}`)}
+                    </option>
+                  ))}
+                </select>
+              )}
             </Field>
           )}
+          <Chips
+            legend="span"
+            help="span.help"
+            values={spans}
+            value={span}
+            change={setSpan}
+            unit="span.unit"
+            name={(n) => (n === 0 ? t("noEnd") : t("days", { n }))}
+            keep={user && (user.lasts ? t("user.waits", { n: user.lasts }) : user.expiresAt ? t("span.keep", { date: date(user.expiresAt) }) : t("span.keep.none"))}
+          />
+          {Number(span) > 0 && <CheckField label="span.later" help="span.later.help" checked={later} set={setLater} />}
+          <Chips legend="devices" help="devices.help" values={counts} value={devices} change={setDevices} unit="devices.unit" name={(n) => number(n)} />
 
-          <fieldset hidden={several}>
-            <legend>{t("login")}</legend>
-            <p className="help">{t("login.help")}</p>
-            <div className="fields">
-              <div className="field">
-                <label htmlFor={`${id}-user`}>{t("username")}</label>
-                <input
-                  id={`${id}-user`}
-                  className="input"
-                  dir="ltr"
-                  maxLength={32}
-                  pattern="[a-z0-9]{1,32}"
-                  autoComplete="off"
-                  autoCapitalize="none"
-                  spellCheck={false}
-                  placeholder={user ? undefined : t("login.random")}
-                  aria-describedby={`${id}-user-help`}
-                  value={username}
-                  onChange={(e) => setUsername(e.target.value.trim().toLowerCase())}
-                />
-                <p className="help" id={`${id}-user-help`}>
-                  {t("login.username.help")}
-                </p>
-              </div>
-              <div className="field">
-                <label htmlFor={`${id}-password`}>{t("password")}</label>
-                <Secret
-                  id={`${id}-password`}
-                  minLength={8}
-                  maxLength={64}
-                  autoComplete="new-password"
-                  placeholder={t(user ? "login.keep" : "login.random")}
-                  aria-describedby={`${id}-password-help`}
-                  value={password}
-                  onChange={setPassword}
-                />
-                <p className="help" id={`${id}-password-help`}>
-                  {t("login.password.help")}
-                </p>
-              </div>
-            </div>
-            {user && <p className="help">{t("login.change")}</p>}
-          </fieldset>
-
-          <fieldset disabled={byHand}>
-            <legend>{t("bundle")}</legend>
-            <p className="help">{t("bundle.help")}</p>
-            <div className="choices">
-              {list(bundles).map((b) => (
-                <Choice
-                  key={b.id}
-                  name={`${id}-bundle`}
-                  checked={bundle === b.id}
-                  onChange={() => setBundle(b.id)}
-                  title={nameOf(b)}
-                  text={b.builtin ? t(`bundle.${b.id}.text` as Key) : t("bundle.services", { n: list(b.services).length })}
-                />
-              ))}
-            </div>
-          </fieldset>
-
-          <details open={byHand}>
-            <summary>{t("services.byHand")}</summary>
-            <div className="stack">
-              <label className="check">
-                <input type="checkbox" checked={byHand} onChange={(e) => setByHand(e.target.checked)} />
-                {t("services.byHand.on")}
-              </label>
-              <p className="help">{t("services.byHand.help")}</p>
+          <details className="own" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
+            <summary>
+              <span>{t("user.more")}</span>
+              <small className="soft">{t(user ? "user.more.edit" : "user.more.text")}</small>
+            </summary>
+            <div className="stack wide">
+              <Group id={`${id}-bundle`} label="bundle" help="bundle.help" disabled={byHand}>
+                <div className="choices">
+                  {list(bundles).map((b) => (
+                    <Choice
+                      key={b.id}
+                      name={`${id}-bundle`}
+                      checked={bundle === b.id}
+                      onChange={() => setBundle(b.id)}
+                      title={nameOf(b)}
+                      text={b.builtin ? t(`bundle.${b.id}.text` as Key) : t("bundle.services", { n: list(b.services).length })}
+                    />
+                  ))}
+                </div>
+              </Group>
+              <CheckField label="services.byHand.on" help="services.byHand.help" checked={byHand} set={setByHand} />
               {byHand && (
                 <div className="choices">
                   {list(services.data?.services).map((s) => (
@@ -209,47 +189,41 @@ export function UserForm({ user, submit, button }: Props) {
                   ))}
                 </div>
               )}
+
+              <Group id={`${id}-login`} label="login" help="login.help" hidden={several}>
+                <div className="fields">
+                  <Field label="username" help="login.username.help">
+                    {(ids) => (
+                      <input
+                        {...ids}
+                        className="input"
+                        dir="ltr"
+                        maxLength={32}
+                        pattern="[a-z0-9]{1,32}"
+                        autoComplete="off"
+                        autoCapitalize="none"
+                        spellCheck={false}
+                        placeholder={user ? undefined : t("login.random")}
+                        value={username}
+                        onChange={(e) => setUsername(e.target.value.trim().toLowerCase())}
+                      />
+                    )}
+                  </Field>
+                  <Field label="password" help="login.password.help">
+                    {(ids) => <Secret {...ids} minLength={8} maxLength={64} autoComplete="new-password" placeholder={t(user ? "login.keep" : "login.random")} value={password} onChange={setPassword} />}
+                  </Field>
+                </div>
+                {user && <p className="help">{t("login.change")}</p>}
+              </Group>
+
+              {!user && (
+                <Field label="count" help="count.help">
+                  {(ids) => <NumberInput {...ids} min={1} max={100} value={count} set={setCount} />}
+                </Field>
+              )}
+              {list(edges.data).length > 0 && <CheckField label="direct" help="direct.help" checked={direct} suggested={false} set={setDirect} />}
             </div>
           </details>
-
-          <Chips
-            legend="quota"
-            help="quota.help"
-            values={sizes}
-            value={size}
-            change={setSize}
-            unit="quota.unit"
-            name={(n) => (n === 0 ? t("unlimited") : t("unit.gb", { n: number(n) }))}
-          />
-          {Number(size) > 0 && (
-            <div className="field">
-              <label htmlFor={`${id}-period`}>{t("period")}</label>
-              <select id={`${id}-period`} aria-describedby={`${id}-period-help`} value={period} onChange={(e) => setPeriod(periods.find((p) => p === e.target.value) ?? "once")}>
-                {periods.map((p) => (
-                  <option key={p} value={p}>
-                    {t(`period.${p}`)}
-                  </option>
-                ))}
-              </select>
-              <p className="help" id={`${id}-period-help`}>
-                {t("period.help")}
-              </p>
-            </div>
-          )}
-          <Chips
-            legend="span"
-            help="span.help"
-            values={spans}
-            value={span}
-            change={setSpan}
-            unit="span.unit"
-            name={(n) => (n === 0 ? t("noEnd") : t("days", { n }))}
-            keep={user && (user.lasts ? t("user.waits", { n: user.lasts }) : user.expiresAt ? t("span.keep", { date: date(user.expiresAt) }) : t("span.keep.none"))}
-          />
-          {Number(span) > 0 && <CheckField label="span.later" help="span.later.help" checked={later} set={setLater} />}
-          <Chips legend="devices" help="devices.help" values={counts} value={devices} change={setDevices} unit="devices.unit" name={(n) => number(n)} />
-
-          {list(edges.data).length > 0 && <CheckField label="direct" help="direct.help" checked={direct} suggested={false} set={setDirect} />}
 
           <button type="submit" className="button main big" disabled={busy || (byHand && chosen.length === 0)}>
             {several ? t("users.create", { n: number(count) }) : t(button)}
@@ -282,8 +256,7 @@ function Chips({ legend, help, unit, values, value, change, name, keep }: ChipsP
   // A plan can bring a value that has no button.
   const other = wanted || !usual;
   return (
-    <fieldset>
-      <legend>{t(legend)}</legend>
+    <Group id={id} label={legend} help={help}>
       <div className="chips">
         {keep && <Choice name={id} checked={!other && value === "keep"} onChange={() => (setOther(false), change("keep"))} title={keep} />}
         {values.map((v) => (
@@ -297,10 +270,7 @@ function Chips({ legend, help, unit, values, value, change, name, keep }: ChipsP
           <input id={`${id}-n`} className="input" type="number" dir="ltr" min={1} step="any" required value={value === "keep" ? "" : value} onChange={(e) => change(e.target.value)} />
         </div>
       )}
-      <p className="help">
-        <Words k={help} />
-      </p>
-    </fieldset>
+    </Group>
   );
 }
 
@@ -313,9 +283,7 @@ function FromPlan({ follow }: { follow: (p: Plan) => void }) {
   const plans = list(data);
   if (plans.length === 0) return null;
   return (
-    <fieldset>
-      <legend>{t("plan.from")}</legend>
-      <p className="help">{t("plan.from.help")}</p>
+    <Group id={id} label="plan.from" help="plan.from.help">
       <div className="chips">
         {plans.map((p) => (
           <Choice key={p.id} name={id} checked={chosen === p.id} onChange={() => (setChosen(p.id), follow(p))} title={nameOf(p)} />
@@ -324,16 +292,6 @@ function FromPlan({ follow }: { follow: (p: Plan) => void }) {
       <a className="link small" href={to("users", "plans")}>
         {t("plans.edit")}
       </a>
-    </fieldset>
-  );
-}
-
-/** The link to the bundles, for pages that show the form. */
-export function BundlesLink() {
-  const { t } = useSpeech();
-  return (
-    <a className="link small" href={to("users", "bundles")}>
-      {t("bundles.edit")}
-    </a>
+    </Group>
   );
 }

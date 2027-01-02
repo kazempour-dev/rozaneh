@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+- A new panel: five sections, the same on a phone and on a computer, with new colours. The overview begins with what needs your attention
+- A search for every page, setting and user (Ctrl + K)
+- *Settings* has a page for the look of the panel: light or dark, three colours, larger text, and short or full explanations
+- The list of users has filters and an order, and gives you the link, the QR code and the renewal without leaving it
+- Last online: the list and the page of a user show who is online, and when the others last were. Only the last moment is kept, never a history
+- Connected devices, for example *2 of 3*, with service, way and time, on the page of the user and on their personal page. The app and the kind of device appear if the app has fetched the personal link from the same connection
+- The panel opens faster: it loads a sixth of the data at first, and pages that you have seen appear at once
+- The personal page and the shutdown kit have the new colours
+
+**After the update,** some settings have a new place: sign-in, passkeys and the address of the panel under *Settings*, *Sign-in and security*; the bot and backups under *Settings*; bundles and plans under *Users*; names, own configurations and traffic rules under *Services*. Links of users stay the same.
+
 ## 0.3.0
 
 - The server in Iran is updated with a button on the page *Tunnels*. The new version travels through the tunnel and goes on where it stopped when the way breaks. The server in Iran checks the signature by itself, and returns to the old version if the new one is not healthy

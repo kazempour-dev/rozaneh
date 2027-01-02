@@ -6,8 +6,8 @@ const phone = { width: 390, height: 780 };
 const nickname = "سپیدار";
 
 const folder = (isMobile: boolean) => `../docs/images/${isMobile ? "phone/" : ""}`;
-// The bar of a phone stays at the bottom of the screen and would cover the middle of a long picture.
-const style = ".bar { display: none !important; }";
+// The menu of a phone stays at the bottom of the screen and would cover the middle of a long picture.
+const style = ".menu { display: none !important; }";
 
 test("pictures of the furnished panel", async ({ inside: page, language, browser, t, isMobile }) => {
   test.slow();
@@ -18,7 +18,7 @@ test("pictures of the furnished panel", async ({ inside: page, language, browser
   };
   const take = async (name: string, on: Page = page, fullPage = false) => {
     await ready(on);
-    await on.screenshot({ path: `${folder(isMobile)}${language}-${name}.png`, fullPage, style: fullPage ? style : undefined });
+    await on.screenshot({ path: `${folder(isMobile)}${language}-${name}.png`, fullPage, style: fullPage && isMobile ? style : undefined });
   };
   const part = async (name: string, what: Locator) => {
     await ready(page);

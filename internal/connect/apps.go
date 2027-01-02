@@ -1,12 +1,14 @@
 package connect
 
 import (
+	"cmp"
 	_ "embed"
 	"encoding/json"
 	"net/url"
 	"slices"
 	"strings"
 
+	"github.com/kazempour-dev/rozaneh/internal/device"
 	"github.com/kazempour-dev/rozaneh/internal/links"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 )
@@ -45,19 +47,9 @@ func Apps() []App {
 	return list.Apps
 }
 
-var devices = []string{"android", "ios", "windows", "macos", "linux"}
-
 // deviceOf guesses the device from what the browser says about itself.
 func deviceOf(userAgent string) string {
-	agent := strings.ToLower(userAgent)
-	for _, sign := range [][2]string{
-		{"android", "android"}, {"iphone", "ios"}, {"ipad", "ios"}, {"windows", "windows"}, {"macintosh", "macos"}, {"linux", "linux"},
-	} {
-		if strings.Contains(agent, sign[0]) {
-			return sign[1]
-		}
-	}
-	return "android"
+	return cmp.Or(device.Recognise(userAgent).System, "android")
 }
 
 // way is one service together with the app that speaks it on the device.

@@ -1,7 +1,5 @@
-import { useCallback } from "react";
-
-import { api, ask, list, type Schemas } from "../api/client";
-import { useQuery } from "../api/query";
+import { list, type Schemas } from "../api/client";
+import { useUsers } from "../api/shared";
 import { useSpeech } from "../i18n";
 import { to } from "../route";
 import { Card, CopyBox, QR, Waiting } from "../ui/parts";
@@ -32,7 +30,7 @@ export function TelegramLinks({ links }: { links: Schemas["TelegramLink"][] }) {
 /** Where the links of everybody are. */
 export function TelegramUsers() {
   const { t } = useSpeech();
-  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/users")), []));
+  const { data, error, reload } = useUsers();
   return (
     <Card title={t("telegram.users")}>
       <p className="soft">{t("telegram.users.text")}</p>

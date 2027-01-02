@@ -115,7 +115,7 @@ export function TestOf({ edge, reload, applied }: Props & { applied: () => void 
           {running ? t("test.running", { n: results.length }) : test && t("test.at", { when: date(test.at, true) })}
         </p>
         {results.length > 0 && (
-          <table className="fold">
+          <table className="fold paths">
             <thead>
               <tr>
                 <th>{t("path")}</th>

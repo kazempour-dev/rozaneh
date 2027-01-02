@@ -1,13 +1,12 @@
-import { useCallback, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import { api, ask, type Bundle, list } from "../api/client";
-import { useQuery } from "../api/query";
+import { useBundles, useOverview } from "../api/shared";
 import { useSpeech } from "../i18n";
-import { to } from "../route";
 import { Choice, Form } from "../ui/form";
 import { Ask, Card, Page, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
-import { useBundleName, useBundles } from "./user-form";
+import { useBundleName } from "./user-form";
 import { serviceName } from "../ui/service";
 
 const blank: Bundle = { id: "", name: "", builtin: false, all: false, services: [] };
@@ -28,14 +27,9 @@ export function BundlesPage() {
       intro={t("bundles.text")}
       guide="users"
       actions={
-        <>
-          <a className="link" href={to("users")}>
-            {t("back.users")}
-          </a>
-          <button type="button" className="button main" onClick={() => setEditing("")}>
-            {t("bundle.new")}
-          </button>
-        </>
+        <button type="button" className="button main" onClick={() => setEditing("")}>
+          {t("bundle.new")}
+        </button>
       }
     >
       {!data && <Waiting error={error} retry={reload} />}
@@ -85,13 +79,9 @@ export function BundlesPage() {
   );
 }
 
-function useServices() {
-  return useQuery(useCallback(() => ask(api.GET("/overview")), []));
-}
-
 function ServiceNames({ ids }: { ids: string[] }) {
   const { t } = useSpeech();
-  const { data } = useServices();
+  const { data } = useOverview();
   return list(data?.services)
     .filter((s) => ids.includes(s.id))
     .map((s) => (serviceName(t, s)))
@@ -102,7 +92,7 @@ function Editor({ bundle, done }: { bundle: Bundle; done: () => Promise<void> })
   const { t } = useSpeech();
   const { say } = useNotices();
   const id = useId();
-  const { data } = useServices();
+  const { data } = useOverview();
   const [name, setName] = useState(bundle.name);
   const [all, setAll] = useState(bundle.all);
   const [chosen, setChosen] = useState<string[]>(list(bundle.services));

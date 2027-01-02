@@ -2,13 +2,13 @@ import { useCallback, useId, useMemo, useState } from "react";
 
 import { api, ask, type Edge, list, type PathHistory } from "../api/client";
 import { useQuery } from "../api/query";
+import { useOverview } from "../api/shared";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
 import { Card, Page, Waiting } from "../ui/parts";
 import { Words } from "../ui/terms";
-import { serviceState } from "./overview";
-import { Causes } from "./tunnels";
-import { serviceName } from "../ui/service";
+import { Causes } from "./causes";
+import { serviceName, serviceState } from "../ui/service";
 
 const spans = [24, 72, 168] as const;
 
@@ -16,8 +16,8 @@ export function HealthPage() {
   const { t } = useSpeech();
   const id = useId();
   const [hours, setHours] = useState<number>(24);
-  const overview = useQuery(useCallback(() => ask(api.GET("/overview")), []), 10000);
-  const history = useQuery(useCallback(() => ask(api.GET("/history", { params: { query: { hours } } })), [hours]), 60000);
+  const overview = useOverview(10000);
+  const history = useQuery(useCallback(() => ask(api.GET("/history", { params: { query: { hours } } })), [hours]), { pause: 60000 });
   const edges = list(overview.data?.edges);
   return (
     <Page title={t("menu.health")} intro={t("health.text")} guide="problems">

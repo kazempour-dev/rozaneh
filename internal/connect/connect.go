@@ -20,6 +20,7 @@ import (
 
 	qrcode "github.com/skip2/go-qrcode"
 
+	"github.com/kazempour-dev/rozaneh/internal/device"
 	"github.com/kazempour-dev/rozaneh/internal/links"
 	"github.com/kazempour-dev/rozaneh/internal/model"
 )
@@ -56,6 +57,8 @@ type Page struct {
 	Fingerprint string
 	// Brand and Website are how the owner wants to be known. Both may be empty.
 	Brand, Website string
+	// Online are the devices that are connected now.
+	Online []device.Online
 	// Ways are choices of the owner for apps that take a whole configuration.
 	Ways links.Ways
 }
@@ -63,6 +66,8 @@ type Page struct {
 // Source finds the user behind an address.
 type Source interface {
 	ConnectPage(ctx context.Context, token string) (Page, error)
+	// Opened is told which app or browser has opened a page, and from where.
+	Opened(u model.User, peer, userAgent string)
 }
 
 // Handler serves the pages of all users.
@@ -94,6 +99,9 @@ func (h *Handler) Serve(w http.ResponseWriter, r *http.Request) bool {
 	page, err := h.Source.ConnectPage(r.Context(), token)
 	if err != nil {
 		return false
+	}
+	if !strings.Contains(rest, ".") {
+		h.Source.Opened(page.User, r.RemoteAddr, r.UserAgent())
 	}
 	header := w.Header()
 	header.Set("Content-Security-Policy", policy)
@@ -168,7 +176,7 @@ func (v *view) read() {
 	}
 	v.text = texts[v.language]
 	v.device = q.Get("device")
-	if !slices.Contains(devices, v.device) {
+	if !slices.Contains(device.Systems, v.device) {
 		v.device = deviceOf(v.request.UserAgent())
 	}
 	v.way, _ = strconv.Atoi(q.Get("way"))
@@ -275,6 +283,8 @@ type index struct {
 	Devices                    []option
 	Way                        *shownWay
 	Telegram                   []telegramLink
+	Online                     []shownDevice
+	Count                      string
 	Next, Kit, Other, Download string
 	Subscriptions              []option
 	Trusted                    bool
@@ -310,6 +320,56 @@ func (v *view) telegram() []telegramLink {
 	return list
 }
 
+// shownDevice is one connected device.
+type shownDevice struct {
+	Name, How string
+}
+
+func (v *view) online() []shownDevice {
+	var list []shownDevice
+	for _, o := range v.page.Online {
+		d := shownDevice{Name: v.T("online.unknown")}
+		var names, ways []string
+		for _, k := range o.Kinds {
+			switch {
+			case k.System == "":
+				names = append(names, k.App)
+			case k.App == "":
+				names = append(names, v.T("device."+k.System))
+			default:
+				names = append(names, v.T("online.app", "app", k.App, "system", v.T("device."+k.System)))
+			}
+		}
+		if len(names) > 0 {
+			d.Name = strings.Join(names, v.T("online.and"))
+		}
+		for _, w := range o.Ways {
+			ways = append(ways, v.T("online.way."+string(w)))
+		}
+		route := "online.direct"
+		if o.Relayed {
+			route = "online.relayed"
+		}
+		d.How = strings.Join([]string{strings.Join(ways, v.T("online.and")), v.T(route), v.span(v.handler.now().Sub(o.Since))}, v.T("online.comma"))
+		list = append(list, d)
+	}
+	return list
+}
+
+// span tells how long a device has been connected.
+func (v *view) span(d time.Duration) string {
+	switch minutes := int(d.Minutes()); {
+	case minutes < 1:
+		return v.T("online.now")
+	case minutes < 60:
+		return v.T("online.minutes", "n", v.N(minutes))
+	case minutes < 48*60:
+		return v.T("online.hours", "n", v.N(minutes/60))
+	default:
+		return v.T("online.days", "n", v.N(minutes/60/24))
+	}
+}
+
 type namedFile struct{ Name, URL string }
 
 func (v *view) index() index {
@@ -327,7 +387,7 @@ func (v *view) index() index {
 	d.Title = v.T(map[model.State]string{
 		model.Active: "title.open", model.Paused: "title.paused", model.Expired: "title.expired", model.Exhausted: "title.exhausted",
 	}[state])
-	for _, id := range devices {
+	for _, id := range device.Systems {
 		d.Devices = append(d.Devices, option{id, v.T("device." + id), id == v.device})
 	}
 	if !d.Open {
@@ -347,6 +407,7 @@ func (v *view) index() index {
 		}
 	}
 	d.Telegram = v.telegram()
+	d.Online, d.Count = v.online(), v.T("online.count", "n", v.N(len(v.page.Online)), "all", v.N(v.page.User.Devices))
 	host := "https://" + v.request.Host + v.base
 	d.Subscriptions = []option{
 		{Name: v.T("sub.base64"), ID: host + "sub"}, {Name: v.T("sub.singbox"), ID: host + "sing-box"}, {Name: v.T("sub.clash"), ID: host + "clash"},

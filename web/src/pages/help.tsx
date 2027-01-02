@@ -1,11 +1,13 @@
 import { Marked } from "marked";
-import { useMemo } from "react";
+import { useCallback } from "react";
 
+import { list } from "../api/client";
+import { useQuery } from "../api/query";
 import { type Language, useSpeech } from "../i18n";
 import { to } from "../route";
-import { Card, Page } from "../ui/parts";
+import { Card, Page, Waiting } from "../ui/parts";
 
-const files = import.meta.glob<string>("../../../docs/{en,fa}/*.md", { query: "?raw", import: "default", eager: true });
+const texts = { fa: () => import("../guides/fa"), en: () => import("../guides/en") };
 const pictures = import.meta.glob<string>("../../../docs/images/**/*.png", { query: "?url", import: "default", eager: true });
 
 interface Guide {
@@ -15,9 +17,9 @@ interface Guide {
 }
 
 /** The guides of the repository, in their order: "03-setup.md" becomes "setup". */
-function guides(language: Language): Guide[] {
+async function guides(language: Language): Promise<Guide[]> {
+  const files = (await texts[language]()).default;
   return Object.keys(files)
-    .filter((path) => path.includes(`/docs/${language}/`))
     .sort()
     .map((path) => {
       const text = files[path] ?? "";
@@ -51,20 +53,21 @@ const marked = new Marked({
 
 export function HelpPage({ guide }: { guide?: string }) {
   const { t, language } = useSpeech();
-  const all = useMemo(() => guides(language), [language]);
+  const { data, error, reload } = useQuery(useCallback(() => guides(language), [language]));
+  const all = list(data);
   const chosen = all.find((g) => g.id === guide);
   // The text comes from this repository, not from people who use the panel.
-  const html = useMemo(() => (chosen ? (marked.parse(chosen.text.replace(/^# .*$/m, "")) as string) : ""), [chosen]);
+  const html = chosen ? (marked.parse(chosen.text.replace(/^# .*$/m, "")) as string) : "";
+  if (!data) {
+    return (
+      <Page title={t("menu.help")}>
+        <Waiting error={error} retry={reload} />
+      </Page>
+    );
+  }
   if (chosen) {
     return (
-      <Page
-        title={chosen.title}
-        actions={
-          <a className="link" href={to("help")}>
-            {t("help.all")}
-          </a>
-        }
-      >
+      <Page title={chosen.title} back={["help"]}>
         <article className="text" dangerouslySetInnerHTML={{ __html: html }} />
       </Page>
     );

@@ -1,42 +1,68 @@
-import { useCallback, useEffect, useState } from "react";
+import { type ComponentType, lazy, type ReactNode, Suspense, useCallback, useEffect, useState } from "react";
 
 import { api, ask, onSignedOut, type Session } from "./api/client";
-import { useQuery } from "./api/query";
-import { type Key, useSpeech } from "./i18n";
-import { BackupPage } from "./pages/backup";
-import { BotPage } from "./pages/bot";
-import { BundlesPage } from "./pages/bundles";
-import { ConfigsPage } from "./pages/configs";
-import { HealthPage } from "./pages/health";
-import { HelpPage } from "./pages/help";
-import { HidePage } from "./pages/hide";
-import { JoinPage } from "./pages/join";
-import { MorePage } from "./pages/more";
-import { OverviewPage } from "./pages/overview";
-import { PlansPage } from "./pages/plans";
-import { ServicePage } from "./pages/service";
-import { ServicesPage } from "./pages/services";
-import { SettingsPage } from "./pages/settings";
-import { SetupPage } from "./pages/setup";
-import { SignInPage } from "./pages/sign-in";
-import { TrafficPage } from "./pages/traffic";
-import { TunnelsPage } from "./pages/tunnels";
-import { NewUserPage, UserPage } from "./pages/user";
-import { UsersPage } from "./pages/users";
+import { forgetAnswers, useQuery } from "./api/query";
+import { useSpeech } from "./i18n";
+import { type Place, placeOf, sections } from "./places";
 import { to, useRoute } from "./route";
 import { SessionContext } from "./session";
+import { Finder } from "./ui/finder";
 import { Icon } from "./ui/icons";
-import { Mark, Waiting } from "./ui/parts";
+import { LanguageButton, Mark, Waiting } from "./ui/parts";
 
-export const menu = ["", "users", "services", "tunnels", "health", "bot", "backup", "settings", "help"] as const;
+const loaders: (() => Promise<unknown>)[] = [];
 
-const nameOf = (item: (typeof menu)[number]): Key => (item === "" ? "menu.overview" : `menu.${item}`);
+/** A page whose code arrives when it is opened, or in a quiet moment before. */
+function page<P>(loader: () => Promise<ComponentType<P>>) {
+  loaders.push(loader);
+  return lazy(async () => ({ default: await loader() }));
+}
+
+const OverviewPage = page(() => import("./pages/overview").then((m) => m.OverviewPage));
+const UsersPage = page(() => import("./pages/users").then((m) => m.UsersPage));
+const UserPage = page(() => import("./pages/user").then((m) => m.UserPage));
+const NewUserPage = page(() => import("./pages/user").then((m) => m.NewUserPage));
+const PlansPage = page(() => import("./pages/plans").then((m) => m.PlansPage));
+const BundlesPage = page(() => import("./pages/bundles").then((m) => m.BundlesPage));
+const ServicesPage = page(() => import("./pages/services").then((m) => m.ServicesPage));
+const ServicePage = page(() => import("./pages/service").then((m) => m.ServicePage));
+const ConfigsPage = page(() => import("./pages/configs").then((m) => m.ConfigsPage));
+const TrafficPage = page(() => import("./pages/traffic").then((m) => m.TrafficPage));
+const HidePage = page(() => import("./pages/hide").then((m) => m.HidePage));
+const TunnelsPage = page(() => import("./pages/tunnels").then((m) => m.TunnelsPage));
+const JoinPage = page(() => import("./pages/join").then((m) => m.JoinPage));
+const HealthPage = page(() => import("./pages/health").then((m) => m.HealthPage));
+const SettingsPage = page(() => import("./pages/settings").then((m) => m.SettingsPage));
+const SecurityPage = page(() => import("./pages/settings-security").then((m) => m.SecurityPage));
+const AdvancedPage = page(() => import("./pages/settings-advanced").then((m) => m.AdvancedPage));
+const LogPage = page(() => import("./pages/settings-log").then((m) => m.LogPage));
+const BotPage = page(() => import("./pages/bot").then((m) => m.BotPage));
+const BackupPage = page(() => import("./pages/backup").then((m) => m.BackupPage));
+// The guides are long, and not everybody reads them.
+const HelpPage = lazy(async () => ({ default: (await import("./pages/help")).HelpPage }));
+const SetupPage = lazy(async () => ({ default: (await import("./pages/setup")).SetupPage }));
+const SignInPage = lazy(async () => ({ default: (await import("./pages/sign-in")).SignInPage }));
+
+/** Fetches the other pages when the first one stands, so that the menu answers at once. */
+function useAllPages() {
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      // A page that fails to load now is fetched again when it is opened.
+      for (const loader of loaders) loader().catch(() => {});
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, []);
+}
 
 export function App() {
   const [session, setSession] = useState<Session>();
   const question = useCallback(() => ask(api.GET("/session")), []);
   const { data, error, reload } = useQuery(question);
-  useEffect(() => onSignedOut(() => setSession({ signedIn: false, needsCode: false, ready: false, passkeys: false })), []);
+  const change = useCallback((next: Session) => {
+    forgetAnswers();
+    setSession(next);
+  }, []);
+  useEffect(() => onSignedOut(() => change({ signedIn: false, needsCode: false, ready: false, passkeys: false })), [change]);
 
   const known = session ?? data;
   if (!known) {
@@ -47,16 +73,16 @@ export function App() {
     );
   }
   return (
-    <SessionContext value={setSession}>
-      <Screen session={{ ...known, passkeys: known.passkeys || (data?.passkeys ?? false) }} />
+    <SessionContext value={change}>
+      <Suspense fallback={<main className="flow"><Waiting /></main>}>
+        <Screen session={{ ...known, passkeys: known.passkeys || (data?.passkeys ?? false) }} />
+      </Suspense>
     </SessionContext>
   );
 }
 
 function Screen({ session }: { session: Session }) {
-  const { t } = useSpeech();
   const route = useRoute();
-  const [first = "", second, third] = route;
   const address = route.join("/");
   useEffect(() => {
     scrollTo(0, 0);
@@ -64,11 +90,19 @@ function Screen({ session }: { session: Session }) {
 
   if (!session.signedIn) return <SignInPage session={session} />;
   if (!session.ready) return <SetupPage />;
-  if (first === "join") return <JoinPage />;
-  if (first === "hide") return <HidePage key={second} edge={second} />;
-  if (first === "users" && second === "new") return <NewUserPage />;
+  return (
+    <Frame route={route}>
+      <Suspense fallback={<main className="page"><Waiting /></main>}>
+        <Content route={route} />
+      </Suspense>
+    </Frame>
+  );
+}
 
-  const current = (menu as readonly string[]).includes(first) ? first : first === "more" ? "more" : "";
+function Frame({ route, children }: { route: string[]; children: ReactNode }) {
+  const { t } = useSpeech();
+  const { section, tab } = placeOf(route);
+  useAllPages();
   return (
     <div className="frame">
       <a
@@ -86,54 +120,85 @@ function Screen({ session }: { session: Session }) {
           <Mark dark />
           {t("name")}
         </a>
-        {menu.map((item) => (
-          <a key={item} href={item ? to(item) : to()} aria-current={current === item ? "page" : undefined}>
-            <Icon of={item || "overview"} />
-            {t(nameOf(item))}
+        {sections.map((s) => (
+          <a key={s.id} href={to(...s.tabs[0].route)} aria-current={section === s ? "page" : undefined}>
+            <Icon of={s.icon} />
+            {t(s.name)}
           </a>
         ))}
       </nav>
-      <Content first={first} second={second} third={third} />
-      <nav className="bar" aria-label={t("menu")}>
-        {(["", "users", "tunnels"] as const).map((item) => (
-          <a key={item} href={item ? to(item) : to()} aria-current={current === item ? "page" : undefined}>
-            <Icon of={item || "overview"} />
-            {t(nameOf(item))}
+      <div className="body">
+        <header className="top">
+          <a className="brand" href={to()}>
+            <Mark />
+            {t("name")}
           </a>
-        ))}
-        <a href={to("more")} aria-current={["", "users", "tunnels"].includes(current) ? undefined : "page"}>
-          <Icon of="more" />
-          {t("menu.more")}
-        </a>
-      </nav>
+          <Finder />
+          <a className="tool" href={to("help")} aria-current={route[0] === "help" ? "page" : undefined}>
+            <Icon of="help" />
+            <span>{t("menu.help")}</span>
+          </a>
+          <LanguageButton />
+        </header>
+        {section && tab && section.tabs.length > 1 && <Tabs name={t(section.name)} tabs={section.tabs} current={tab} />}
+        {children}
+      </div>
     </div>
   );
 }
 
-function Content({ first, second, third }: { first: string; second?: string; third?: string }) {
+function Tabs({ name, tabs, current }: { name: string; tabs: Place[]; current: Place }) {
+  const { t } = useSpeech();
+  return (
+    <nav className="tabs" aria-label={t("tabs", { name })}>
+      {tabs.map((p) => (
+        <a
+          key={p.name}
+          ref={(link) => {
+            // On a phone the row can be longer than the screen.
+            if (p === current) link?.scrollIntoView({ block: "nearest", inline: "nearest" });
+          }}
+          href={to(...p.route)}
+          aria-current={p === current ? "page" : undefined}
+        >
+          {t(p.name)}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+function Content({ route: [first, second, third] }: { route: string[] }) {
   switch (first) {
     case "users":
+      if (second === "new") return <NewUserPage />;
       if (second === "bundles") return <BundlesPage />;
       if (second === "plans") return <PlansPage />;
+      if (second === "filter") return <UsersPage key={third} show={third} />;
       return second ? <UserPage key={second} id={second} fresh={third === "ready"} edit={third === "edit"} /> : <UsersPage />;
     case "services":
       if (second === "configs") return <ConfigsPage />;
       if (second === "traffic") return <TrafficPage />;
       return second ? <ServicePage key={second} id={second} /> : <ServicesPage />;
+    case "hide":
+      return <HidePage key={second} edge={second} />;
     case "tunnels":
       return <TunnelsPage />;
+    case "join":
+      return <JoinPage />;
     case "health":
       return <HealthPage />;
+    case "settings":
+      if (second === "security") return <SecurityPage />;
+      if (second === "advanced") return <AdvancedPage />;
+      if (second === "log") return <LogPage />;
+      return <SettingsPage />;
     case "bot":
       return <BotPage />;
     case "backup":
       return <BackupPage />;
-    case "settings":
-      return <SettingsPage />;
     case "help":
       return <HelpPage key={second} guide={second} />;
-    case "more":
-      return <MorePage />;
     default:
       return <OverviewPage />;
   }

@@ -1,5 +1,4 @@
 import { useSpeech } from "../i18n";
-import { to } from "../route";
 import { Card, Page } from "../ui/parts";
 import { Pick } from "./configs";
 import { CheckField, SettingsEditor } from "./settings-editor";
@@ -14,11 +13,6 @@ export function TrafficPage() {
       title={t("traffic")}
       intro={t("traffic.text")}
       guide="users"
-      actions={
-        <a className="link" href={to("services")}>
-          {t("back.services")}
-        </a>
-      }
     >
       <SettingsEditor>
         {({ draft, change }) => (

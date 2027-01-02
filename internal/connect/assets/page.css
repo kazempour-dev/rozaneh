@@ -1,24 +1,24 @@
 @font-face { font-family: Vazirmatn; src: url("vazirmatn.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
 :root {
   color-scheme: light dark;
-  --bg: #F2F6F5; --card: #FFFFFF; --text: #10292E; --soft: #4C6367; --line: #D5E0DE; --edge: #8FA5A3;
-  --main: #0B6E69; --on-main: #FFFFFF; --bad: #B3372F;
+  --bg: #F5F6FC; --card: #FFFFFF; --text: #161A33; --soft: #565D7D; --line: #E0E4F2; --edge: #828AAB;
+  --main: #3247C5; --on-main: #FFFFFF; --good: #07706A; --bad: #B4263F;
 }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #0C1D21; --card: #142A2F; --text: #E8F1EF; --soft: #A9BFBD; --line: #274249; --edge: #6E8A8C; --main: #6FD3C9; --on-main: #0C1D21; --bad: #F0A8A1; }
+  :root { --bg: #0F1226; --card: #191D39; --text: #EAECF9; --soft: #AEB5D6; --line: #2D3359; --edge: #7780AD; --main: #A5B2FF; --on-main: #0F1226; --good: #62D6CB; --bad: #F8A5B3; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; font: 16px/1.8 Vazirmatn, system-ui, sans-serif; background: var(--bg); color: var(--text); }
-header { background: #10292E; color: #FFFFFF; padding: 26px 22px 24px; }
+header { background: #1A2150; color: #FFFFFF; padding: 26px 22px 24px; }
 header { display: flex; align-items: center; justify-content: center; gap: 18px; }
 header > div { max-width: 340px; flex: 1; }
 header svg { flex: none; }
 h1 { margin: 0; font-size: 23px; font-weight: 800; line-height: 1.5; }
 h2 { margin: 0; font-size: 18px; font-weight: 700; }
 p { margin: 0; }
-header p { font-size: 15px; color: #D3E1DF; }
-header .brand { font-weight: 700; overflow-wrap: anywhere; } header .brand a { color: #F2BC68; }
+header p { font-size: 15px; color: #C9CFF0; }
+header .brand { font-weight: 700; overflow-wrap: anywhere; } header .brand a { color: #F6C476; }
 main { max-width: 468px; margin: 0 auto; padding: 20px 22px 32px; display: grid; gap: 20px; }
 section { display: grid; gap: 10px; }
 a { color: var(--main); }
@@ -36,15 +36,21 @@ form { display: grid; gap: 10px; }
 }
 .outline { border: 1.5px solid var(--text); color: var(--text); }
 .main:is(.button) { min-height: 64px; background: var(--main); color: var(--on-main); font-size: 19px; font-weight: 800; }
-.dark { background: #10292E; color: #FFFFFF; }
+.dark { background: #1A2150; color: #FFFFFF; }
 .button small { font-size: 14px; font-weight: 500; }
 .next { min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 600; }
 .note { font-size: 15px; color: var(--soft); }
 .position { font-weight: 700; color: var(--text); }
-.kit { border-radius: 16px; background: #E9A23B; color: #10292E; padding: 20px; }
+.kit { border-radius: 16px; background: #F4AC3C; color: #161A33; padding: 20px; }
 .kit h2 { font-weight: 800; }
 .telegram { border-radius: 16px; background: var(--card); border: 1px solid var(--line); padding: 18px; }
-.warning { border-radius: 16px; background: var(--card); border: 1.5px solid #E9A23B; padding: 18px; }
+.online { border-radius: 16px; background: var(--card); border: 1px solid var(--line); padding: 18px; }
+.online h2 span { font-size: 15px; font-weight: 600; color: var(--good); }
+.online ul { margin: 0; padding: 0; list-style: none; }
+.online li { padding: 10px 0; border-top: 1px solid var(--line); }
+.online li strong, .online li small { display: block; overflow-wrap: anywhere; }
+.online li small { font-size: 14px; color: var(--soft); }
+.warning { border-radius: 16px; background: var(--card); border: 1.5px solid #F4AC3C; padding: 18px; }
 .copybox { display: grid; gap: 8px; }
 textarea { width: 100%; padding: 10px; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); color: var(--text); font: 14px/1.5 monospace; resize: vertical; }
 .quiet, dd .copy { min-height: 44px; padding: 0 14px; border: 1px solid var(--edge); border-radius: 10px; background: var(--card); color: var(--text); font: 600 15px Vazirmatn, sans-serif; cursor: pointer; }
@@ -57,4 +63,4 @@ summary { min-height: 44px; display: flex; align-items: center; cursor: pointer;
 .qr { display: block; width: min(100%, 480px); margin: 8px auto; border-radius: 8px; }
 .problem { color: var(--bad); font-weight: 600; }
 .language { justify-self: center; min-height: 44px; display: flex; align-items: center; }
-:focus-visible { outline: 3px solid #E9A23B; outline-offset: 2px; }
+:focus-visible { outline: 3px solid #F4AC3C; outline-offset: 2px; }

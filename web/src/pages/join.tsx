@@ -5,7 +5,7 @@ import { useQuery } from "../api/query";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
 import { Act, Choice, Form } from "../ui/form";
-import { Card, CopyBox, Flow, Waiting } from "../ui/parts";
+import { Card, CopyBox, Page, Waiting } from "../ui/parts";
 import { Steps, type StepState } from "../ui/progress";
 import { Words } from "../ui/terms";
 import { Wall, Window } from "../ui/wall";
@@ -17,7 +17,7 @@ export function JoinPage() {
   const [invitation, setInvitation] = useState<Invitation>();
   const [accepted, setAccepted] = useState<string>();
   return (
-    <Flow title={t("join")} intro={t("join.text")} guide="iran-server">
+    <Page back={["tunnels"]} title={t("join")} intro={t("join.text")} guide="iran-server">
       {accepted ? (
         <Accepted id={accepted} />
       ) : (
@@ -40,7 +40,7 @@ export function JoinPage() {
           <Offline accepted={setAccepted} />
         </div>
       )}
-    </Flow>
+    </Page>
   );
 }
 
@@ -81,7 +81,7 @@ const lit = (e?: Edge) => list(e?.paths).some((p) => p.state === "lit");
 
 function Progress({ invitation, again }: { invitation: Invitation; again: () => Promise<void> }) {
   const { t } = useSpeech();
-  const { data } = useQuery(useCallback(() => ask(api.GET("/edges/invitations/{id}", { params: { path: { id: invitation.id } } })), [invitation.id]), 2500);
+  const { data } = useQuery(useCallback(() => ask(api.GET("/edges/invitations/{id}", { params: { path: { id: invitation.id } } })), [invitation.id]), { pause: 2500 });
   const edge = data?.edge;
   const passed = [!!data?.used, !!edge?.online, measured(edge), lit(edge)];
   const names: Key[] = ["join.step.code", "join.step.connect", "join.step.test", "join.step.lit"];
@@ -103,7 +103,7 @@ function Progress({ invitation, again }: { invitation: Invitation; again: () => 
 
 function Accepted({ id }: { id: string }) {
   const { t } = useSpeech();
-  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/edges")), []), 2500);
+  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/edges")), []), { pause: 2500 });
   const edge = list(data).find((e) => e.id === id);
   if (!edge) return <Waiting error={error} retry={reload} />;
   const passed = [edge.online, measured(edge), lit(edge)];

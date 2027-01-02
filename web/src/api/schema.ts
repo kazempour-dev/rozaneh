@@ -1255,6 +1255,11 @@ export interface components {
             expired: boolean;
             used: boolean;
         };
+        Kind: {
+            app: string;
+            /** @enum {string} */
+            system: "" | "android" | "ios" | "windows" | "macos" | "linux";
+        };
         Leak: {
             name: string;
             type: string;
@@ -1274,6 +1279,13 @@ export interface components {
         };
         OneCodeBody: {
             code: string;
+        };
+        Online: {
+            kinds: components["schemas"]["Kind"][] | null;
+            relayed: boolean;
+            /** Format: date-time */
+            since: string;
+            ways: string[] | null;
         };
         Overview: {
             dnsReady: boolean;
@@ -1547,11 +1559,14 @@ export interface components {
             /** Format: int64 */
             lasts?: number;
             nickname: string;
+            online: components["schemas"]["Online"][] | null;
             period: string;
             /** Format: int64 */
             quota: number;
             /** Format: int64 */
             relayed: number;
+            /** Format: date-time */
+            seenAt?: string;
             services: string[] | null;
             /** @enum {string} */
             state: "active" | "paused" | "expired" | "exhausted";

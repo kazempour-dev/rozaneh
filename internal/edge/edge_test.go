@@ -30,6 +30,7 @@ func (f fakeAgent) Apply(_ context.Context, d agent.Desired) (agent.Report, erro
 	}
 	return agent.Report{}, nil
 }
+func (fakeAgent) Meet(context.Context, agent.Meeting) error         { return nil }
 func (fakeAgent) Usage(context.Context) (agent.Traffic, error)      { return agent.Traffic{}, nil }
 func (fakeAgent) Services(context.Context) (map[string]bool, error) { return nil, nil }
 func (fakeAgent) Update(context.Context, string) error              { return nil }

@@ -90,7 +90,7 @@ func (s speech) plan(p model.Plan) string {
 }
 
 // user describes a user in a few lines.
-func (s speech) user(u model.User, devices int, now time.Time) string {
+func (s speech) user(u model.User, devices int, seen, now time.Time) string {
 	used := s.size(u.UsedBytes)
 	if u.QuotaBytes > 0 {
 		used = s.t("user.used", "used", used, "quota", s.size(u.QuotaBytes))
@@ -103,8 +103,26 @@ func (s speech) user(u model.User, devices int, now time.Time) string {
 		left = s.t("user.left", "n", s.n(max(0, int((u.ExpiresAt.Sub(now).Hours()+23)/24))))
 	}
 	state := u.StateAt(now)
-	return s.t("user", "name", u.Nickname, "state", signs[state]+" "+s.t("state."+string(state)), "used", used, "left", left,
+	text := s.t("user", "name", u.Nickname, "state", signs[state]+" "+s.t("state."+string(state)), "used", used, "left", left,
 		"devices", s.n(devices), "limit", s.n(u.Devices))
+	if devices == 0 {
+		text += "\n" + s.t("user.seen", "ago", s.ago(seen, now))
+	}
+	return text
+}
+
+// ago tells how long a moment is over, and that it is unknown if there is none.
+func (s speech) ago(moment, now time.Time) string {
+	minutes := max(0, int(now.Sub(moment).Minutes()))
+	switch {
+	case moment.IsZero():
+		return s.t("ago.none")
+	case minutes < 60:
+		return s.t("ago.minutes", "n", s.n(minutes))
+	case minutes < 48*60:
+		return s.t("ago.hours", "n", s.n(minutes/60))
+	}
+	return s.t("ago.days", "n", s.n(minutes/60/24))
 }
 
 var signs = map[model.State]string{model.Active: "🟢", model.Paused: "⏸", model.Expired: "⌛", model.Exhausted: "🔴"}

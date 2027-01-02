@@ -2,12 +2,14 @@ import { useCallback, useId, useState } from "react";
 
 import { api, ask, type Edge, list } from "../api/client";
 import { useQuery } from "../api/query";
+import { useUsers } from "../api/shared";
 import { type Key, useSpeech } from "../i18n";
 import { to } from "../route";
 import { Form } from "../ui/form";
 import { Ask, Card, Page, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { Words } from "../ui/terms";
+import { Causes } from "./causes";
 import { CheckField, SettingsEditor } from "./settings-editor";
 import { TestOf, UpdateOf } from "./edge-orders";
 import { TunnelsOf } from "./tunnel-choice";
@@ -17,7 +19,7 @@ const kinds = ["gost", "gost-ws", "rathole", "backpack", "hysteria2", "dns"] as 
 
 export function TunnelsPage() {
   const { t } = useSpeech();
-  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/edges")), []), 5000);
+  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/edges")), []), { pause: 5000 });
   return (
     <Page
       title={t("menu.tunnels")}
@@ -42,11 +44,12 @@ export function TunnelsPage() {
         </Card>
       )}
       {list(data).length > 0 && <Relayed />}
-      {list(data).length > 0 && <OnlyIran />}
       {list(data).map((e) => (
         <EdgeCard key={e.id} edge={e} reload={reload} />
       ))}
-      <Card title={t("tunnels.kinds")}>
+      {list(data).length > 0 && <OnlyIran />}
+      <details className="card">
+        <summary>{t("tunnels.kinds")}</summary>
         <dl className="stack">
           {kinds.map((kind) => (
             <div key={kind}>
@@ -59,7 +62,7 @@ export function TunnelsPage() {
             </div>
           ))}
         </dl>
-      </Card>
+      </details>
     </Page>
   );
 }
@@ -79,7 +82,7 @@ function OnlyIran() {
 /** How many people come through a server in Iran now. */
 function Relayed() {
   const { t } = useSpeech();
-  const { data } = useQuery(useCallback(() => ask(api.GET("/users")), []), 10000);
+  const { data } = useUsers(10000);
   if (!data) return null;
   const users = list(data).filter((u) => u.relayed > 0);
   return <p role="status">{t("edge.now", { users: users.length, n: users.reduce((sum, u) => sum + u.relayed, 0) })}</p>;
@@ -202,7 +205,7 @@ function Paths({ edge }: { edge: Edge }) {
     });
   return (
     <>
-      <table className="fold">
+      <table className="fold paths">
         <thead>
           <tr>
             <th>{t("path")}</th>
@@ -242,24 +245,5 @@ function Paths({ edge }: { edge: Edge }) {
       </table>
       <Causes paths={paths} />
     </>
-  );
-}
-
-/** Estimates of what is wrong, each with one thing to do. */
-export function Causes({ paths }: { paths: { id: string; cause?: string }[] }) {
-  const { t } = useSpeech();
-  const failing = paths.filter((p) => p.cause);
-  if (failing.length === 0) return null;
-  return (
-    <div className="note">
-      <strong>{t("cause.estimate")}</strong>
-      <ul className="text">
-        {failing.map((p) => (
-          <li key={p.id}>
-            <bdi>{t(`path.${p.id}` as Key)}</bdi>: <Words k={`cause.${p.cause}.text` as Key} /> {t(`cause.${p.cause}.do` as Key)}
-          </li>
-        ))}
-      </ul>
-    </div>
   );
 }

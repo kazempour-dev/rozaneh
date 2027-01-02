@@ -14,7 +14,7 @@ const languages = ["fa", "en"] as const;
 /** Connects a Telegram bot to the server, and chooses what it does. */
 export function BotPage() {
   const { t } = useSpeech();
-  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/bot")), []), 4000);
+  const { data, error, reload } = useQuery(useCallback(() => ask(api.GET("/bot")), []), { pause: 4000 });
   return (
     <Page title={t("menu.bot")} intro={t("bot.text")} guide="bot">
       {!data && <Waiting error={error} retry={reload} />}

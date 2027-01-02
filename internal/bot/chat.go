@@ -357,7 +357,7 @@ func (t talk) card(u model.User) {
 	if u.Paused {
 		hold = t.button("act.resume", "resume:"+u.ID)
 	}
-	t.answer(t.user(u, connected[u.Alias].Devices, t.now()), telegram.Keyboard{
+	t.answer(t.user(u, connected[u.Alias].Devices, t.core.LastSeen()[u.ID], t.now()), telegram.Keyboard{
 		row(t.button("act.link", "link:"+u.ID), t.button("act.telegram", "telegram:"+u.ID)),
 		row(hold, t.button("act.renew", "renew:"+u.ID)),
 		row(t.button("act.reset", "reset:"+u.ID), t.button("act.revoke", "revoke:"+u.ID)),

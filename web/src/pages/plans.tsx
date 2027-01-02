@@ -1,21 +1,16 @@
-import { useCallback, useId, useState } from "react";
+import { useId, useState } from "react";
 
 import { api, ask, list, type Plan } from "../api/client";
-import { useQuery } from "../api/query";
+import { useBundles, usePlans } from "../api/shared";
 import { type Key, useSpeech } from "../i18n";
-import { to } from "../route";
 import { Field, Form, NumberInput } from "../ui/form";
 import { Ask, Card, Page, Waiting } from "../ui/parts";
 import { useNotices } from "../ui/notices";
 import { CheckField } from "./settings-editor";
-import { gigabyte, periods, useBundleName, useBundles } from "./user-form";
+import { gigabyte, periods, useBundleName } from "./user-form";
 
 const blank: Plan = { id: "", name: "", bundle: "everyday", quota: 50 * gigabyte, period: "once", devices: 2, days: 30, later: true };
 const most = 30;
-
-export function usePlans() {
-  return useQuery(useCallback(() => ask(api.GET("/plans")), []));
-}
 
 /** The name of a plan, or its limits when it has none. */
 export function usePlanName() {
@@ -45,16 +40,11 @@ export function PlansPage() {
       intro={t("plans.text")}
       guide="users"
       actions={
-        <>
-          <a className="link" href={to("users")}>
-            {t("back.users")}
-          </a>
-          {plans.length < most && (
-            <button type="button" className="button main" onClick={() => setEditing("")}>
-              {t("plan.new")}
-            </button>
-          )}
-        </>
+        plans.length < most && (
+          <button type="button" className="button main" onClick={() => setEditing("")}>
+            {t("plan.new")}
+          </button>
+        )
       }
     >
       {!data && <Waiting error={error} retry={reload} />}

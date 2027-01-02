@@ -32,6 +32,7 @@ var ErrNoUndo = errors.New("there is nothing to undo")
 type Agent interface {
 	Apply(ctx context.Context, d agent.Desired) (agent.Report, error)
 	Usage(ctx context.Context) (agent.Traffic, error)
+	Meet(ctx context.Context, m agent.Meeting) error
 	Services(ctx context.Context) (map[string]bool, error)
 	Update(ctx context.Context, version string) error
 	Rollback(ctx context.Context) error
@@ -72,8 +73,11 @@ type Core struct {
 	syncing sync.Mutex
 	watch   watch
 	// owed is traffic that could not be stored yet, by alias. Only poll uses it.
-	owed map[string]int64
-	kick chan struct{}
+	owed     map[string]int64
+	presence presence
+	// meeting limits how many pages tell the agent about a device at once.
+	meeting chan struct{}
+	kick    chan struct{}
 	// Changed is called after every change that edges must learn about.
 	Changed func()
 	hashes  sync.Map
@@ -90,6 +94,8 @@ type watch struct {
 	upkeep  error
 	running map[string]bool
 	devices map[string]Connected
+	// seen is when each user was last connected, by ID.
+	seen map[string]time.Time
 	// strikes counts how often in a row a user had too many devices.
 	strikes map[string]int
 	blocked map[string]time.Time
@@ -99,9 +105,12 @@ type watch struct {
 
 // New loads the state, or makes one on the first start.
 func New(ctx context.Context, s *store.Store, config Config, a Agent) (*Core, error) {
-	c := &Core{Store: s, Config: config, agent: a, now: time.Now, kick: make(chan struct{}, 1), owed: map[string]int64{}, Changed: func() {}}
+	c := &Core{Store: s, Config: config, agent: a, now: time.Now, kick: make(chan struct{}, 1), owed: map[string]int64{}, meeting: make(chan struct{}, meetMost), Changed: func() {}}
 	c.watch.devices, c.watch.strikes = map[string]Connected{}, map[string]int{}
 	c.watch.blocked, c.watch.lit = map[string]time.Time{}, map[model.ServiceID]time.Time{}
+	if err := c.loadSeen(ctx); err != nil {
+		return nil, err
+	}
 	err := s.Get(ctx, stateDocument, &c.state)
 	if errors.Is(err, store.ErrNotFound) {
 		if c.state, err = newState(); err != nil {
@@ -329,8 +338,14 @@ func (c *Core) poll(ctx context.Context) {
 		}
 	}
 	c.countDevices(users, traffic.Users)
+	c.noteSeen(users, seen)
 	applied := c.watch.applied
 	c.watch.Unlock()
+	if now.Sub(c.presence.written) >= seenEvery {
+		if err := c.saveSeen(ctx); err != nil {
+			c.failed(err)
+		}
+	}
 	if signature(c.liveUsers(users)) != applied {
 		_ = c.Sync(ctx)
 	}
@@ -367,7 +382,7 @@ func (c *Core) countDevices(users []model.User, usage map[string]agent.Usage) {
 	clear(c.watch.devices)
 	for _, u := range users {
 		now := usage[u.Alias]
-		c.watch.devices[u.Alias] = Connected{Devices: now.Devices, Relayed: now.Relayed}
+		c.watch.devices[u.Alias] = Connected{Devices: now.Devices, Relayed: now.Relayed, List: now.List}
 		if now.Fresh <= u.Devices {
 			delete(c.watch.strikes, u.Alias)
 			continue
@@ -470,24 +485,6 @@ func allRunning(running map[string]bool, units []string) bool {
 		}
 	}
 	return true
-}
-
-// Connected tells how many devices of a user are connected now.
-type Connected struct {
-	Devices int
-	// Relayed is how many of them come through a server in Iran.
-	Relayed int
-}
-
-// Devices returns the connected devices of each user, by alias, and who is held back for having too many.
-func (c *Core) Devices() (connected map[string]Connected, blocked map[string]bool) {
-	c.watch.Lock()
-	defer c.watch.Unlock()
-	blocked = map[string]bool{}
-	for alias, until := range c.watch.blocked {
-		blocked[alias] = c.now().Before(until)
-	}
-	return maps.Clone(c.watch.devices), blocked
 }
 
 func endpoint(network string, port uint16) driver.Endpoint {

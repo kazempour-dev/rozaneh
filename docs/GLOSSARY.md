@@ -46,6 +46,8 @@ One word for each concept, in the panel, the personal page, the installer and th
 | data limit | حجم | |
 | usage | مصرف | |
 | device | دستگاه | |
+| online | آنلاین | A user with at least one connected device. |
+| last online | آخرین اتصال | |
 | delay | تأخیر | |
 | recommended | پیشنهادی | |
 | file | فایل | |

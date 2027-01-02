@@ -71,6 +71,13 @@ func (a *Agent) Serve(ctx context.Context, operations Operations) error {
 		usage, _ := a.Usage(r.Context())
 		answer(w, usage)
 	})
+	mux.HandleFunc("POST /meetings", func(w http.ResponseWriter, r *http.Request) {
+		var m Meeting
+		if read(w, r, &m) {
+			a.Meet(m)
+			finish(w, nil)
+		}
+	})
 	mux.HandleFunc("GET /services", func(w http.ResponseWriter, r *http.Request) { answer(w, a.Services(r.Context())) })
 	mux.HandleFunc("POST /update", func(w http.ResponseWriter, r *http.Request) {
 		var v versionRequest
@@ -185,6 +192,11 @@ func (c *Client) Usage(ctx context.Context) (Traffic, error) {
 	var u Traffic
 	err := c.do(ctx, http.MethodGet, "/usage", nil, &u)
 	return u, err
+}
+
+// Meet tells from where an app has opened the personal link of a user.
+func (c *Client) Meet(ctx context.Context, m Meeting) error {
+	return c.do(ctx, http.MethodPost, "/meetings", m, nil)
 }
 
 // Services tells which units run.
